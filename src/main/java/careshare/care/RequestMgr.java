@@ -378,6 +378,44 @@ public class RequestMgr {
 	}
 
 	/**
+	 * 요청서를 취소한다 (MAT-03).
+	 * 매칭이 확정되기 전(모집 중)인 본인 요청서만 바뀐다. 번호만 바꿔 남의 요청서를
+	 * 취소하지 못하게 아이디와 상태를 함께 본다.
+	 * 진행 중이던 문의(CHAT · OFFERED)는 더 이어갈 수 없으므로 함께 종료한다.
+	 * 추천 결과를 지우는 일은 Proc 에서 RecommendMgr.deleteRecommend 를 불러서 한다.
+	 */
+	public void cancelRequest(int requestNo, String memberId, String reason) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update care_request"
+			    + "   set status = 'CANCELED', cancel_reason = ?"
+			    + " where request_no = ? and member_id = ? and status = 'RECRUIT'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, (reason == null || "".equals(reason.trim())) ? null : reason.trim());
+			pstmt.setInt(   2, requestNo);
+			pstmt.setString(3, memberId);
+
+			/* 실제로 취소된 경우에만 문의를 닫는다 */
+			if (pstmt.executeUpdate() > 0) {
+				pstmt.close();
+				sql = "update care_link set status = 'CLOSED'"
+				    + " where request_no = ? and status in ('CHAT', 'OFFERED')";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setInt(1, requestNo);
+				pstmt.executeUpdate();
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
 	 * 기간이 지난 요청서를 한꺼번에 만료로 바꾼다 (ADM-08).
 	 * 관리자 화면에서 부르거나, 나중에 스케줄러를 붙인다.
 	 */

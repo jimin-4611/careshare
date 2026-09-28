@@ -20,6 +20,19 @@ public class CareLinkBean {
 	private String replyDate;		// 수락·거절 일시
 	private String regDate;		// 연결 생성 일시
 
+	/* ── 아래는 care_link 테이블의 컬럼이 아니다.
+	      마이페이지(화면 22) 매칭 내역(MYP-09)에서 요청서와 돌보미를 함께 보여 주려고
+	      care_request · member 를 같이 읽어 담아 두는 자리다.
+	      MyPageMgr.listMatch() 로 읽을 때만 값이 들어간다. ── */
+	private String caregiverName;		// 돌보미 이름. 매칭이 확정되기 전에는 가운데를 가린다
+	private String targetType;		// 요청서의 돌봄 대상
+	private String gu;		// 요청서의 구
+	private String dayBit;		// 요청서의 요일
+	private String startTime;		// 요청서의 시작 시각
+	private String endTime;		// 요청서의 종료 시각
+	private String requestStatus;		// 요청서 상태
+	private int unreadCount;		// 상대가 보낸 읽지 않은 메시지 수
+
 	public int getLinkNo() { return linkNo; }
 	public void setLinkNo(int linkNo) { this.linkNo = linkNo; }
 	public int getRequestNo() { return requestNo; }
@@ -44,4 +57,20 @@ public class CareLinkBean {
 	public void setReplyDate(String replyDate) { this.replyDate = replyDate; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getCaregiverName() { return caregiverName; }
+	public void setCaregiverName(String caregiverName) { this.caregiverName = caregiverName; }
+	public String getTargetType() { return targetType; }
+	public void setTargetType(String targetType) { this.targetType = targetType; }
+	public String getGu() { return gu; }
+	public void setGu(String gu) { this.gu = gu; }
+	public String getDayBit() { return dayBit; }
+	public void setDayBit(String dayBit) { this.dayBit = dayBit; }
+	public String getStartTime() { return startTime; }
+	public void setStartTime(String startTime) { this.startTime = startTime; }
+	public String getEndTime() { return endTime; }
+	public void setEndTime(String endTime) { this.endTime = endTime; }
+	public String getRequestStatus() { return requestStatus; }
+	public void setRequestStatus(String requestStatus) { this.requestStatus = requestStatus; }
+	public int getUnreadCount() { return unreadCount; }
+	public void setUnreadCount(int unreadCount) { this.unreadCount = unreadCount; }
 }

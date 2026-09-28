@@ -4,7 +4,8 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 화면 4 · 돌봄 찾기 홈   담당 : 케어 ① (팀장)
-   기능 : REQ-01 진입, JOB-01 진입 / 테이블 : care_request, request_option, tag
+   기능 : REQ-01 진입, JOB-01 진입, 맞춤 돌보미 추천(기능 설계서 MAT-15)
+   테이블 : care_request, request_option, tag, caregiver, job_post, member_option
    ── 케어 영역은 양방향이다. 보호자가 들어오면 요청서 쪽, 돌보미가 들어오면 공고 쪽을 크게 보여준다. */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "돌봄 찾기");
@@ -28,6 +29,12 @@ Vector<CareRequestBean> myReq = new Vector<CareRequestBean>();
 if (loginId != null && "USER".equals(loginType)) {
 	myReq = rMgr.listByMember(loginId, "OPEN");
 }
+
+/* 맞춤 돌보미 (MAT-15) — 진행 중인 요청서가 없는 보호자에게,
+   돌봄 프로필(대상·지역)에 맞고 지금 구직 중인 돌보미를 보여 준다. */
+Vector<RecommendBean> fitCgv = new Vector<RecommendBean>();
+boolean showFit = (loginId != null && "USER".equals(loginType) && myReq.size() == 0);
+if (showFit) fitCgv = mMgr.listForProfile(loginId, 4);
 
 int openCount = rMgr.countOpen();                        // 지금 열려 있는 요청 수
 Vector<TagBean> sitTags = tMgr.listTagWithOpenCount(8);  // 상황 태그와 요청 수
@@ -215,6 +222,42 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
     </div>
 <%  } %>
   </div>
+
+<% if (showFit) { %>
+  <div class="sec">
+    <div class="sec-h">
+      <h3>내 돌봄 프로필에 맞는 돌보미</h3>
+      <a href="<%=request.getContextPath()%>/mypage/index.jsp?tab=profile">돌봄 프로필 고치기</a>
+    </div>
+<%   if (fitCgv.size() == 0) { %>
+    <div class="empty">
+      <p>지금 조건에 맞게 구직 중인 돌보미가 없습니다</p>
+      <span>마이페이지에서 돌봄 대상과 활동 지역을 정하시거나, 요청서를 쓰시면 일정까지 맞춰 찾아 드립니다.</span>
+    </div>
+<%   } else { %>
+    <div class="mine">
+<%     for (int i = 0; i < fitCgv.size(); i++) {
+           RecommendBean c = fitCgv.get(i);
+           String sex = "M".equals(c.getGender()) ? "남성" : "F".equals(c.getGender()) ? "여성" : ""; %>
+      <div class="r">
+        <span class="badge <%= "EXCELLENT".equals(c.getMatchGrade()) ? "b-mint" : "b-gray" %>"><%=
+              "EXCELLENT".equals(c.getMatchGrade()) ? "우수" : "구직 중" %></span>
+        <span class="t">
+          <b><%= c.getMaskName() %> 돌보미 · <%= c.getGu() %></b>
+          <small><%= sex %><%= c.getAgeRange() == null ? "" : " " + c.getAgeRange() %>
+            &nbsp;|&nbsp; 경력 <%= c.getCareerYear() %>년
+            &nbsp;|&nbsp; <%= c.getReviewCount() > 0 ? "평점 " + c.getAvgRating() + " (" + c.getReviewCount() + ")" : "새 돌보미" %>
+            &nbsp;|&nbsp; <%= c.getPay() > 0 ? "시간당 " + String.format("%,d", c.getPay()) + "원" : "금액 협의" %></small>
+        </span>
+        <span class="n"><b><%= c.getResponseRate() %>%</b>응답률</span>
+        <a class="btn btn-ghost btn-sm"
+           href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= c.getCaregiverId() %>">프로필</a>
+      </div>
+<%     } %>
+    </div>
+<%   } %>
+  </div>
+<% } %>
 
   <div class="sec">
     <div class="sec-h"><h3>상황으로 찾아보기</h3></div>

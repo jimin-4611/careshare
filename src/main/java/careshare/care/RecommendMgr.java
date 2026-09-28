@@ -168,6 +168,28 @@ public class RecommendMgr {
 	}
 
 	/* ─────────────────────────────────────────────────────────────
+	   요청서의 추천 결과를 지운다.
+	   요청서가 취소·종료되거나 매칭이 확정되면 부른다 (기능 설계서 3.6).
+	   ───────────────────────────────────────────────────────────── */
+	public void deleteRecommend(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from recommend where direction = 'TO_CAREGIVER' and request_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/* ─────────────────────────────────────────────────────────────
 	   요일 겹침 비율 — day_bit 는 월화수목금토일 순서의 7자리 문자열
 	   ───────────────────────────────────────────────────────────── */
 	private double dayOverlap(String rDay, String cDay) {
@@ -416,6 +438,86 @@ public class RecommendMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return count;
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   맞춤 돌보미 추천 — 화면 4 용 (MAT-15)
+
+	   요청서가 아직 없는 보호자에게도 돌봄 프로필(마이페이지에서 정한 돌봄 대상과
+	   활동 지역)에 맞는, 지금 구직 공고를 올려 둔 돌보미를 보여 준다.
+	   요청서 추천(makeRecommend)처럼 점수를 저장하지 않고 그때그때 읽는다.
+	   일정 조건이 없으니 점수를 매길 근거가 없기 때문이다.
+
+	   거르는 조건은 makeRecommend 의 1단계와 같다.
+	     승인 완료 · 활동 중 · 정상 회원 · 제한 등급 제외 · 활동 지역 포함 · 돌봄 대상 가능
+	   돌봄 대상을 아직 정하지 않은 회원이면 대상 조건은 빼고 지역만 본다.
+	   정렬 : 우수 등급 먼저, 그다음 평점, 응답률
+	   ───────────────────────────────────────────────────────────── */
+	public Vector<RecommendBean> listForProfile(String memberId, int limit) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<RecommendBean> vlist = new Vector<RecommendBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select c.member_id, m.name, m.gu, m.match_grade,"
+			    + "       c.gender, c.age_range, c.career_year, c.avg_rating, c.review_count,"
+			    + "       c.pay, c.pay_nego, c.response_rate,"
+			    + "       (m.match_grade = 'EXCELLENT') as excellent"
+			    + "  from caregiver c join member m on c.member_id = m.member_id"
+			    + " where c.approve_status = 'APPROVED'"
+			    + "   and c.active_yn = 'Y'"
+			    + "   and m.status = 'ACTIVE'"
+			    + "   and m.match_grade != 'LIMITED'"
+			    /* 지금 구직 중 — 기간이 남은 공고가 있다 */
+			    + "   and exists (select 1 from job_post p"
+			    + "                where p.member_id = c.member_id"
+			    + "                  and p.status = 'OPEN' and p.end_date >= curdate())"
+			    /* 활동 지역에 보호자의 구가 들어 있다 */
+			    + "   and exists (select 1 from caregiver_option o, member u"
+			    + "                where u.member_id = ?"
+			    + "                  and o.member_id = c.member_id"
+			    + "                  and o.kind = 'REGION' and o.code_value = u.gu)"
+			    /* 돌봄 대상 — 정하지 않았으면 이 조건은 통과 */
+			    + "   and (not exists (select 1 from member_option t"
+			    + "                     where t.member_id = ? and t.kind = 'TARGET')"
+			    + "        or exists (select 1 from caregiver_option o"
+			    + "                    where o.member_id = c.member_id and o.kind = 'TARGET'"
+			    + "                      and o.code_value in (select t.code_value from member_option t"
+			    + "                                            where t.member_id = ? and t.kind = 'TARGET')))"
+			    + " order by 13 desc, 8 desc, 12 desc"
+			    + " limit ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.setString(2, memberId);
+			pstmt.setString(3, memberId);
+			pstmt.setInt(4, limit);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				RecommendBean bean = new RecommendBean();
+				bean.setCaregiverId(rs.getString("member_id"));
+				bean.setMaskName(maskName(rs.getString("name")));
+				bean.setGu(rs.getString("gu"));
+				bean.setMatchGrade(rs.getString("match_grade"));
+				bean.setGender(rs.getString("gender"));
+				bean.setAgeRange(rs.getString("age_range"));
+				bean.setCareerYear(rs.getInt("career_year"));
+				bean.setAvgRating(rs.getDouble("avg_rating"));
+				bean.setReviewCount(rs.getInt("review_count"));
+				bean.setPay(rs.getInt("pay"));
+				bean.setPayNego(rs.getString("pay_nego"));
+				bean.setResponseRate(rs.getInt("response_rate"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
 	}
 
 	/**

@@ -15,6 +15,32 @@ request.setAttribute("title", "돌봄과 용품을 한 곳에서");
    글이 많이 달린 순서로 여덟 개만 보여 준다. */
 TagMgr tagMgr = new TagMgr();
 Vector<TagBean> hotTags = tagMgr.listPopularTag(8);
+
+/* ── 위쪽 안내 띠 ──
+   approve : 돌보미·기관이 로그인했는데 아직 승인 전이거나 반려된 경우 (loginProc 가 보낸다, MEM-04)
+   leave   : 탈퇴를 마친 경우 (leaveProc 가 보낸다, MEM-07) */
+String approve  = request.getParameter("approve");
+String noticeTx = null, noticeLink = null, noticeBtn = null;
+boolean noticeWarn = false;
+String sessType = (String) session.getAttribute("typeKey");
+String who      = "AGENCY".equals(sessType) ? "기관" : "돌보미";
+String joinPage = "AGENCY".equals(sessType) ? "/member/agencyJoin.jsp" : "/member/caregiverJoin.jsp";
+if (approve != null && session.getAttribute("idKey") != null) {
+	if ("PENDING".equals(approve)) {
+		noticeTx = who + " 등록을 관리자가 확인하고 있습니다. 승인되면 알림으로 알려 드리며, 그 전에는 추천과 검색에 나오지 않습니다.";
+	} else if ("REJECTED".equals(approve)) {
+		String[] ap = new MemberMgr().getApprove((String) session.getAttribute("idKey"), sessType);
+		noticeTx = who + " 등록이 반려되었습니다."
+		         + (ap[1] == null ? "" : " 사유 : " + ap[1])
+		         + " 내용을 고쳐 다시 내 주세요.";
+		noticeWarn = true;  noticeLink = joinPage;  noticeBtn = "등록 내용 고치기";
+	} else if ("NONE".equals(approve)) {
+		noticeTx = "아직 " + who + " 등록을 마치지 않으셨습니다. 등록을 마치셔야 서비스를 쓰실 수 있습니다.";
+		noticeLink = joinPage;  noticeBtn = who + " 등록하기";
+	}
+} else if ("1".equals(request.getParameter("leave"))) {
+	noticeTx = "탈퇴가 처리되었습니다. 그동안 케어쉐어를 이용해 주셔서 고맙습니다.";
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -144,7 +170,20 @@ body.as-caregiver nav a.for-caregiver,
 .hero-visual{right:-20px}
 .hero-copy{width:570px}
 .search{width:550px}
+.notice-band{border-bottom:1px solid #9ed9cf;background:var(--mint-soft);color:var(--mint-dark)}
+.notice-band.warn{background:#fdf1ee;border-color:#f1cdc0;color:#a8512e}
+.notice-band div{width:1200px;margin:0 auto;padding:14px 0;font-size:14px;display:flex;gap:16px;align-items:center}
+.notice-band span{flex:1}
 </style>
+
+<% if (noticeTx != null) { %>
+<div class="notice-band<%= noticeWarn ? " warn" : "" %>"><div>
+  <span><%= noticeTx %></span>
+<%   if (noticeLink != null) { %>
+  <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%><%= noticeLink %>"><%= noticeBtn %></a>
+<%   } %>
+</div></div>
+<% } %>
 
 <section class="hero">
   <div class="hero-inner">

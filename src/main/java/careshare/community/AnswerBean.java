@@ -15,6 +15,13 @@ public class AnswerBean {
 	private String pickYn;		// 채택 여부 Y/N
 	private String regDate;		// 작성 일시
 
+	/* ── 아래는 answer 테이블의 컬럼이 아니다.
+	      커뮤니티 홈의 "이번 주 답변을 많이 하신 분" 에서 쓴다.
+	      BoardMgr.listTopAnswerer() 로 읽을 때만 값이 들어간다. ── */
+	private String writerName;		// 이름. 가운데를 가린 것
+	private String writerType;		// 회원 유형 USER / CAREGIVER / AGENCY
+	private int answerCount;		// 기간 안에 쓴 답변 수
+
 	public int getAnswerNo() { return answerNo; }
 	public void setAnswerNo(int answerNo) { this.answerNo = answerNo; }
 	public int getBoardNo() { return boardNo; }
@@ -29,4 +36,10 @@ public class AnswerBean {
 	public void setPickYn(String pickYn) { this.pickYn = pickYn; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getWriterName() { return writerName; }
+	public void setWriterName(String writerName) { this.writerName = writerName; }
+	public String getWriterType() { return writerType; }
+	public void setWriterType(String writerType) { this.writerType = writerType; }
+	public int getAnswerCount() { return answerCount; }
+	public void setAnswerCount(int answerCount) { this.answerCount = answerCount; }
 }
