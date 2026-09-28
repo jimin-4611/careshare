@@ -15,6 +15,11 @@ public class MemberOptionBean {
 	private String etcText;		// 기타 직접 입력. 점수 계산에는 쓰지 않는다
 	private String alarmYn;		// INTEREST_TAG 일 때만 사용. 태그별 알림 수신 여부 (MYP-08)
 
+	/* ── 아래는 member_option 테이블의 컬럼이 아니다.
+	      마이페이지(화면 22)에서 관심 태그의 이름을 함께 보여 주려고
+	      tag 를 같이 읽어 담아 두는 자리다. MemberMgr.getOption() 으로 읽을 때만 값이 들어간다. ── */
+	private String tagName;		// 태그 이름
+
 	public int getOptionNo() { return optionNo; }
 	public void setOptionNo(int optionNo) { this.optionNo = optionNo; }
 	public String getMemberId() { return memberId; }
@@ -29,4 +34,6 @@ public class MemberOptionBean {
 	public void setEtcText(String etcText) { this.etcText = etcText; }
 	public String getAlarmYn() { return alarmYn; }
 	public void setAlarmYn(String alarmYn) { this.alarmYn = alarmYn; }
+	public String getTagName() { return tagName; }
+	public void setTagName(String tagName) { this.tagName = tagName; }
 }

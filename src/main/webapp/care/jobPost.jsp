@@ -3,7 +3,7 @@
 <%@ page import="careshare.care.*" %>
 <%
 /* 화면 9 · 구직 공고 등록   담당 : 케어 ②
-   기능 : JOB-01 ~ JOB-03 / 테이블 : job_post, caregiver
+   기능 : CGV-06, CGV-07 / 테이블 : job_post, caregiver
    ── 돌보미 등록(화면 3)이 "내가 할 수 있는 조건"이라면, 공고는 "지금 이 기간에 구한다"는 글이다.
       기본값은 돌보미 등록 내용에서 가져오고, 이 공고에서만 다르게 할 부분을 고친다. */
 request.setAttribute("menu",  "care");
@@ -53,13 +53,9 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
 <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp">
-  <div class="form-sec">
-    <h2>공고 제목<span class="req">*</span></h2>
-    <p class="sh">어떤 돌봄을 구하시는지 한 줄로 적어 주세요.</p>
-    <div class="field">
-      <input type="text" name="title" maxlength="60" placeholder="예 : 평일 오전 어르신 주간 돌봄 구합니다 · 해운대구">
-    </div>
-  </div>
+  <%-- 공고 제목 칸은 두지 않는다 (2026-09-28 팀장 결정).
+       job_post 테이블에 제목 컬럼이 없고, 기능 설계서 CGV-06 의 입력 항목에도 없다.
+       목록에서는 요청서처럼 조건을 이어 붙여 제목을 만든다. 예) 평일 오전 · 해운대구 · 시간당 15,000원 --%>
 
   <div class="form-sec">
     <h2>기간과 형태<span class="req">*</span></h2>

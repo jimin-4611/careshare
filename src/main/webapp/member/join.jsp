@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
 /* 화면 2-2 · 회원가입   담당 : 케어 ① (팀장)
-   기능 : MEM-01 ~ MEM-04 / 테이블 : member, member_option, zipcode
+   기능 : MEM-01 ~ MEM-03, MEM-06(돌봄 대상) / 테이블 : member, member_option, zipcode
    ── 회원 유형을 먼저 고르고, 유형에 따라 아래 항목이 달라진다.
    ── 주소는 zipcode 테이블을 area3 LIKE 로 찾는다(수업 ch14 방식). 외부 API 를 쓰지 않는다. */
 request.setAttribute("menu",  "");
@@ -52,7 +52,8 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
     <h2>어떤 분이신가요?<span class="req">*</span></h2>
     <p class="sh">가입 후에는 바꿀 수 없습니다. 기관은 관리자 승인 뒤에 쓰실 수 있습니다.</p>
     <div class="type-pick">
-      <label><input type="radio" name="member_type" value="GUARDIAN" checked>
+      <%-- 보호자의 회원 유형 코드는 USER 다 (DB 설계서 5.1). top.jsp · 돌봄 찾기 홈이 USER 로 구분한다. --%>
+      <label><input type="radio" name="member_type" value="USER" checked>
         <span><b>보호자</b><small>돌봄이 필요한<br>가족이 있어요</small></span></label>
       <label><input type="radio" name="member_type" value="CAREGIVER">
         <span><b>돌보미</b><small>돌봄 일을<br>하고 싶어요</small></span></label>
@@ -114,23 +115,20 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
   </div>
 
   <!-- 보호자를 고르면 나오는 부분 -->
-  <div class="card2 only" data-for="GUARDIAN">
+  <%-- 돌봄 대상 (MEM-01 · MEM-06) — member_option 에 kind = TARGET 으로 들어간다.
+       커뮤니티 홈의 맞춤 글과 돌봄 찾기 홈의 맞춤 돌보미 추천이 이 값을 쓴다.
+       가입 뒤에는 마이페이지의 돌봄 프로필에서 고칠 수 있다. --%>
+  <div class="card2 only" data-for="USER">
     <h2>돌봄이 필요한 분</h2>
-    <p class="sh">지금 적지 않으셔도 됩니다. 요청서를 쓰실 때 적으셔도 괜찮습니다.</p>
-    <div class="row">
-      <div class="field">
-        <label>관계</label>
-        <select name="relation">
-          <option value="">고르지 않음</option>
-          <option value="PARENT">부모</option><option value="GRAND">조부모</option>
-          <option value="SPOUSE">배우자</option><option value="CHILD">자녀</option>
-          <option value="SELF">본인</option><option value="ETC">그 밖</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>연세</label>
-        <input type="number" name="target_age" min="0" max="120" placeholder="예 : 78">
-      </div>
+    <p class="sh">여러 분을 고를 수 있습니다. 지금 고르지 않으셔도 마이페이지에서 정하실 수 있습니다.</p>
+    <div class="choice-grid">
+      <label><input type="checkbox" name="target" value="SENIOR"><span>어르신</span></label>
+      <label><input type="checkbox" name="target" value="DISABLED"><span>장애가 있는 가족</span></label>
+      <label><input type="checkbox" name="target" value="INFANT"><span>영유아·아동</span></label>
+      <label><input type="checkbox" name="target" value="ETC" id="tgEtc"><span>그 밖</span></label>
+    </div>
+    <div class="field" id="tgEtcWrap" style="display:none;margin-top:12px">
+      <input type="text" name="target_etc" maxlength="50" placeholder="어떤 분인지 적어 주세요">
     </div>
   </div>
 
@@ -177,6 +175,11 @@ document.querySelectorAll('input[name=member_type]').forEach(function(r){
   r.addEventListener('change', syncType);
 });
 syncType();
+
+/* 돌봄 대상에서 '그 밖' 을 고르면 직접 적는 칸을 연다 */
+document.getElementById('tgEtc').addEventListener('change', function(){
+  document.getElementById('tgEtcWrap').style.display = this.checked ? 'block' : 'none';
+});
 
 /* MEM-02 아이디 중복 확인 — idCheck.jsp 를 새 창으로 띄우거나 fetch 로 받는다 */
 function checkId(){

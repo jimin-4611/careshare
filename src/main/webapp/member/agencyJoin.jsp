@@ -1,144 +1,331 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
-<%@ page import="java.util.*" %>
+<%@ page import="java.util.Vector" %>
+<%@ page import="careshare.common.MemberBean" %>
+<%@ page import="careshare.common.MemberMgr" %>
+<%@ page import="careshare.share.AgencyBean" %>
 <%
-/* 화면 13 · 기관 등록   담당 : 쉐어 ①
-   기능 : AGY-01 ~ AGY-03 / 테이블 : agency, upload_file, zipcode
+/* 화면 13 · 기관 가입 신청   담당 : 쉐어 ①
+   기능 : AGN-01, AGN-02 / 테이블 : member, agency, upload_file, zipcode
    ── 관리자 승인(PENDING → APPROVED) 전에는 물품을 올릴 수 없다.
-   ── enctype multipart 라 파라미터는 multi.getParameter() 로 받는다. */
-request.setAttribute("menu",  "share");
-request.setAttribute("title", "기관 등록");
-if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
+   ── enctype multipart/form-data이므로 처리 JSP에서 MultipartRequest로 파라미터를 읽는다. */
+request.setAttribute("menu", "share");
+request.setAttribute("title", "기관 가입 신청");
+
+String loginMemberId = (String)session.getAttribute("idKey");
+if(loginMemberId == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	return;
+}
+
+MemberMgr memberMgr = new MemberMgr();
+MemberBean loginMember = memberMgr.getMember(loginMemberId);
+if(loginMember == null || !"AGENCY".equals(loginMember.getMemberType())
+		|| !"ACTIVE".equals(loginMember.getStatus())) {
+	response.sendError(HttpServletResponse.SC_FORBIDDEN,
+			"기관 회원만 기관 가입을 신청할 수 있습니다.");
+	return;
+}
+
+Vector<AgencyBean> publicList =
+		(Vector<AgencyBean>)request.getAttribute("publicList");
+Vector<AgencyBean> branchList =
+		(Vector<AgencyBean>)request.getAttribute("branchList");
+
+if(publicList == null || branchList == null) {
+	response.sendRedirect(request.getContextPath() + "/share/agencyJoin");
+	return;
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
-<style>
-main{width:840px;margin:0 auto;padding:30px 0 120px}
-.row{display:flex;gap:14px}
-.row .field{flex:1}
-.inline{display:flex;gap:8px}
-.inline input{flex:1}
-.inline .btn{flex:none;height:46px}
-.notice-box{background:#fffaf0;border:1px solid #f0e0bd;border-radius:var(--r-sm);padding:14px 16px;
-  font-size:13px;color:#8a6d22;line-height:1.7;margin-bottom:18px}
-</style>
-
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">복지용구 &nbsp;›&nbsp; <b>기관 등록</b></div>
-    <h1>기관 등록하기</h1>
-    <p>등록하신 뒤 관리자 승인을 받으시면 물품을 올리실 수 있습니다.</p>
+    <div class="crumb">복지용구 &nbsp;›&nbsp; <b>기관 가입 신청</b></div>
+    <h1>기관 가입 신청</h1>
+    <p>기관 정보를 확인한 뒤 관리자 승인을 받으면 물품을 등록할 수 있습니다.</p>
   </div>
 </section>
 
-<main>
-  <div class="notice-box">
-    관리자가 사업자등록증을 확인한 뒤 승인합니다. 보통 1~2일 걸립니다.
-    승인 전까지는 기관 정보만 저장되고 검색에는 나오지 않습니다.
+<main class="wrap">
+  <div class="notice-line" id="agencyNotice">
+    기관 유형을 선택하면 유형별 확인 항목을 안내합니다.
   </div>
 
-<form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/share/agencyProc.jsp">
-  <div class="form-sec">
-    <h2>기관 정보</h2>
-    <div class="row">
-      <div class="field"><label>기관명<span class="req">*</span></label>
-        <input type="text" name="agency_name" maxlength="50" placeholder="예 : 해운대복지용구센터"></div>
-      <div class="field"><label>대표자명<span class="req">*</span></label>
-        <input type="text" name="ceo_name" maxlength="20"></div>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <div class="field"><label>사업자등록번호<span class="req">*</span></label>
-        <input type="text" name="biz_no" placeholder="000-00-00000" maxlength="12"></div>
-      <div class="field"><label>대표 전화<span class="req">*</span></label>
-        <input type="text" name="tel" placeholder="051-000-0000"></div>
-    </div>
-  </div>
+  <form id="agencyForm" method="post" enctype="multipart/form-data"
+        action="<%=request.getContextPath()%>/share/agencyProc.jsp">
+    <div class="form-sec">
+      <h2>기관 정보</h2>
 
-  <div class="form-sec">
-    <h2>기관 주소<span class="req">*</span></h2>
-    <p class="sh">이용자가 물품을 받으러 오는 곳입니다. 부산광역시 안의 주소만 등록할 수 있습니다.</p>
-    <div class="field">
-      <div class="inline">
-        <input type="text" name="zipcode" id="zip" placeholder="우편번호" readonly style="max-width:130px">
-        <button type="button" class="btn btn-ghost" onclick="findZip()">주소 찾기</button>
+      <div class="field">
+        <label for="agency_type">기관 유형<span class="req">*</span></label>
+        <select name="agency_type" id="agency_type" required>
+          <option value="">기관 유형을 선택하세요</option>
+          <option value="PUBLIC">공공기관</option>
+          <option value="BRANCH">공단 지정 사업소</option>
+          <option value="RENTAL">일반 렌탈 업체</option>
+        </select>
       </div>
-      <input type="text" name="address1" id="addr1" placeholder="기본 주소" readonly
-             style="margin-top:8px;background:#f6f9f8">
-      <input type="text" name="address2" placeholder="상세 주소" style="margin-top:8px">
-    </div>
-  </div>
 
-  <div class="form-sec">
-    <h2>운영 시간<span class="req">*</span></h2>
-    <p class="sh">이용자가 물품을 받거나 돌려주러 올 수 있는 시간입니다.</p>
-    <div class="field">
-      <label>운영 요일</label>
-      <div class="day-grid">
-        <label><input type="checkbox" name="day" value="0" checked><span>월</span></label>
-        <label><input type="checkbox" name="day" value="1" checked><span>화</span></label>
-        <label><input type="checkbox" name="day" value="2" checked><span>수</span></label>
-        <label><input type="checkbox" name="day" value="3" checked><span>목</span></label>
-        <label><input type="checkbox" name="day" value="4" checked><span>금</span></label>
-        <label><input type="checkbox" name="day" value="5"><span>토</span></label>
-        <label><input type="checkbox" name="day" value="6"><span>일</span></label>
+      <div class="field" id="agencySelectField" hidden>
+        <label for="agency_no">사전 등록 기관<span class="req">*</span></label>
+        <select name="agency_no" id="agency_no" disabled>
+          <option value="">기관을 선택하세요</option>
+          <% for(int i = 0; i < publicList.size(); i++) {
+               AgencyBean bean = publicList.get(i); %>
+          <option value="<%=bean.getAgencyNo()%>" data-agency-type="PUBLIC">
+            <%=bean.getAgencyName()%> / <%=bean.getGu()%>
+          </option>
+          <% } %>
+          <% for(int i = 0; i < branchList.size(); i++) {
+               AgencyBean bean = branchList.get(i); %>
+          <option value="<%=bean.getAgencyNo()%>" data-agency-type="BRANCH">
+            <%=bean.getAgencyName()%> / <%=bean.getGu()%>
+          </option>
+          <% } %>
+        </select>
+        <p class="hint">가입하지 않은 사전 등록 기관만 표시됩니다.</p>
       </div>
-    </div>
-    <div class="row" style="margin-top:14px">
-      <div class="field"><label>여는 시각</label><select name="open_time" id="ot"></select></div>
-      <div class="field"><label>닫는 시각</label><select name="close_time" id="ct"></select></div>
-    </div>
-  </div>
 
-  <div class="form-sec">
-    <h2>증빙 서류<span class="req">*</span></h2>
-    <p class="sh">관리자만 확인합니다. 다른 회원에게는 보이지 않습니다.</p>
-    <div class="field">
-      <label>사업자등록증 사본</label>
-      <div class="file-box">
-        <input type="file" name="bizFile" accept="image/*,.pdf">
-        <p>이미지 또는 PDF · 5MB 까지</p>
+      <div id="branchAgencyFields" hidden>
+        <div class="rw">
+          <div class="field">
+            <label for="agency_code">기관 코드<span class="req">*</span></label>
+            <input type="text" name="agency_code" id="agency_code" maxlength="30" disabled>
+          </div>
+          <div class="field">
+            <label for="branch_agency_name">기관명<span class="req">*</span></label>
+            <input type="text" name="branch_agency_name" id="branch_agency_name"
+                   maxlength="100" disabled>
+          </div>
+        </div>
+        <p class="hint">기관 코드·기관명·기본 주소가 사전 등록 정보와 모두 일치해야 합니다.</p>
       </div>
-    </div>
-    <div class="field" style="margin-top:14px">
-      <label>기관 사진</label>
-      <div class="file-box">
-        <input type="file" name="photo" accept="image/*">
-        <p>이용자에게 보이는 대표 사진입니다</p>
+
+      <div id="rentalAgencyFields" hidden>
+        <div class="rw">
+          <div class="field">
+            <label for="agency_name">업체명<span class="req">*</span></label>
+            <input type="text" name="agency_name" id="agency_name" maxlength="100"
+                   placeholder="예: 해운대복지용구센터" disabled>
+          </div>
+          <div class="field">
+            <label for="biz_no">사업자등록번호<span class="req">*</span></label>
+            <input type="text" name="biz_no" id="biz_no" maxlength="12"
+                   placeholder="000-00-00000"
+                   pattern="[0-9]{3}-?[0-9]{2}-?[0-9]{5}" disabled>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <div class="form-sec">
-    <h2>기관 소개</h2>
-    <div class="field">
-      <textarea name="intro" rows="5" placeholder="어떤 물품을 주로 다루시는지, 배송이나 설치를 해 주시는지 적어 주세요."></textarea>
+    <div class="form-sec" id="commonContactSection" hidden>
+      <h2>연락처</h2>
+      <div class="field">
+        <label for="phone">대표 전화<span class="req">*</span></label>
+        <input type="text" name="phone" id="phone" maxlength="20"
+               placeholder="051-000-0000" disabled>
+      </div>
     </div>
-  </div>
 
-  <div class="foot-bar">
-    <div class="fi">
-      <span class="msg">등록 뒤 관리자 승인을 기다립니다. 승인되면 알림으로 알려 드립니다.</span>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp">취소</a>
-      <button type="submit" class="btn btn-primary">등록 신청</button>
+    <div class="form-sec" id="commonAddressSection" hidden>
+      <h2>기관 주소</h2>
+      <p class="sh">부산광역시 안의 주소만 등록할 수 있습니다.</p>
+      <div class="rw">
+        <div class="field">
+          <label for="zip">우편번호<span class="req">*</span></label>
+          <input type="text" name="zipcode" id="zip" maxlength="5" readonly disabled>
+        </div>
+        <div class="field">
+          <label>주소 검색</label>
+          <button type="button" class="btn btn-ghost" id="zipButton"
+                  onclick="findZip()" disabled>주소 찾기</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="addr1">기본 주소<span class="req">*</span></label>
+        <input type="text" name="addr1" id="addr1" maxlength="100" readonly disabled>
+      </div>
+      <div class="field">
+        <label for="addr2">상세 주소</label>
+        <input type="text" name="addr2" id="addr2" maxlength="100" disabled>
+      </div>
     </div>
-  </div>
-</form>
+
+    <div class="form-sec" id="commonHoursSection" hidden>
+      <h2>운영 시간</h2>
+      <p class="sh">운영 요일을 하나 이상 선택하고 여는 시각과 닫는 시각을 입력하세요.</p>
+      <div class="field">
+        <label>운영 요일<span class="req">*</span></label>
+        <div class="day-grid">
+          <label><input type="checkbox" name="day" value="0" checked disabled><span>월</span></label>
+          <label><input type="checkbox" name="day" value="1" checked disabled><span>화</span></label>
+          <label><input type="checkbox" name="day" value="2" checked disabled><span>수</span></label>
+          <label><input type="checkbox" name="day" value="3" checked disabled><span>목</span></label>
+          <label><input type="checkbox" name="day" value="4" checked disabled><span>금</span></label>
+          <label><input type="checkbox" name="day" value="5" disabled><span>토</span></label>
+          <label><input type="checkbox" name="day" value="6" disabled><span>일</span></label>
+        </div>
+      </div>
+      <div class="rw">
+        <div class="field">
+          <label for="ot">여는 시각<span class="req">*</span></label>
+          <select name="open_time" id="ot" disabled></select>
+        </div>
+        <div class="field">
+          <label for="ct">닫는 시각<span class="req">*</span></label>
+          <select name="close_time" id="ct" disabled></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-sec" id="rentalCertSection" hidden>
+      <h2>사업자등록증</h2>
+      <p class="sh">일반 렌탈 업체 신청 시 필수이며 관리자만 확인합니다.</p>
+      <div class="field">
+        <label for="bizFile">사업자등록증 사본<span class="req">*</span></label>
+        <div class="file-box">
+          <input type="file" name="bizFile" id="bizFile"
+                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled>
+          <p>PDF·JPG·PNG 파일, 5MB 이하</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-sec" id="commonIntroSection" hidden>
+      <h2>기관 소개</h2>
+      <div class="field">
+        <label for="intro">소개</label>
+        <textarea name="intro" id="intro" rows="5" maxlength="16000" disabled
+                  placeholder="취급 물품과 배송·설치 지원 여부 등을 적어 주세요."></textarea>
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <div class="fi">
+        <span class="msg">등록 뒤 관리자 승인을 기다립니다.</span>
+        <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp">취소</a>
+        <button type="submit" class="btn btn-primary">등록 신청</button>
+      </div>
+    </div>
+  </form>
 </main>
 
 <script>
-(function(){
-  var ot=document.getElementById('ot'), ct=document.getElementById('ct');
-  for (var m=0;m<1440;m+=30){
-    var h=String(Math.floor(m/60)).padStart(2,'0'), i=String(m%60).padStart(2,'0');
-    var v=h+':'+i+':00', t=h+':'+i;
-    ot.insertAdjacentHTML('beforeend','<option value="'+v+'">'+t+'</option>');
-    ct.insertAdjacentHTML('beforeend','<option value="'+v+'">'+t+'</option>');
+function filterAgencyOptions(agencyType){
+  var agencySelect=document.getElementById('agency_no');
+  agencySelect.value='';
+
+  for(var i=0;i<agencySelect.options.length;i++){
+    var option=agencySelect.options[i];
+    var optionType=option.getAttribute('data-agency-type');
+    option.hidden=optionType!==null&&optionType!==agencyType;
+    option.disabled=option.hidden;
   }
-  ot.value='09:00:00'; ct.value='18:00:00';
-})();
-function findZip(){
-  window.open('<%=request.getContextPath()%>/member/zipcode.jsp','zip','width=520,height=560,scrollbars=yes');
 }
-function setZip(zip, addr){
+
+function setSectionEnabled(sectionId,enabled){
+  var section=document.getElementById(sectionId);
+  section.hidden=!enabled;
+  var controls=section.querySelectorAll('input,select,textarea,button');
+  for(var i=0;i<controls.length;i++) controls[i].disabled=!enabled;
+}
+
+function setRequired(name,required){
+  var control=document.querySelector('[name="'+name+'"]');
+  if(control) control.required=required;
+}
+
+function updateDayRequired(){
+  var days=document.querySelectorAll('input[name="day"]');
+  var checked=false;
+  var enabledDays=[];
+
+  for(var i=0;i<days.length;i++){
+    if(!days[i].disabled) enabledDays.push(days[i]);
+    if(!days[i].disabled&&days[i].checked) checked=true;
+    days[i].required=false;
+  }
+
+  if(!checked&&enabledDays.length>0) enabledDays[0].required=true;
+}
+
+function clearTypeInputs(sectionId){
+  var controls=document.getElementById(sectionId).querySelectorAll('input,select,textarea');
+  for(var i=0;i<controls.length;i++) controls[i].value='';
+}
+
+function updateAgencyForm(agencyType){
+  var validType=agencyType==='PUBLIC'||agencyType==='BRANCH'||agencyType==='RENTAL';
+  var registeredType=agencyType==='PUBLIC'||agencyType==='BRANCH';
+  var branchType=agencyType==='BRANCH';
+  var rentalType=agencyType==='RENTAL';
+  var agencySelectField=document.getElementById('agencySelectField');
+  var agencySelect=document.getElementById('agency_no');
+
+  filterAgencyOptions(agencyType);
+  agencySelectField.hidden=!registeredType;
+  agencySelect.disabled=!registeredType;
+  agencySelect.required=registeredType;
+
+  if(!branchType) clearTypeInputs('branchAgencyFields');
+  if(!rentalType) clearTypeInputs('rentalAgencyFields');
+
+  setSectionEnabled('branchAgencyFields',branchType);
+  setSectionEnabled('rentalAgencyFields',rentalType);
+  setSectionEnabled('rentalCertSection',rentalType);
+  setSectionEnabled('commonContactSection',validType);
+  setSectionEnabled('commonAddressSection',validType);
+  setSectionEnabled('commonHoursSection',validType);
+  setSectionEnabled('commonIntroSection',validType);
+
+  setRequired('agency_code',branchType);
+  setRequired('branch_agency_name',branchType);
+  setRequired('agency_name',rentalType);
+  setRequired('biz_no',rentalType);
+  setRequired('bizFile',rentalType);
+  setRequired('phone',validType);
+  setRequired('zipcode',validType);
+  setRequired('addr1',validType);
+  setRequired('open_time',validType);
+  setRequired('close_time',validType);
+  updateDayRequired();
+
+  var notice=document.getElementById('agencyNotice');
+  if(agencyType==='PUBLIC') notice.textContent='사전 등록된 공공기관을 선택한 뒤 신청 정보를 입력해 주세요.';
+  else if(branchType) notice.textContent='기관 코드·기관명·주소를 사전 등록 정보와 대조합니다.';
+  else if(rentalType) notice.textContent='사업자등록 정보와 사업자등록증을 확인한 뒤 승인합니다.';
+  else notice.textContent='기관 유형을 선택하면 유형별 확인 항목을 안내합니다.';
+}
+
+(function(){
+  var ot=document.getElementById('ot');
+  var ct=document.getElementById('ct');
+  var days=document.querySelectorAll('input[name="day"]');
+
+  for(var m=0;m<1440;m+=30){
+    var h=String(Math.floor(m/60)).padStart(2,'0');
+    var minute=String(m%60).padStart(2,'0');
+    var value=h+':'+minute+':00';
+    var text=h+':'+minute;
+    ot.insertAdjacentHTML('beforeend','<option value="'+value+'">'+text+'</option>');
+    ct.insertAdjacentHTML('beforeend','<option value="'+value+'">'+text+'</option>');
+  }
+
+  ot.value='09:00:00';
+  ct.value='18:00:00';
+  document.getElementById('agency_type').addEventListener('change',function(){
+    updateAgencyForm(this.value);
+  });
+  for(var i=0;i<days.length;i++) days[i].addEventListener('change',updateDayRequired);
+  updateAgencyForm(document.getElementById('agency_type').value);
+})();
+
+function findZip(){
+  window.open('<%=request.getContextPath()%>/member/zipcode.jsp','zip',
+      'width=520,height=560,scrollbars=yes');
+}
+
+function setZip(zip,addr){
   document.getElementById('zip').value=zip;
   document.getElementById('addr1').value=addr;
 }

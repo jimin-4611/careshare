@@ -3,7 +3,7 @@
 <%
 /* ════════════════════════════════════════════════════════════════
    회원가입 처리      담당 : 케어 ① (팀장)
-   기능 : MEM-01, MEM-04 / 테이블 : member, member_option
+   기능 : MEM-01, MEM-02, MEM-06(돌봄 대상) / 테이블 : member, member_option
 
    한글이 깨지면 EncodingFilter 가 걸려 있는지 확인한다.
    careshare.common.EncodingFilter 에 @WebFilter("/*") 가 붙어 있어서
@@ -21,10 +21,15 @@ if (mgr.duplicationId(memberId)) {
 	return;
 }
 
+/* 회원 유형은 세 가지만 받는다. 값을 그대로 넣으면 요청을 고쳐서
+   member_type=ADMIN 으로 관리자 계정을 만들 수 있다. */
+String type = request.getParameter("member_type");
+if (!"CAREGIVER".equals(type) && !"AGENCY".equals(type)) type = "USER";
+
 MemberBean bean = new MemberBean();
 bean.setMemberId(memberId);
 bean.setPasswd(request.getParameter("passwd"));          // 평문을 넣는다. Mgr 안에서 sha2 로 바뀐다
-bean.setMemberType(request.getParameter("member_type"));
+bean.setMemberType(type);
 bean.setName(request.getParameter("name"));
 bean.setPhone(request.getParameter("phone"));
 bean.setEmail(request.getParameter("email"));
@@ -50,9 +55,12 @@ mgr.insertMember(bean);
 /* 알림 받을 항목처럼 여러 줄짜리 값은 member_option 에 따로 넣는다 */
 mgr.insertOption(memberId, "ALARM", request.getParameterValues("alarm"));
 
-/* 유형에 따라 다음 화면이 다르다 */
-String type = request.getParameter("member_type");
+/* 보호자가 고른 돌봄 대상 (MEM-06) */
+if ("USER".equals(type)) {
+	mgr.saveTarget(memberId, request.getParameterValues("target"), request.getParameter("target_etc"));
+}
 
+/* 유형에 따라 다음 화면이 다르다 */
 if ("CAREGIVER".equals(type)) {
 	response.sendRedirect(request.getContextPath() + "/member/caregiverJoin.jsp");
 } else if ("AGENCY".equals(type)) {

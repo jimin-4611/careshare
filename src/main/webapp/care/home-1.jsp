@@ -4,7 +4,7 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 화면 4 · 돌봄 찾기 홈   담당 : 케어 ① (팀장)
-   기능 : REQ-01 진입, JOB-01 진입 / 테이블 : care_request, request_option, tag
+   기능 : MAT-01 진입, CGV-06 진입 / 테이블 : care_request, request_option, tag
    ── 케어 영역은 양방향이다. 보호자가 들어오면 요청서 쪽, 돌보미가 들어오면 공고 쪽을 크게 보여준다. */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "돌봄 찾기");

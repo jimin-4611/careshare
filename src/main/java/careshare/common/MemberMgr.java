@@ -335,6 +335,197 @@ public class MemberMgr {
 	}
 
 	/**
+	 * 회원 선택 항목을 읽는다 (MEM-06 · MYP-08).
+	 *   kind = TARGET        돌봄 대상 (code_value 에 SENIOR / DISABLED / INFANT / ETC)
+	 *   kind = INTEREST_TAG  관심 태그 (tag_code, alarm_yn) — 태그 이름도 같이 읽는다
+	 */
+	public Vector<MemberOptionBean> getOption(String memberId, String kind) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<MemberOptionBean> vlist = new Vector<MemberOptionBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select o.option_no, o.kind, o.code_value, o.tag_code, o.etc_text, o.alarm_yn, t.tag_name"
+			    + "  from member_option o left join tag t on o.tag_code = t.tag_code"
+			    + " where o.member_id = ? and o.kind = ?"
+			    + " order by 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.setString(2, kind);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				MemberOptionBean bean = new MemberOptionBean();
+				bean.setOptionNo(rs.getInt("option_no"));
+				bean.setMemberId(memberId);
+				bean.setKind(rs.getString("kind"));
+				bean.setCodeValue(rs.getString("code_value"));
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setEtcText(rs.getString("etc_text"));
+				bean.setAlarmYn(rs.getString("alarm_yn"));
+				bean.setTagName(rs.getString("tag_name"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 돌봄 대상을 저장한다 (MEM-01 · MEM-06). 옛 값을 지우고 새로 넣는다.
+	 * 기타(ETC)를 고르면 직접 적은 말을 etc_text 에 담는다. 점수 계산에는 쓰지 않는다.
+	 * 정해 둔 네 가지 코드가 아니면 넣지 않는다. 화면을 거치지 않고 이상한 값이 올 수 있다.
+	 */
+	public void saveTarget(String memberId, String[] targets, String etcText) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from member_option where member_id = ? and kind = 'TARGET'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			if (targets != null) {
+				sql = "insert into member_option (member_id, kind, code_value, etc_text)"
+				    + " values (?, 'TARGET', ?, ?)";
+				pstmt = con.prepareStatement(sql);
+				for (int i = 0; i < targets.length; i++) {
+					String t = targets[i];
+					if (!"SENIOR".equals(t) && !"DISABLED".equals(t)
+					    && !"INFANT".equals(t) && !"ETC".equals(t)) continue;
+					pstmt.setString(1, memberId);
+					pstmt.setString(2, t);
+					pstmt.setString(3, ("ETC".equals(t) && etcText != null && !"".equals(etcText.trim()))
+					                   ? etcText.trim() : null);
+					pstmt.executeUpdate();
+				}
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
+	 * 관심 태그를 저장한다 (MYP-08). 옛 값을 지우고 새로 넣는다.
+	 *   tagCodes   : 고른 태그 코드. 최대 3개까지만 넣는다
+	 *   alarmCodes : 그중 알림을 받을 태그 코드
+	 * 관리자가 사용 중으로 둔 태그만 들어간다 (tag.use_yn = 'Y').
+	 */
+	public void saveInterestTag(String memberId, String[] tagCodes, String[] alarmCodes) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from member_option where member_id = ? and kind = 'INTEREST_TAG'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			if (tagCodes != null) {
+				/* 사용 중인 태그일 때만 한 줄이 들어간다 */
+				sql = "insert into member_option (member_id, kind, tag_code, alarm_yn)"
+				    + " select ?, 'INTEREST_TAG', tag_code, ? from tag"
+				    + "  where tag_code = ? and use_yn = 'Y'";
+				pstmt = con.prepareStatement(sql);
+				int cnt = 0;
+				for (int i = 0; i < tagCodes.length && cnt < 3; i++) {
+					boolean alarm = false;
+					if (alarmCodes != null) {
+						for (int k = 0; k < alarmCodes.length; k++) {
+							if (tagCodes[i].equals(alarmCodes[k])) alarm = true;
+						}
+					}
+					pstmt.setString(1, memberId);
+					pstmt.setString(2, alarm ? "Y" : "N");
+					pstmt.setString(3, tagCodes[i]);
+					cnt += pstmt.executeUpdate();
+				}
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
+	 * 돌보미·기관의 승인 상태를 읽는다 (MEM-04 로그인 안내).
+	 * 돌려주는 배열 : [0] 승인 상태  [1] 반려 사유
+	 *   승인 상태 — APPROVED / PENDING / REJECTED
+	 *              NONE = 회원가입만 하고 돌보미·기관 등록을 아직 안 함
+	 * 보호자·관리자는 승인이 없으므로 APPROVED 로 돌려준다.
+	 */
+	public String[] getApprove(String memberId, String memberType) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String[] result = { "APPROVED", null };
+
+		try {
+			if ("CAREGIVER".equals(memberType)) {
+				sql = "select approve_status, reject_reason from caregiver where member_id = ?";
+			} else if ("AGENCY".equals(memberType)) {
+				sql = "select approve_status, reject_reason from agency where member_id = ?"
+				    + " order by agency_no desc limit 1";
+			} else {
+				return result;                        // finally 는 그대로 돈다
+			}
+			con = pool.getConnection();
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				result[0] = rs.getString("approve_status");
+				result[1] = rs.getString("reject_reason");
+			} else {
+				result[0] = "NONE";
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return result;
+	}
+
+	/** 활동 지역(구)만 바꾼다 (MEM-06). 부산 안의 구·군 이름이 들어온다. */
+	public void updateGu(String memberId, String gu) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update member set gu = ? where member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, gu);
+			pstmt.setString(2, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
 	 * 회원 가입할 때 고른 알림 설정 같은 여러 줄짜리 값을 넣는다.
 	 * member_option 은 kind 로 종류를 나눠 한 테이블에 모아 둔다.
 	 */

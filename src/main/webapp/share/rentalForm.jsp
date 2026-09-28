@@ -3,7 +3,7 @@
 <%@ page import="careshare.share.*" %>
 <%
 /* 화면 12 · 대여 신청   담당 : 쉐어 ①
-   기능 : RNT-01 ~ RNT-03 / 테이블 : rental, item, product, agency
+   기능 : RNT-01 / 테이블 : rental, item, product, agency
    ── 신청 시점에는 item 을 고르지 않는다. 기관이 승인할 때 실물 1대를 배정한다.
       (같은 product 의 item 이 여러 대이므로) */
 request.setAttribute("menu",  "share");

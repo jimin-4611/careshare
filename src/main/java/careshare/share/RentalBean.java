@@ -27,6 +27,16 @@ public class RentalBean {
 	private String checkMemo;		// 점검 비고
 	private String regDate;		// 신청 일시
 
+	/* ── 아래는 rental 테이블의 컬럼이 아니다.
+	      마이페이지(화면 22) 대여 내역에서 물품·기관 이름을 함께 보여 주려고
+	      item · product · agency 를 같이 읽어 담아 두는 자리다.
+	      MyPageMgr.listRental() 로 읽을 때만 값이 들어간다. ── */
+	private String itemName;		// 제품 이름
+	private int agencyNo;		// 기관 번호
+	private String agencyName;		// 기관 이름
+	private int rentFee;		// 월 대여료
+	private int reviewCount;		// 이 대여 건으로 쓴 후기 수. 0 이면 후기 쓰기 대기 (MYP-03)
+
 	public int getRentalNo() { return rentalNo; }
 	public void setRentalNo(int rentalNo) { this.rentalNo = rentalNo; }
 	public int getItemNo() { return itemNo; }
@@ -65,4 +75,14 @@ public class RentalBean {
 	public void setCheckMemo(String checkMemo) { this.checkMemo = checkMemo; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getItemName() { return itemName; }
+	public void setItemName(String itemName) { this.itemName = itemName; }
+	public int getAgencyNo() { return agencyNo; }
+	public void setAgencyNo(int agencyNo) { this.agencyNo = agencyNo; }
+	public String getAgencyName() { return agencyName; }
+	public void setAgencyName(String agencyName) { this.agencyName = agencyName; }
+	public int getRentFee() { return rentFee; }
+	public void setRentFee(int rentFee) { this.rentFee = rentFee; }
+	public int getReviewCount() { return reviewCount; }
+	public void setReviewCount(int reviewCount) { this.reviewCount = reviewCount; }
 }
