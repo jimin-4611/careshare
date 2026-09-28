@@ -3,11 +3,11 @@
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 19 · 게시글 상세   담당 : 쉐어 ①
-   기능 : BRD-04 ~ BRD-07, ANS-01 ~ ANS-04, CMT-01, HLP-01, RPT-01
+   기능 : CMU-05 ~ CMU-08, CMU-10, CMU-15
    테이블 : board, answer, comment, helpful, report, board_tag
    ── 답변(answer)은 질문글에만 달린다. 댓글(comment)은 답변 아래에 들여써서 붙는다.
       수업 ch15 의 계층 구조를 여기서 쓴다(답변 = depth 0, 댓글 = depth 1).
-   ── 채택(ANS-03)은 글쓴이만, 한 글에 한 번만 할 수 있다. */
+   ── 채택(CMU-08)은 글쓴이만, 한 글에 한 번만 할 수 있다. */
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "게시글");
 int boardNo = 0;

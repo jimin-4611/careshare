@@ -3,7 +3,7 @@
 <%@ page import="careshare.care.*" %>
 <%
 /* 화면 9-1 · 돌보미 마이페이지   담당 : 케어 ②
-   기능 : CGV-05, JOB-06, STA-04 / 테이블 : caregiver, job_post, care_link, care_request
+   기능 : CGV-03, CGV-05, MYP-10 / 테이블 : caregiver, job_post, care_link, care_request
    ── 보호자용 마이페이지(화면 22)와 쓰는 테이블이 달라서 화면을 나눴다. */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "돌보미 마이페이지");

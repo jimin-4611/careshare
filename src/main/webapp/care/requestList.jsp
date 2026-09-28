@@ -3,7 +3,7 @@
 <%@ page import="careshare.care.*" %>
 <%
 /* 화면 9-2 · 열린 요청서 찾기   담당 : 케어 ②
-   기능 : JOB-04, JOB-05 / 테이블 : care_request, request_option, tag
+   기능 : CGV-04, CGV-08, MAT-07 / 테이블 : care_request, request_option, tag
    ── 돌보미가 보는 화면. 보호자의 실명과 상세 주소는 나오지 않는다(구 단위까지만). */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "열린 요청서");

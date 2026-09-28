@@ -11,7 +11,7 @@ import java.util.Vector;
 /**
  * 돌봄 요청서 — 케어 ① (팀장) 담당
  *
- * 기능 : REQ-01 ~ REQ-06
+ * 기능 : MAT-01 ~ MAT-03, MAT-14, MYP-09 (요청서 조회 · 저장 · 취소), CGV-08 (열린 요청서)
  * 테이블 : care_request, request_option
  *
  * 작성 규칙은 careshare.common.MemberMgr 와 같다. 그쪽을 먼저 본다.
@@ -189,7 +189,7 @@ public class RequestMgr {
 	}
 
 	/**
-	 * 지금 열려 있는 요청서 수 (JOB-04).
+	 * 지금 열려 있는 요청서 수 (CGV-08).
 	 * 돌보미에게 "볼 만한 일이 이만큼 있다" 를 보여 줄 때 쓴다.
 	 * listOpen 과 같은 조건이어야 한다. 숫자를 눌러 들어갔는데 목록이 비어 있으면
 	 * 안 되기 때문이다.
@@ -217,7 +217,7 @@ public class RequestMgr {
 	}
 
 	/**
-	 * 돌보미가 보는 열린 요청서 목록 (JOB-04).
+	 * 돌보미가 보는 열린 요청서 목록 (CGV-08).
 	 * 모집 중이면서 먼저 제안을 받겠다고 한 것만 보여 준다.
 	 * gu 나 targetType 이 null 이면 그 조건은 빼고 찾는다.
 	 */
@@ -370,6 +370,44 @@ public class RequestMgr {
 			pstmt.setString(1, status);
 			pstmt.setInt(   2, requestNo);
 			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
+	 * 요청서를 취소한다 (MAT-03).
+	 * 매칭이 확정되기 전(모집 중)인 본인 요청서만 바뀐다. 번호만 바꿔 남의 요청서를
+	 * 취소하지 못하게 아이디와 상태를 함께 본다.
+	 * 진행 중이던 문의(CHAT · OFFERED)는 더 이어갈 수 없으므로 함께 종료한다.
+	 * 추천 결과를 지우는 일은 Proc 에서 RecommendMgr.deleteRecommend 를 불러서 한다.
+	 */
+	public void cancelRequest(int requestNo, String memberId, String reason) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update care_request"
+			    + "   set status = 'CANCELED', cancel_reason = ?"
+			    + " where request_no = ? and member_id = ? and status = 'RECRUIT'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, (reason == null || "".equals(reason.trim())) ? null : reason.trim());
+			pstmt.setInt(   2, requestNo);
+			pstmt.setString(3, memberId);
+
+			/* 실제로 취소된 경우에만 문의를 닫는다 */
+			if (pstmt.executeUpdate() > 0) {
+				pstmt.close();
+				sql = "update care_link set status = 'CLOSED'"
+				    + " where request_no = ? and status in ('CHAT', 'OFFERED')";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setInt(1, requestNo);
+				pstmt.executeUpdate();
+			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {

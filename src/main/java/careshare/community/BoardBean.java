@@ -20,6 +20,15 @@ public class BoardBean {
 	private int pickAnswerNo;		// 채택된 답변 번호 (CMU-08)
 	private String regDate;		// 작성 일시
 
+	/* ── 아래는 board 테이블의 컬럼이 아니다.
+	      커뮤니티 홈(화면 17)과 마이페이지(화면 22)의 글 목록에서 작성자·태그·숫자를
+	      함께 보여 주려고 담아 두는 자리다. BoardMgr 의 목록 메서드로 읽을 때만 값이 들어간다. ── */
+	private String writerName;		// 작성자 이름. 가운데를 가린 것 (예 : 김○○)
+	private String tagNames;		// 붙은 태그 이름을 쉼표로 이은 것
+	private int answerCount;		// 답변 수
+	private int commentCount;		// 댓글 수
+	private int helpfulCount;		// 도움됐어요 수
+
 	public int getBoardNo() { return boardNo; }
 	public void setBoardNo(int boardNo) { this.boardNo = boardNo; }
 	public String getMemberId() { return memberId; }
@@ -44,4 +53,14 @@ public class BoardBean {
 	public void setPickAnswerNo(int pickAnswerNo) { this.pickAnswerNo = pickAnswerNo; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getWriterName() { return writerName; }
+	public void setWriterName(String writerName) { this.writerName = writerName; }
+	public String getTagNames() { return tagNames; }
+	public void setTagNames(String tagNames) { this.tagNames = tagNames; }
+	public int getAnswerCount() { return answerCount; }
+	public void setAnswerCount(int answerCount) { this.answerCount = answerCount; }
+	public int getCommentCount() { return commentCount; }
+	public void setCommentCount(int commentCount) { this.commentCount = commentCount; }
+	public int getHelpfulCount() { return helpfulCount; }
+	public void setHelpfulCount(int helpfulCount) { this.helpfulCount = helpfulCount; }
 }

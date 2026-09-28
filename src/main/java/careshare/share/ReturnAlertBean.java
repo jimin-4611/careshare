@@ -13,6 +13,14 @@ public class ReturnAlertBean {
 	private String doneYn;		// 처리 완료 여부 Y/N. 중복 발송을 막는다
 	private String regDate;		// 신청 일시
 
+	/* ── 아래는 return_alert 테이블의 컬럼이 아니다.
+	      마이페이지(화면 22) 알림 신청 목록(MYP-04)에서 쓴다.
+	      MyPageMgr.listAlert() 로 읽을 때만 값이 들어간다. ── */
+	private String itemName;		// 제품 이름
+	private int agencyNo;		// 기관 번호
+	private String agencyName;		// 기관 이름
+	private int availableCount;		// 지금 대여 가능한 실물 수
+
 	public int getAlertNo() { return alertNo; }
 	public void setAlertNo(int alertNo) { this.alertNo = alertNo; }
 	public int getProductNo() { return productNo; }
@@ -23,4 +31,12 @@ public class ReturnAlertBean {
 	public void setDoneYn(String doneYn) { this.doneYn = doneYn; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getItemName() { return itemName; }
+	public void setItemName(String itemName) { this.itemName = itemName; }
+	public int getAgencyNo() { return agencyNo; }
+	public void setAgencyNo(int agencyNo) { this.agencyNo = agencyNo; }
+	public String getAgencyName() { return agencyName; }
+	public void setAgencyName(String agencyName) { this.agencyName = agencyName; }
+	public int getAvailableCount() { return availableCount; }
+	public void setAvailableCount(int availableCount) { this.availableCount = availableCount; }
 }

@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="careshare.care.*" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    회원 탈퇴 처리      담당 : 케어 ① (팀장)
@@ -35,6 +36,15 @@ if (mgr.loginMember(loginId, request.getParameter("passwd")) != 2) {
 	if (reason == 1)      msg = 7;
 	else if (reason == 2) msg = 8;
 	else {
+		/* 모집 중인 요청서는 취소한다. 남겨 두면 떠난 사람의 요청서에 돌보미가 계속 제안하게 된다. */
+		RequestMgr   rMgr = new RequestMgr();
+		RecommendMgr cMgr = new RecommendMgr();
+		java.util.Vector<CareRequestBean> open = rMgr.listByMember(loginId, "RECRUIT");
+		for (int i = 0; i < open.size(); i++) {
+			rMgr.cancelRequest(open.get(i).getRequestNo(), loginId, "회원 탈퇴");
+			cMgr.deleteRecommend(open.get(i).getRequestNo());
+		}
+
 		mgr.withdrawMember(loginId);
 		session.invalidate();                    // 세션을 비워 로그아웃 상태로 만든다
 		response.sendRedirect(request.getContextPath() + "/index.jsp?leave=1");
@@ -42,5 +52,5 @@ if (mgr.loginMember(loginId, request.getParameter("passwd")) != 2) {
 	}
 }
 
-response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=info&msg=" + msg);
+response.sendRedirect(request.getContextPath() + "/member/leave.jsp?msg=" + msg);
 %>

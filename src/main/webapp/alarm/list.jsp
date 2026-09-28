@@ -3,7 +3,7 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 화면 21 · 알림 목록   담당 : 쉐어 ②
-   기능 : ALM-01 ~ ALM-04 / 테이블 : alarm, return_alert
+   기능 : NTF-03, NTF-04 / 테이블 : alarm, return_alert
    ── alarm 한 테이블에 케어·쉐어·커뮤니티 알림을 모두 담는다.
       alarm_type 으로 구분하고, link_url 로 해당 화면으로 보낸다. */
 request.setAttribute("menu",  "");

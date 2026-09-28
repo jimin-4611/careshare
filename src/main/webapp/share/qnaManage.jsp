@@ -3,7 +3,7 @@
 <%@ page import="careshare.share.*" %>
 <%
 /* 화면 23 · 후기·질문 관리   담당 : 쉐어 ②
-   기능 : AGY-06, AGY-07 / 테이블 : answer, comment, rental, agency
+   기능 : MYP-07 / 테이블 : answer, comment, rental, agency
    ── 기관이 받은 질문에 답하고, 후기에 답글을 다는 화면. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "후기·질문 관리");

@@ -3,7 +3,7 @@
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 18 · 게시글 목록   담당 : 케어 ②
-   기능 : BRD-02, BRD-03, TAG-02 / 테이블 : board, board_tag, tag, answer, helpful
+   기능 : CMU-02, CMU-03, CMU-11, CMU-12 / 테이블 : board, board_tag, tag, answer, helpful
    ── 수업 ch15 계층형 게시판의 목록과 같은 구조(번호·제목·글쓴이·날짜·조회).
       다만 답글 들여쓰기는 상세 화면(19)의 answer 에서 한다. */
 request.setAttribute("menu",  "community");

@@ -2,17 +2,25 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.care.*" %>
+<%@ page import="careshare.share.*" %>
+<%@ page import="careshare.community.*" %>
 <%
 /* 화면 22 · 마이페이지 (보호자)   담당 : 케어 ① (팀장)
-   기능 : MEM-06 ~ MEM-08, REQ-06, RNT-09 / 테이블 : member, member_option, care_request, rental, board
-   ── 돌보미는 화면 9-1, 기관은 화면 14 를 쓴다. 이 화면은 보호자와 공통 회원 정보용이다. */
-request.setAttribute("menu",  "");
+   기능 : MYP-01 ~ MYP-05, MYP-08, MYP-09, MYP-11, MEM-05 ~ MEM-07, MAT-03
+   테이블 : member, member_option, care_request, care_link, rental, return_alert, board
+   ── 돌보미는 화면 9-1, 기관은 화면 14 를 쓴다. 이 화면은 보호자와 공통 회원 정보용이다.
+   ── 칸(tab)마다 필요한 것만 DB 에서 읽는다. 한 번에 전부 읽으면 느려진다. */
+request.setAttribute("menu",  "mypage");
 request.setAttribute("title", "마이페이지");
-if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
+if (session.getAttribute("idKey") == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp?url=/mypage/index.jsp");
+	return;
+}
+String myId = (String) session.getAttribute("idKey");
 String tab = request.getParameter("tab");
 if (tab == null) tab = "request";
 MemberMgr  mgr = new MemberMgr();
-MemberBean me  = mgr.getMember((String) session.getAttribute("idKey"));
+MemberBean me  = mgr.getMember(myId);
 
 /* DB 가 아직 없거나 세션의 아이디가 DB 에 없으면 me 가 null 이다.
    그대로 두면 아래에서 500 이 나므로 로그인 화면으로 돌려보낸다.
@@ -22,15 +30,56 @@ if (me == null) {
 	return;
 }
 
-/* 내 요청서 — 진행 중인 것과 끝난 것을 모두 본다 (status 를 null 로 주면 전부) */
 RequestMgr rMgr = new RequestMgr();
-Vector<CareRequestBean> reqs = rMgr.listByMember((String) session.getAttribute("idKey"), null);
+MyPageMgr  pMgr = new MyPageMgr();
+BoardMgr   bMgr = new BoardMgr();
 
-/* 대여 내역(쉐어)과 내가 쓴 글(커뮤니티)은 다른 사람이 맡은 클래스가 필요하다.
-   RentalMgr · BoardMgr 이 나오면 여기에 이어 붙인다. */
+/* 왼쪽 메뉴 숫자에 쓰므로 요청서는 늘 읽는다 */
+Vector<CareRequestBean> reqs = rMgr.listByMember(myId, null);
 
-/* 처리 파일이 보내 주는 결과 번호 */
+/* 칸별 자료 */
+Vector<CareLinkBean>     links   = new Vector<CareLinkBean>();
+Vector<RentalBean>       rentals = new Vector<RentalBean>();
+Vector<ReturnAlertBean>  alerts  = new Vector<ReturnAlertBean>();
+Vector<BoardBean>        posts   = new Vector<BoardBean>();
+Vector<MemberOptionBean> myTarget = new Vector<MemberOptionBean>();
+Vector<MemberOptionBean> myTag    = new Vector<MemberOptionBean>();
+Vector<TagBean>          sitTags  = new Vector<TagBean>();
+Vector<TagBean>          itemTags = new Vector<TagBean>();
+int[] act   = new int[5];
+int[] trust = new int[4];
+
+if ("match".equals(tab))  links   = pMgr.listMatch(myId);
+if ("rental".equals(tab) || "review".equals(tab)) rentals = pMgr.listRental(myId);
+if ("alert".equals(tab))  alerts  = pMgr.listAlert(myId);
+if ("post".equals(tab)) { posts = bMgr.listByMember(myId); act = bMgr.getActivity(myId); }
+if ("trust".equals(tab))  trust   = pMgr.getTrustCount(myId);
+if ("profile".equals(tab)) {
+	myTarget = mgr.getOption(myId, "TARGET");
+	myTag    = mgr.getOption(myId, "INTEREST_TAG");
+	TagMgr tMgr = new TagMgr();
+	sitTags  = tMgr.listTag("SITUATION");
+	itemTags = tMgr.listTag("ITEM");
+}
+
+/* 처리 파일이 보내 주는 결과 */
 String msg = request.getParameter("msg");
+String msgText = null;
+boolean msgOk = true;
+if (msg != null) {
+	if      ("1".equals(msg))  msgText = "회원 정보를 저장했습니다.";
+	else if ("2".equals(msg)) { msgText = "지금 비밀번호가 맞지 않습니다."; msgOk = false; }
+	else if ("3".equals(msg)) { msgText = "새 비밀번호 두 칸이 서로 다릅니다."; msgOk = false; }
+	else if ("4".equals(msg)) { msgText = "새 비밀번호는 네 자 이상이어야 합니다."; msgOk = false; }
+	else if ("5".equals(msg))  msgText = "비밀번호를 바꾸었습니다.";
+	else if ("c1".equals(msg)) msgText = "요청서를 취소했습니다. 진행 중이던 문의도 함께 닫혔습니다.";
+	else if ("c0".equals(msg)) { msgText = "취소하지 못했습니다. 모집 중인 요청서만 취소할 수 있습니다."; msgOk = false; }
+	else if ("e0".equals(msg)) { msgText = "모집 중인 본인의 요청서만 고칠 수 있습니다."; msgOk = false; }
+	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
+	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
+}
+
+String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -58,58 +107,70 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 .mrow .t b{font-size:15px;display:block;margin-bottom:5px}
 .mrow .t small{font-size:13px;color:var(--sub);line-height:1.7;display:block}
 .mrow .a{flex:none;display:flex;gap:8px}
+.mrow .a form{margin:0}
 .rw{display:flex;gap:14px}
 .rw .field{flex:1}
-.nonebox{padding:60px 20px;text-align:center;color:#9ba7a4;font-size:15px;background:#fff;
-  border:1px solid var(--line);border-radius:var(--r-lg)}
+.nonebox{padding:44px 20px;text-align:center;color:#9ba7a4;font-size:15px;background:#fff;
+  border:1px solid var(--line);border-radius:var(--r-lg);line-height:1.8}
+.msgbox{border-radius:var(--r-sm);padding:12px 16px;font-size:14px;margin-bottom:14px}
+.msgbox.ok{background:var(--mint-soft);color:var(--mint-dark);border:1px solid #9ed9cf}
+.msgbox.no{background:#fdf1ee;color:#a8512e;border:1px solid #f1cdc0}
+.stat{display:flex;gap:12px;margin-bottom:16px}
+.stat div{flex:1;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;text-align:center}
+.stat b{display:block;font-size:22px;color:var(--mint-dark);font-weight:800}
+.stat small{font-size:12px;color:var(--sub)}
+.why{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.why th,.why td{border-bottom:1px solid #f0f4f3;padding:10px 8px;text-align:left}
+.why th{color:var(--sub);font-weight:600}
+.why tr.on td{background:var(--mint-soft);font-weight:700}
+.alarm-list label{display:inline-flex;gap:6px;align-items:center;margin:0 14px 8px 0;font-size:14px}
 </style>
 
 <section class="page-head">
-  <div class="page-head-inner"><h1>마이페이지</h1><p>내 요청서와 대여 내역, 회원 정보를 관리합니다.</p></div>
+  <div class="page-head-inner"><h1>마이페이지</h1><p>내 요청서와 매칭, 대여 내역, 돌봄 프로필과 회원 정보를 관리합니다.</p></div>
 </section>
 
 <main>
   <div class="side">
     <div class="me">
       <div class="av"><%= me.getName().substring(0, 1) %></div>
-      <h3><%= me.getName() %></h3>
+      <h3><%= me.getName() %>
+<% if ("EXCELLENT".equals(me.getMatchGrade()) || "EXCELLENT".equals(me.getRentGrade())) { %>
+        <span class="badge b-mint" style="font-size:11px;vertical-align:middle">우수</span>
+<% } %></h3>
       <div class="sub2"><%
            String mt = me.getMemberType();
            if ("CAREGIVER".equals(mt))   out.print("돌보미");
            else if ("AGENCY".equals(mt)) out.print("기관");
            else if ("ADMIN".equals(mt))  out.print("관리자");
            else                          out.print("보호자");
-           if (me.getGu() != null) out.print(" · " + me.getGu());
+           if (me.getGu() != null && !"".equals(me.getGu())) out.print(" · " + me.getGu());
          %></div>
-      <a class="btn btn-ghost btn-sm" style="width:100%" href="?tab=info">회원 정보 고치기</a>
+      <a class="btn btn-ghost btn-sm" style="width:100%" href="?tab=profile">돌봄 프로필 정하기</a>
     </div>
     <div class="snav">
       <a class="<%= "request".equals(tab)?"on":"" %>" href="?tab=request">내 요청서 <b><%= reqs.size() %></b></a>
-      <a class="<%= "match".equals(tab)?"on":"" %>"   href="?tab=match">매칭 내역</a>
+      <a class="<%= "match".equals(tab)?"on":"" %>"   href="?tab=match">문의·매칭 내역</a>
       <a class="<%= "rental".equals(tab)?"on":"" %>"  href="?tab=rental">대여 내역</a>
-      <a class="<%= "post".equals(tab)?"on":"" %>"    href="?tab=post">내가 쓴 글</a>
+      <a class="<%= "review".equals(tab)?"on":"" %>"  href="?tab=review">후기 쓸 것</a>
+      <a class="<%= "alert".equals(tab)?"on":"" %>"   href="?tab=alert">반납 알림 신청</a>
+      <a class="<%= "post".equals(tab)?"on":"" %>"    href="?tab=post">내 활동</a>
+      <a class="<%= "profile".equals(tab)?"on":"" %>" href="?tab=profile">돌봄 프로필</a>
+      <a class="<%= "trust".equals(tab)?"on":"" %>"   href="?tab=trust">신뢰 등급</a>
       <a class="<%= "info".equals(tab)?"on":"" %>"    href="?tab=info">회원 정보</a>
     </div>
   </div>
 
   <div class="body">
+<% if (msgText != null) { %>
+    <div class="msgbox <%= msgOk ? "ok" : "no" %>"><%= msgText %></div>
+<% } %>
 
   <% if ("info".equals(tab)) { %>
+    <%-- ═══ 회원 정보 (MEM-05) ═══ --%>
     <div class="form-sec">
       <h2>회원 정보</h2>
       <p class="sh">아이디와 회원 유형은 바꿀 수 없습니다.</p>
-<% if (msg != null) { %>
-      <div class="<%= "1".equals(msg) || "5".equals(msg) ? "ok-box" : "no-box" %>"><%
-           if      ("1".equals(msg)) out.print("회원 정보를 저장했습니다.");
-           else if ("2".equals(msg)) out.print("지금 비밀번호가 맞지 않습니다.");
-           else if ("3".equals(msg)) out.print("새 비밀번호 두 칸이 서로 다릅니다.");
-           else if ("4".equals(msg)) out.print("새 비밀번호는 네 자 이상이어야 합니다.");
-           else if ("5".equals(msg)) out.print("비밀번호를 바꾸었습니다.");
-           else if ("6".equals(msg)) out.print("비밀번호가 맞지 않아 탈퇴하지 못했습니다.");
-           else if ("7".equals(msg)) out.print("진행 중인 매칭이 있어 탈퇴하실 수 없습니다. 돌봄을 마치신 뒤에 다시 시도해 주세요.");
-           else if ("8".equals(msg)) out.print("반납하지 않은 물품이 있어 탈퇴하실 수 없습니다. 기관에 반납하신 뒤에 다시 시도해 주세요.");
-         %></div>
-<% } %>
       <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp">
         <div class="rw">
           <div class="field"><label>아이디</label>
@@ -154,87 +215,354 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
     <div class="form-sec">
       <h2>회원 탈퇴</h2>
-      <p class="sh">진행 중인 매칭이나 반납하지 않은 물품이 있으면 탈퇴하실 수 없습니다.</p>
-      <%-- 링크 한 번으로 탈퇴되면 안 되므로 비밀번호를 받는다 --%>
-      <form method="post" action="<%=request.getContextPath()%>/member/leaveProc.jsp"
-            onsubmit="return confirm('정말 탈퇴하시겠습니까? 되돌릴 수 없습니다.')">
-        <div class="field" style="max-width:280px">
-          <label>비밀번호를 한 번 더 적어 주세요</label>
-          <input type="password" name="passwd" required>
-        </div>
-        <button type="submit" class="btn btn-ghost" style="color:var(--danger);margin-top:12px">탈퇴하기</button>
-      </form>
+      <p class="sh">진행 중인 매칭이나 반납하지 않은 물품이 있으면 탈퇴하실 수 없습니다.
+        쓰신 글과 후기는 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</p>
+      <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴하러 가기</a>
+    </div>
+
+  <% } else if ("profile".equals(tab)) { %>
+    <%-- ═══ 돌봄 프로필 (MEM-06) · 관심 태그 (MYP-08) ═══ --%>
+<%
+     /* 지금 저장된 값을 확인용 집합으로 모은다 */
+     HashSet<String> tSet = new HashSet<String>();
+     String tEtc = "";
+     for (int i = 0; i < myTarget.size(); i++) {
+         tSet.add(myTarget.get(i).getCodeValue());
+         if (myTarget.get(i).getEtcText() != null) tEtc = myTarget.get(i).getEtcText();
+     }
+     HashSet<String> gSet = new HashSet<String>();
+     HashSet<String> aSet = new HashSet<String>();
+     for (int i = 0; i < myTag.size(); i++) {
+         gSet.add(myTag.get(i).getTagCode());
+         if ("Y".equals(myTag.get(i).getAlarmYn())) aSet.add(myTag.get(i).getTagCode());
+     }
+     String[] GU = { "해운대구", "수영구", "남구", "동래구", "부산진구", "연제구", "금정구", "북구",
+                     "사상구", "사하구", "강서구", "영도구", "중구", "동구", "서구", "기장군" };
+%>
+    <form method="post" action="<%=request.getContextPath()%>/member/profileProc.jsp" id="pf">
+    <div class="form-sec">
+      <h2>돌봄이 필요한 분</h2>
+      <p class="sh">여러 분을 고를 수 있습니다. 커뮤니티 홈의 맞춤 글과 돌보미 추천에 쓰입니다.</p>
+      <div class="choice-grid">
+        <label><input type="checkbox" name="target" value="SENIOR"<%= tSet.contains("SENIOR") ? " checked" : "" %>><span>어르신</span></label>
+        <label><input type="checkbox" name="target" value="DISABLED"<%= tSet.contains("DISABLED") ? " checked" : "" %>><span>장애가 있는 가족</span></label>
+        <label><input type="checkbox" name="target" value="INFANT"<%= tSet.contains("INFANT") ? " checked" : "" %>><span>영유아·아동</span></label>
+        <label><input type="checkbox" name="target" value="ETC" id="tgEtc"<%= tSet.contains("ETC") ? " checked" : "" %>><span>그 밖</span></label>
+      </div>
+      <div class="field" id="tgEtcWrap" style="margin-top:12px;display:<%= tSet.contains("ETC") ? "block" : "none" %>">
+        <input type="text" name="target_etc" maxlength="50" value="<%= tEtc %>" placeholder="어떤 분인지 적어 주세요">
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <h2>활동 지역</h2>
+      <p class="sh">돌보미 추천과 용품 찾기의 기본 지역입니다. 부산광역시 안에서 고릅니다.</p>
+      <div class="field" style="max-width:280px">
+        <select name="gu">
+<% for (int i = 0; i < GU.length; i++) { %>
+          <option<%= GU[i].equals(me.getGu()) ? " selected" : "" %>><%= GU[i] %></option>
+<% } %>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <h2>관심 태그 <small style="font-size:13px;color:var(--sub);font-weight:400">최대 3개</small></h2>
+      <p class="sh">고른 태그의 글이 커뮤니티 홈에 먼저 나옵니다. 알림을 끈 태그도 커뮤니티 홈에는 그대로 반영됩니다.</p>
+      <label style="font-size:13px;color:var(--sub)">상황 태그</label>
+      <div class="choice-grid" style="margin:8px 0 14px">
+<% for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); %>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= t.getTagName() %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= t.getTagName() %></span></label>
+<% } %>
+      </div>
+      <label style="font-size:13px;color:var(--sub)">물품 태그</label>
+      <div class="choice-grid" style="margin:8px 0 14px">
+<% for (int i = 0; i < itemTags.size(); i++) { TagBean t = itemTags.get(i); %>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= t.getTagName() %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= t.getTagName() %></span></label>
+<% } %>
+      </div>
+      <label style="font-size:13px;color:var(--sub)">알림 받기 — 이 태그의 새 글이 올라오면 알려 드립니다</label>
+      <div class="alarm-list" id="alarmList" style="margin-top:8px"></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">돌봄 프로필 저장</button>
+    </form>
+
+    <script>
+    /* 알림을 켜 둔 태그 — 처음 그릴 때만 쓴다 */
+    var ALARM_ON = {<% for (String a : aSet) { %>'<%= a %>':1,<% } %>};
+
+    /* 그 밖을 고르면 직접 적는 칸을 연다 */
+    document.getElementById('tgEtc').addEventListener('change', function(){
+      document.getElementById('tgEtcWrap').style.display = this.checked ? 'block' : 'none';
+    });
+
+    /* 관심 태그는 세 개까지. 넘으면 방금 누른 것을 되돌린다 */
+    var itags = document.querySelectorAll('.itag');
+    function drawAlarm(){
+      var box = document.getElementById('alarmList');
+      /* 다시 그리기 전에 지금 켜고 끈 상태를 기억해 둔다. 그래야 태그를 하나 더 골라도
+         방금 바꾼 알림 설정이 처음 값으로 돌아가지 않는다. */
+      box.querySelectorAll('input[name=tag_alarm]').forEach(function(a){
+        ALARM_ON[a.value] = a.checked ? 1 : 0;
+        document.querySelector('.itag[value="' + a.value + '"]').dataset.drawn = '1';
+      });
+      var html = '';
+      itags.forEach(function(c){
+        if (!c.checked) return;
+        /* 새로 고른 태그는 알림을 켠 채로 시작한다 */
+        var on = (ALARM_ON[c.value] === 1 || !c.dataset.drawn);
+        html += '<label><input type="checkbox" name="tag_alarm" value="' + c.value + '"'
+              + (on ? ' checked' : '') + '> ' + c.dataset.name + '</label>';
+      });
+      box.innerHTML = html || '<span style="font-size:13px;color:#9ba7a4">고른 관심 태그가 없습니다.</span>';
+    }
+    itags.forEach(function(c){
+      if (c.checked) c.dataset.drawn = '1';
+      c.addEventListener('change', function(){
+        var n = document.querySelectorAll('.itag:checked').length;
+        if (n > 3) { this.checked = false; alert('관심 태그는 세 개까지 고르실 수 있습니다.'); return; }
+        drawAlarm();
+      });
+    });
+    drawAlarm();
+    </script>
+
+  <% } else if ("trust".equals(tab)) { %>
+    <%-- ═══ 신뢰 등급 (MYP-11) — 기준은 기능 설계서 5.2 ═══ --%>
+<%
+     String rg = me.getRentGrade(), mg = me.getMatchGrade();
+     String[] G_CODE = { "EXCELLENT", "NORMAL", "CAUTION", "LIMITED" };
+     String[] G_NAME = { "우수", "일반", "주의", "제한" };
+     String[] G_RENT = { "기한 내 반납 5회 이상, 최근 연체 없음", "기본 등급", "연체 1~2회", "연체 3회 이상 또는 장기 연체" };
+     String[] G_MAT  = { "매칭 완료 5회 이상, 확정 후 취소 없음", "기본 등급", "확정 후 일방적 취소 1~2회", "확정 후 취소 3회 이상 또는 불이행 신고 확인" };
+     String rgName = "일반", mgName = "일반";
+     for (int i = 0; i < 4; i++) {
+         if (G_CODE[i].equals(rg)) rgName = G_NAME[i];
+         if (G_CODE[i].equals(mg)) mgName = G_NAME[i];
+     }
+%>
+    <div class="stat">
+      <div><b><%= rgName %></b><small>대여 신뢰 등급</small></div>
+      <div><b><%= mgName %></b><small>매칭 신뢰 등급</small></div>
+    </div>
+
+    <div class="form-sec">
+      <h2>대여 신뢰 등급 — 산정 근거</h2>
+      <p class="sh">기한 안에 반납 <b><%= trust[0] %></b>회 &nbsp;·&nbsp; 연체 <b><%= trust[1] %></b>회</p>
+      <table class="why">
+        <tr><th style="width:90px">등급</th><th>기준</th></tr>
+<% for (int i = 0; i < 4; i++) { %>
+        <tr class="<%= G_CODE[i].equals(rg) ? "on" : "" %>"><td><%= G_NAME[i] %></td><td><%= G_RENT[i] %></td></tr>
+<% } %>
+      </table>
+    </div>
+
+    <div class="form-sec">
+      <h2>매칭 신뢰 등급 — 산정 근거</h2>
+      <p class="sh">매칭 완료 <b><%= trust[2] %></b>회 &nbsp;·&nbsp; 확정 뒤 취소 <b><%= trust[3] %></b>회</p>
+      <table class="why">
+        <tr><th style="width:90px">등급</th><th>기준</th></tr>
+<% for (int i = 0; i < 4; i++) { %>
+        <tr class="<%= G_CODE[i].equals(mg) ? "on" : "" %>"><td><%= G_NAME[i] %></td><td><%= G_MAT[i] %></td></tr>
+<% } %>
+      </table>
+      <p class="sh" style="margin:14px 0 0">등급은 반납 처리, 연체 발생, 매칭 취소·완료 때마다 다시 매겨집니다.
+        주의 등급은 동시 대여 1건·동시 문의 3명으로 제한되고, 제한 등급은 일정 기간 새 신청을 하실 수 없습니다.</p>
     </div>
 
   <% } else if ("rental".equals(tab)) { %>
+    <%-- ═══ 대여 내역 (MYP-01) · 거절 사유 (MYP-02) ═══ --%>
+<%   if (rentals.size() == 0) { %>
+    <div class="nonebox">아직 대여하신 물품이 없습니다.<br>
+      <a href="<%=request.getContextPath()%>/share/search.jsp" style="color:var(--mint-dark)">용품 찾으러 가기</a></div>
+<%   }
+     java.time.LocalDate today = java.time.LocalDate.now();
+     for (int i = 0; i < rentals.size(); i++) {
+         RentalBean r = rentals.get(i);
+         String st = r.getStatus();
+         String cls = "b-gray", txt = st;
+         if      ("REQUESTED".equals(st)) { cls = "b-yellow"; txt = "승인 대기"; }
+         else if ("APPROVED".equals(st))  { cls = "b-mint";   txt = "수령 대기"; }
+         else if ("RENTED".equals(st))    { cls = "b-mint";   txt = "대여 중"; }
+         else if ("OVERDUE".equals(st))   { cls = "b-danger"; txt = "연체"; }
+         else if ("RETURNED".equals(st))  { cls = "b-gray";   txt = "반납 완료"; }
+         else if ("REJECTED".equals(st))  { cls = "b-danger"; txt = "거절됨"; }
+         else if ("CANCELED".equals(st))  { cls = "b-gray";   txt = "취소함"; }
+
+         String start = r.getStartDate() == null ? "" : r.getStartDate().substring(0, 10);
+         String due   = r.getDueDate()   == null ? "" : r.getDueDate().substring(0, 10);
+         String left  = "";
+         if (("RENTED".equals(st) || "OVERDUE".equals(st)) && due.length() == 10) {
+             long d = java.time.temporal.ChronoUnit.DAYS.between(today, java.time.LocalDate.parse(due));
+             left = d >= 0 ? "반납까지 " + d + "일 남았습니다" : "반납일이 " + (-d) + "일 지났습니다";
+         }
+%>
     <div class="mrow">
-      <span class="badge b-mint">대여 중</span>
-      <span class="t"><b>수동 휠체어 · 해운대복지용구센터</b>
-        <small>2026-09-01 ~ 10-01 &nbsp;|&nbsp; 방문 수령 &nbsp;|&nbsp; 대여료 30,000원 + 보증금 50,000원<br>
-        반납까지 8일 남았습니다</small></span>
+      <span class="badge <%= cls %>"><%= txt %></span>
+      <span class="t"><b><%= r.getItemName() %> · <%= r.getAgencyName() %></b>
+        <small><%= start %> ~ <%= due %> (<%= r.getPeriodDays() %>일)
+          &nbsp;|&nbsp; 월 대여료 <%= String.format("%,d", r.getRentFee()) %>원
+<%       if (left.length() > 0) { %><br><%= left %><% } %>
+<%       if ("REJECTED".equals(st) && r.getRejectReason() != null) { %><br>거절 사유 : <%= r.getRejectReason() %><% } %>
+        </small></span>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/extendProc.jsp?rental_no=102">연장</a>
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=1">기관 보기</a>
+<%       if ("REQUESTED".equals(st)) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/rentalProc.jsp?rental_no=<%= r.getRentalNo() %>&act=cancel"
+           onclick="return confirm('대여 신청을 취소하시겠습니까?')">신청 취소</a>
+<%       } else if ("RENTED".equals(st)) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/extendProc.jsp?rental_no=<%= r.getRentalNo() %>">연장</a>
+<%       } else if ("RETURNED".equals(st) && r.getReviewCount() == 0) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/review.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
+<%       } %>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%= r.getAgencyNo() %>">기관 보기</a>
       </span>
     </div>
+<%   } %>
+
+  <% } else if ("review".equals(tab)) { %>
+    <%-- ═══ 후기 쓸 것 (MYP-03) — 반납이나 돌봄이 끝났는데 후기를 안 쓴 것 ═══ --%>
+<%
+     int waitCnt = 0;
+     for (int i = 0; i < reqs.size(); i++) {
+         CareRequestBean q = reqs.get(i);
+         if (!"DONE".equals(q.getStatus()) || q.getRating() > 0) continue;
+         waitCnt++;
+%>
     <div class="mrow">
-      <span class="badge b-yellow">승인 대기</span>
-      <span class="t"><b>전동 침대 · 수영복지용구</b>
-        <small>2026-10-01 부터 3개월 &nbsp;|&nbsp; 배송 &nbsp;|&nbsp; 설치 문의 남김</small></span>
+      <span class="badge b-yellow">돌봄 후기</span>
+      <span class="t"><b>돌봄이 끝났습니다 · <%= q.getGu() %></b>
+        <small>시작 <%= q.getStartDate() %><%= q.getDoneDate() == null ? "" : " &nbsp;|&nbsp; 완료 " + q.getDoneDate().substring(0, 10) %></small></span>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/rentalProc.jsp?rental_no=107&act=cancel">신청 취소</a>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/matchDetail.jsp?request_no=<%= q.getRequestNo() %>">평점·후기 쓰기</a>
       </span>
     </div>
+<%   }
+     for (int i = 0; i < rentals.size(); i++) {
+         RentalBean r = rentals.get(i);
+         if (!"RETURNED".equals(r.getStatus()) || r.getReviewCount() > 0) continue;
+         waitCnt++;
+%>
     <div class="mrow">
-      <span class="badge b-gray">반납 완료</span>
-      <span class="t"><b>보행 보조기 · 해운대복지용구센터</b>
-        <small>2026-06-01 ~ 07-01 &nbsp;|&nbsp; 보증금 돌려받음</small></span>
+      <span class="badge b-yellow">물품 후기</span>
+      <span class="t"><b><%= r.getItemName() %> · <%= r.getAgencyName() %></b>
+        <small>반납 <%= r.getReturnDate() == null ? "" : r.getReturnDate().substring(0, 10) %> &nbsp;|&nbsp; 인증 후기로 올라갑니다</small></span>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/review.jsp?rental_no=88">후기 쓰기</a>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/review.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
       </span>
     </div>
+<%   }
+     if (waitCnt == 0) { %>
+    <div class="nonebox">후기를 기다리는 건이 없습니다.</div>
+<%   } %>
+
+  <% } else if ("alert".equals(tab)) { %>
+    <%-- ═══ 반납 알림 신청 (MYP-04) ═══ --%>
+<%   if (alerts.size() == 0) { %>
+    <div class="nonebox">알림을 신청한 물품이 없습니다.<br>
+      <span style="font-size:13px">빌릴 수 있는 실물이 없을 때 물품 화면에서 반납 알림을 신청하실 수 있습니다.</span></div>
+<%   }
+     for (int i = 0; i < alerts.size(); i++) {
+         ReturnAlertBean a = alerts.get(i);
+%>
+    <div class="mrow">
+      <span class="badge <%= a.getAvailableCount() > 0 ? "b-mint" : "b-gray" %>"><%= a.getAvailableCount() > 0 ? "지금 가능" : "기다리는 중" %></span>
+      <span class="t"><b><%= a.getItemName() %> · <%= a.getAgencyName() %></b>
+        <small>신청 <%= a.getRegDate().substring(0, 10) %>
+          <%= a.getAvailableCount() > 0 ? " &nbsp;|&nbsp; 지금 " + a.getAvailableCount() + "대를 빌리실 수 있습니다" : "" %></small></span>
+      <span class="a">
+        <form method="post" action="<%=request.getContextPath()%>/mypage/alertCancelProc.jsp"
+              onsubmit="return confirm('알림 신청을 취소하시겠습니까?')">
+          <input type="hidden" name="alert_no" value="<%= a.getAlertNo() %>">
+          <button type="submit" class="btn btn-ghost btn-sm">신청 취소</button>
+        </form>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%= a.getAgencyNo() %>">기관 보기</a>
+      </span>
+    </div>
+<%   } %>
 
   <% } else if ("post".equals(tab)) { %>
+    <%-- ═══ 내 활동 (MYP-05) ═══ --%>
+    <div class="stat">
+      <div><b><%= act[0] %></b><small>쓴 글</small></div>
+      <div><b><%= act[1] %></b><small>쓴 답변</small></div>
+      <div><b><%= act[2] %></b><small>쓴 댓글</small></div>
+      <div><b><%= act[3] %></b><small>받은 도움됐어요</small></div>
+      <div><b><%= act[4] %></b><small>채택된 답변</small></div>
+    </div>
+<%   if (posts.size() == 0) { %>
+    <div class="nonebox">아직 쓰신 글이 없습니다.<br>
+      <a href="<%=request.getContextPath()%>/community/write.jsp" style="color:var(--mint-dark)">첫 글 쓰기</a></div>
+<%   }
+     for (int i = 0; i < posts.size(); i++) {
+         BoardBean b = posts.get(i);
+         String c = b.getCategory();
+         String cName = "QUESTION".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
+                      : "INFO".equals(c) ? "정보" : "REVIEW".equals(c) ? "물품 후기" : c;
+         boolean hidden = "HIDDEN".equals(b.getStatus());
+%>
     <div class="mrow">
-      <span class="badge b-mint">질문</span>
-      <span class="t"><b>야간에만 돌봐 주실 분을 구할 수 있을까요</b>
-        <small>2026-09-22 &nbsp;|&nbsp; 조회 47 &nbsp;|&nbsp; 답변 0 &nbsp;|&nbsp; 도움됨 1</small></span>
+      <span class="badge <%= hidden ? "b-danger" : "b-mint" %>"><%= hidden ? "가려짐" : cName %></span>
+      <span class="t"><b><%= b.getTitle() %></b>
+        <small><%= b.getRegDate().substring(0, 10) %> &nbsp;|&nbsp; 조회 <%= b.getHit() %>
+          &nbsp;|&nbsp; 답변 <%= b.getAnswerCount() %> &nbsp;|&nbsp; 댓글 <%= b.getCommentCount() %>
+          &nbsp;|&nbsp; 도움됨 <%= b.getHelpfulCount() %></small></span>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?board_no=227">고치기</a>
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=227">보기</a>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?board_no=<%= b.getBoardNo() %>">고치기</a>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= b.getBoardNo() %>">보기</a>
       </span>
     </div>
-    <div class="mrow">
-      <span class="badge b-gray">물품 후기</span>
-      <span class="t"><b>휠체어 빌릴 때 폭을 꼭 재 보세요</b>
-        <small>2026-09-21 &nbsp;|&nbsp; 조회 412 &nbsp;|&nbsp; 답변 12 &nbsp;|&nbsp; 도움됨 35</small></span>
-      <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?board_no=226">고치기</a>
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=226">보기</a>
-      </span>
-    </div>
+<%   } %>
 
   <% } else if ("match".equals(tab)) { %>
+    <%-- ═══ 문의·매칭 내역 (MYP-09) ═══ --%>
+<%   if (links.size() == 0) { %>
+    <div class="nonebox">아직 문의하거나 제안받은 돌보미가 없습니다.<br>
+      <span style="font-size:13px">요청서의 추천 목록에서 돌보미에게 문의하실 수 있습니다.</span></div>
+<%   }
+     for (int i = 0; i < links.size(); i++) {
+         CareLinkBean l = links.get(i);
+         String st = l.getStatus();
+         String cls = "b-gray", txt = "끝남";
+         if      ("CHAT".equals(st))     { cls = "b-yellow"; txt = "문의 중"; }
+         else if ("OFFERED".equals(st))  { cls = "b-yellow"; txt = "제안 받음"; }
+         else if ("ACCEPTED".equals(st)) { cls = "b-mint";   txt = "DONE".equals(l.getRequestStatus()) ? "돌봄 완료" : "매칭 확정"; }
+         else if ("REJECTED".equals(st)) { cls = "b-gray";   txt = "거절"; }
+         else if ("CLOSED".equals(st))   { cls = "b-gray";   txt = "종료"; }
+
+         String tt = l.getTargetType();
+         String tName = "SENIOR".equals(tt) ? "어르신" : "DISABLED".equals(tt) ? "장애가 있는 가족"
+                      : "INFANT".equals(tt) ? "영유아·아동" : "기타";
+         StringBuffer sbDay = new StringBuffer();
+         if (l.getDayBit() != null) {
+             for (int d = 0; d < l.getDayBit().length() && d < 7; d++) {
+                 if (l.getDayBit().charAt(d) == '1') {
+                     if (sbDay.length() > 0) sbDay.append(" · ");
+                     sbDay.append(DAY_NAME[d]);
+                 }
+             }
+         }
+%>
     <div class="mrow">
-      <span class="badge b-mint">진행 중</span>
-      <span class="t"><b>김영순 돌보미 · 어머니 주간 돌봄</b>
-        <small>월 · 수 · 금 &nbsp;09:00 ~ 14:00 &nbsp;|&nbsp; 2026-10-01 ~ 12-31 &nbsp;|&nbsp; 시간당 15,000원</small></span>
+      <span class="badge <%= cls %>"><%= txt %></span>
+      <span class="t"><b><%= l.getCaregiverName() %> 돌보미 · <%= tName %> 돌봄 · <%= l.getGu() %></b>
+        <small><%= sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString() %>
+          &nbsp;<%= l.getStartTime() == null ? "" : l.getStartTime().substring(0, 5) + " ~ " + l.getEndTime().substring(0, 5) %>
+          &nbsp;|&nbsp; <%= "CAREGIVER".equals(l.getStartedBy()) ? "돌보미가 먼저 제안" : "내가 먼저 문의" %>
+<%       if (l.getOfferPay() > 0) { %> &nbsp;|&nbsp; 제안 금액 시간당 <%= String.format("%,d", l.getOfferPay()) %>원<% } %>
+<%       if (l.getUnreadCount() > 0) { %><br><b style="display:inline;font-size:13px;color:var(--mint-dark)">새 메시지 <%= l.getUnreadCount() %>개</b><% } %>
+        </small></span>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=52">대화</a>
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/matchDetail.jsp?link_no=52">상세</a>
+<%       if (!"REJECTED".equals(st) && !"CLOSED".equals(st)) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=<%= l.getLinkNo() %>">대화</a>
+<%       } %>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/matchDetail.jsp?link_no=<%= l.getLinkNo() %>">상세</a>
       </span>
     </div>
-    <div class="mrow">
-      <span class="badge b-yellow">문의 중</span>
-      <span class="t"><b>박○○ 돌보미 · 아버지 병원 동행</b>
-        <small>화 · 목 &nbsp;13:00 ~ 17:00 &nbsp;|&nbsp; 어제 문의함</small></span>
-      <span class="a">
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=58">대화</a>
-      </span>
-    </div>
+<%   } %>
 
   <% } else { %>
-    <%-- 기본 : 내 요청서 --%>
+    <%-- ═══ 기본 : 내 요청서 (MAT-03 고치기·취소) ═══ --%>
     <% if (reqs.size() == 0) { %>
       <div class="mrow" style="display:block;text-align:center;color:var(--sub);padding:44px 20px">
         아직 쓰신 요청서가 없습니다.<br>
@@ -254,7 +582,6 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
              else if ("EXPIRED".equals(st)) { stCls = "b-gray";   stTxt = "기간 지남"; }
 
              /* 요일 비트를 한글로 */
-             String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
              StringBuffer sbDay = new StringBuffer();
              if (q.getDayBit() != null) {
                  for (int d = 0; d < q.getDayBit().length() && d < 7; d++) {
@@ -283,13 +610,20 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
           &nbsp;|&nbsp; <%= q.getStartDate() %>
           <%= "ONEDAY".equals(q.getCareType()) ? "하루" : "부터 정기" %>
           &nbsp;|&nbsp; <%= q.getPay() > 0 ? String.format("%,d", q.getPay()) + "원" : "협의" %>
+<%        if ("CANCELED".equals(st) && q.getCancelReason() != null) { %><br>취소 사유 : <%= q.getCancelReason() %><% } %>
         </small>
       </span>
       <span class="a">
-        <%-- 모집 중일 때만 고칠 수 있다. 매칭된 뒤에 조건이 바뀌면 안 된다. --%>
+        <%-- 모집 중일 때만 고치거나 취소할 수 있다. 매칭된 뒤에 조건이 바뀌면 안 된다. --%>
         <% if ("RECRUIT".equals(st)) { %>
         <a class="btn btn-ghost btn-sm"
            href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%= q.getRequestNo() %>">고치기</a>
+        <form method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp" onsubmit="return askCancel(this)">
+          <input type="hidden" name="act" value="cancel">
+          <input type="hidden" name="request_no" value="<%= q.getRequestNo() %>">
+          <input type="hidden" name="cancel_reason" value="">
+          <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--danger)">취소</button>
+        </form>
         <a class="btn btn-primary btn-sm"
            href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=<%= q.getRequestNo() %>">추천 보기</a>
         <% } else if ("MATCHED".equals(st)) { %>
@@ -303,6 +637,15 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div style="display:flex;justify-content:flex-end;margin-top:16px">
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp">새 요청서 쓰기</a>
     </div>
+    <script>
+    /* 취소는 되돌릴 수 없으므로 한 번 더 묻는다. 사유는 적지 않아도 된다. */
+    function askCancel(f){
+      if (!confirm('이 요청서를 취소하시겠습니까?\n진행 중인 문의도 함께 닫히고, 되돌릴 수 없습니다.')) return false;
+      var why = prompt('취소 사유를 적어 주세요. (적지 않으셔도 됩니다)', '');
+      f.cancel_reason.value = (why == null) ? '' : why;
+      return true;
+    }
+    </script>
   <% } %>
 
   </div>

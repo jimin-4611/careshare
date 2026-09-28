@@ -3,7 +3,7 @@
 <%@ page import="careshare.care.*" %>
 <%
 /* 화면 6-1 · 돌보미 검색   담당 : 케어 ②
-   기능 : CGV-02, JOB-04 / 테이블 : caregiver, caregiver_option, job_post
+   기능 : SCH-05 / 테이블 : caregiver, caregiver_option, job_post
    ── 요청서 없이 그냥 둘러보는 화면. 점수는 나오지 않는다(요청서가 있어야 계산된다). */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "돌보미 찾기");
