@@ -3,7 +3,7 @@
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 20 · 게시글 작성   담당 : 쉐어 ②
-   기능 : BRD-05, BRD-06, TAG-03, FIL-01 / 테이블 : board, board_tag, upload_file
+   기능 : CMU-04, CMU-13, CMU-16 / 테이블 : board, board_tag, upload_file
    ── board_no 가 오면 고치기, 없으면 새 글.
    ── enctype multipart 라 파라미터는 multi.getParameter() 로 받는다. */
 request.setAttribute("menu",  "community");

@@ -3,7 +3,7 @@
 <%@ page import="careshare.care.*" %>
 <%
 /* 화면 8 · 매칭 상세   담당 : 케어 ②
-   기능 : MAT-07 ~ MAT-12, STA-01, STA-02 / 테이블 : care_link, care_request, caregiver
+   기능 : MAT-09 ~ MAT-13 / 테이블 : care_link, care_request, caregiver
    ── 확정된 뒤에만 들어오는 화면이다. 여기서부터 실명과 연락처가 보인다.
    ── 상태 : MATCHED(진행 중) → DONE(완료) → 후기 작성 / 중간에 CANCEL */
 request.setAttribute("menu",  "care");

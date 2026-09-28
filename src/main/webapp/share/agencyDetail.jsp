@@ -3,7 +3,7 @@
 <%@ page import="careshare.share.*" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
-   기능 : AGY-04, ITM-06, RNT-01 진입 / 테이블 : agency, product, item, answer
+   기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer
    ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
