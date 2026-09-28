@@ -14,7 +14,45 @@ public class ItemMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
-	// 개별 실물 목록 조회
+	/**
+	 * 실물 번호로 개별 실물 정보를 조회한다.
+	 */
+	public ItemBean getItem(int itemNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    ItemBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select * from item where item_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, itemNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new ItemBean();
+
+	            bean.setItemNo(rs.getInt("item_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setMgmtNo(rs.getString("mgmt_no"));
+	            bean.setGrade(rs.getString("grade"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setLastCleanDate(rs.getString("last_clean_date"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 제품 번호에 해당하는 개별 실물 목록을 조회
+	 */
 	public Vector<ItemBean> getItemList(int productNo){
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -51,7 +89,9 @@ public class ItemMgr {
 		return vlist;
 	}
 	
-	// 보유 / 가능 수량 조회
+	/**
+	 * 제품의 전체 보유 수량과 대여 가능한 수량을 조회
+	 */
 	public int[] getItemCount(int productNo) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
@@ -79,7 +119,9 @@ public class ItemMgr {
 	    return count;
 	}
 	
-	// 실물 추가
+	/**
+	 * 새로운 개별 실물 정보를 등록
+	 */
 	public void insertItem(ItemBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -104,7 +146,9 @@ public class ItemMgr {
 		}
 	}
 	
-	// 실물 수정
+	/**
+	 * 등록된 개별 실물 정보를 수정
+	 */
 	public void updateItem(ItemBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -128,7 +172,9 @@ public class ItemMgr {
 		}
 	}
 
-	// 대여자, 반납예정일 조회
+	/**
+	 * 대여 중인 실물의 대여자, 반납 예정일, 대여 번호를 조회
+	 */
 	public String[] getRentalInfo(int itemNo) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;

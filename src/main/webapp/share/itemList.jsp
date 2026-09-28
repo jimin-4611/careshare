@@ -46,7 +46,7 @@ nowBlock = (int)Math.ceil((double)nowPage / pagePerBlock);
 
 Vector<ProductBean> plist = pmgr.getProductList(agencyNo, category, start, numPerPage);
 int[] sum = pmgr.getSummary(agencyNo);
-int[] categoryCount = pmgr.getCategoryCount(agencyNo);
+Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
 
 int selProductNo = 0;
 if(request.getParameter("product_no") != null){
@@ -131,39 +131,36 @@ if(selProductNo != 0){
     </div>
     
     <div class="tabs">
-			<a class="<%="".equals(category) ? "on" : ""%>" href="?category=">전체 
-				<span class="n"><%=categoryCount[0]%></span>
-			</a> 
-			<a class="<%="이동 보조".equals(category) ? "on" : ""%>"
-				href="?category=이동 보조"> 이동 보조 <span class="n"><%=categoryCount[1]%></span>
-			</a> 
-			<a class="<%="배변 관련".equals(category) ? "on" : ""%>"
-				href="?category=배변 관련"> 배변 관련 <span class="n"><%=categoryCount[2]%></span>
-			</a> 
-			<a class="<%="목욕 관련".equals(category) ? "on" : ""%>"
-				href="?category=목욕 관련"> 목욕 관련 <span class="n"><%=categoryCount[3]%></span>
-			</a> 
-			<a class="<%="침대 · 침구".equals(category) ? "on" : ""%>"
-				href="?category=침대 · 침구"> 침대 · 침구 <span class="n"><%=categoryCount[4]%></span>
-			</a> 
-			<a class="<%="보행 보조".equals(category) ? "on" : ""%>"
-				href="?category=보행 보조"> 보행 보조 <span class="n"><%=categoryCount[5]%></span>
-			</a> 
-			<a class="<%="자세 유지".equals(category) ? "on" : ""%>"
-				href="?category=자세 유지"> 자세 유지 <span class="n"><%=categoryCount[6]%></span>
+		<%
+			int totalCategoryCount = 0;
+			for (int count : categoryCount.values()) {
+				totalCategoryCount += count;
+			}
+		%>
+			<a class="tab <%=category.equals("") ? "active" : ""%>"
+				href="?category="> 전체 <%=totalCategoryCount%>
 			</a>
-		</div>
+		<%for (Map.Entry<String, Integer> entry : categoryCount.entrySet()) {
+				String categoryName = entry.getKey();
+				int count = entry.getValue();
+		%>
+				<a class="tab <%=category.equals(categoryName) ? "active" : ""%>"
+					href="?category=<%=java.net.URLEncoder.encode(categoryName, "UTF-8")%>">
+					<%=categoryName%> <%=count%>
+				</a>
+		<%}%>
+	</div>
 
     <table class="list">
     	<thead>
 	        <tr>
-	          <th style="width:230px">제품</th>
-	          <th style="width:110px">분류</th>
-	          <th style="width:130px">모델 · 규격</th>
-	          <th style="width:104px" class="r">월 대여료</th>
-	          <th style="width:80px"  class="c">급여</th>
-	          <th style="width:110px" class="c">보유 / 가능</th>
-	          <th style="width:150px" class="r">관리</th>
+	          <th>제품</th>
+	          <th>분류</th>
+	          <th>모델 · 규격</th>
+	          <th class="r">월 대여료</th>
+	          <th class="c">급여</th>
+	          <th class="c">보유 / 가능</th>
+	          <th class="r">관리</th>
 	        </tr>
       </thead>
       <tbody>
@@ -247,8 +244,11 @@ if(selProductNo != 0){
 	        <h2>실물 목록 — <%=selProductName%></h2>
 	        <p>대여 가능 수량은 이 목록의 상태로 자동 계산됩니다. 사진은 필수입니다.</p>
 	      </div>
-	      <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/itemForm.jsp">+ 실물 추가 (묶음 등록)</a>
-	    </div>
+			<a class="btn btn-ghost btn-sm"
+				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>">
+				+ 실물 추가 (묶음 등록)
+			</a>
+		  </div>
 	    <%if(ilist.size() == 0){ %>
 	    	<div class="empty">
 	    		<p>등록된 실물이 없습니다.</p>
