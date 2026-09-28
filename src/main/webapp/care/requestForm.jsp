@@ -332,7 +332,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
         <textarea id="situationText" name="situation" rows="5" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
 
         <div class="suggest-box">
-          <div class="sb-title">✨ 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
+          <div class="sb-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
           <div class="tag-suggest-list" id="suggestList">
             <span class="sb-empty">상황을 입력하면 관련 표현을 찾아 태그를 제안해드려요.</span>
           </div>

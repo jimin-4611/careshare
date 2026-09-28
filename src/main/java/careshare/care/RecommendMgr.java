@@ -451,6 +451,7 @@ public class RecommendMgr {
 	   거르는 조건은 makeRecommend 의 1단계와 같다.
 	     승인 완료 · 활동 중 · 정상 회원 · 제한 등급 제외 · 활동 지역 포함 · 돌봄 대상 가능
 	   돌봄 대상을 아직 정하지 않은 회원이면 대상 조건은 빼고 지역만 본다.
+	   memberId 를 null 로 주면 지역·대상 조건 없이 고른다 (메인 화면의 "추천 돌보미").
 	   정렬 : 우수 등급 먼저, 그다음 평점, 응답률
 	   ───────────────────────────────────────────────────────────── */
 	public Vector<RecommendBean> listForProfile(String memberId, int limit) {
@@ -474,26 +475,33 @@ public class RecommendMgr {
 			    /* 지금 구직 중 — 기간이 남은 공고가 있다 */
 			    + "   and exists (select 1 from job_post p"
 			    + "                where p.member_id = c.member_id"
-			    + "                  and p.status = 'OPEN' and p.end_date >= curdate())"
-			    /* 활동 지역에 보호자의 구가 들어 있다 */
-			    + "   and exists (select 1 from caregiver_option o, member u"
-			    + "                where u.member_id = ?"
-			    + "                  and o.member_id = c.member_id"
-			    + "                  and o.kind = 'REGION' and o.code_value = u.gu)"
-			    /* 돌봄 대상 — 정하지 않았으면 이 조건은 통과 */
-			    + "   and (not exists (select 1 from member_option t"
-			    + "                     where t.member_id = ? and t.kind = 'TARGET')"
-			    + "        or exists (select 1 from caregiver_option o"
-			    + "                    where o.member_id = c.member_id and o.kind = 'TARGET'"
-			    + "                      and o.code_value in (select t.code_value from member_option t"
-			    + "                                            where t.member_id = ? and t.kind = 'TARGET')))"
-			    + " order by 13 desc, 8 desc, 12 desc"
-			    + " limit ?";
+			    + "                  and p.status = 'OPEN' and p.end_date >= curdate())";
+
+			/* memberId 가 null 이면(비회원 · 메인 화면) 지역과 대상 조건 없이 고른다 */
+			if (memberId != null) {
+				/* 활동 지역에 보호자의 구가 들어 있다 */
+				sql += "   and exists (select 1 from caregiver_option o, member u"
+				    +  "                where u.member_id = ?"
+				    +  "                  and o.member_id = c.member_id"
+				    +  "                  and o.kind = 'REGION' and o.code_value = u.gu)"
+				/* 돌봄 대상 — 정하지 않았으면 이 조건은 통과 */
+				    +  "   and (not exists (select 1 from member_option t"
+				    +  "                     where t.member_id = ? and t.kind = 'TARGET')"
+				    +  "        or exists (select 1 from caregiver_option o"
+				    +  "                    where o.member_id = c.member_id and o.kind = 'TARGET'"
+				    +  "                      and o.code_value in (select t.code_value from member_option t"
+				    +  "                                            where t.member_id = ? and t.kind = 'TARGET')))";
+			}
+			sql += " order by 13 desc, 8 desc, 12 desc"
+			    +  " limit ?";
 			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, memberId);
-			pstmt.setString(2, memberId);
-			pstmt.setString(3, memberId);
-			pstmt.setInt(4, limit);
+			int k = 1;
+			if (memberId != null) {
+				pstmt.setString(k++, memberId);
+				pstmt.setString(k++, memberId);
+				pstmt.setString(k++, memberId);
+			}
+			pstmt.setInt(k, limit);
 			rs = pstmt.executeQuery();
 
 			while (rs.next()) {

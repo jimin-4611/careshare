@@ -523,7 +523,7 @@ JOIN LATERAL (SELECT zipcode, area2, area3 FROM (
 INSERT INTO agency (member_id, agency_name, agency_type, agency_code, biz_no,
                     zipcode, addr1, addr2, gu, phone, open_time, intro, approve_status)
 SELECT m.member_id, m.name,
-       elt(mod(crc32(concat('기관종류',m.i)),3)+1,'PUBLIC','PRIVATE','PRIVATE'),
+       elt(mod(crc32(concat('기관종류',m.i)),3)+1,'PUBLIC','BRANCH','RENTAL'),   -- 5.3 agency.agency_type
        concat('BS', lpad(m.i,4,'0')),
        concat(lpad(mod(crc32(concat('사업자1',m.i)),900)+100,3,'0'),'-',
               lpad(mod(crc32(concat('사업자2',m.i)),90)+10,2,'0'),'-',
@@ -548,7 +548,7 @@ FROM (SELECT member_id, name, zipcode, addr1, addr2, gu, phone,
 -- 제품 : 기관마다 4~9종
 INSERT INTO product (agency_no, category, item_name, maker, model_name, spec,
                      rent_fee, max_days, benefit_yn, avg_satisfaction, rental_count)
-SELECT a.agency_no, p.cat, p.nm,
+SELECT a.agency_no, 'SENIOR', p.nm,     -- category 는 5.3 코드. 아래 목록은 전부 어르신 복지용구다 (p.cat 은 보기용 분류)
        elt(mod(crc32(concat('제조사',p.n,'_',a.agency_no)),5)+1,'대세엠케어','영원메디칼','한솔케어','미래케어','디에스메디)'),
        concat(elt(mod(crc32(concat('모델',p.n,'_',a.agency_no)),3)+1,'DS','YW','HS'), '-', 100 + mod(crc32(concat('모델번호',p.n,'_',a.agency_no)),900)),
        p.spec,
@@ -575,15 +575,16 @@ WHERE mod(crc32(concat('제품',p.n,'_',a.agency_no)),100) < 50;
 INSERT INTO item (product_no, mgmt_no, grade, status, last_clean_date)
 SELECT p.product_no,
        concat('IT', lpad(p.product_no,4,'0'), '-', lpad(n.k,2,'0')),
-       elt(mod(crc32(concat('등급',n.k,'_',p.product_no)),10)+1,'A','A','A','A','A','B','B','B','B','C'),
+       elt(mod(crc32(concat('등급',n.k,'_',p.product_no)),10)+1,'H','H','H','H','H','M','M','M','M','L'),   -- 5.3 item.grade 상 · 중 · 하
        elt(mod(crc32(concat('실물상태',n.k,'_',p.product_no)),10)+1,
-           'ABLE','ABLE','ABLE','ABLE','ABLE','ABLE','RENT','RENT','CHECK','FIX'),
+           'AVAILABLE','AVAILABLE','AVAILABLE','AVAILABLE','AVAILABLE','AVAILABLE',
+           'RENTED','RENTED','CHECKING','REPAIR'),   -- DB 설계서 5.3 의 item.status 코드
        date_sub('2026-09-28', interval mod(crc32(concat('소독일',n.k,'_',p.product_no)),90) day)
 FROM product p
 JOIN (SELECT 1 k UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) n
 WHERE n.k <= mod(crc32(concat('대수',p.product_no)),5)+1;
 -- ════════ 대여 ════════
---  ① 지금 나가 있는 것 : item.status='RENT' 인 실물마다 진행 중인 대여를 하나씩 만든다.
+--  ① 지금 나가 있는 것 : item.status='RENTED' 인 실물마다 진행 중인 대여를 하나씩 만든다.
 --     이렇게 해야 "실물은 대여 중인데 대여 기록이 없다" 는 모순이 생기지 않는다.
 INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn, request_memo,
@@ -608,7 +609,7 @@ FROM item i
 JOIN LATERAL (SELECT
        date_sub('2026-09-28', interval mod(crc32(concat('대여시작',i.item_no)),100) day) sd,
        elt(mod(crc32(concat('대여기간',i.item_no)),4)+1, 30, 60, 90, 180) days) d
-WHERE i.status = 'RENT';
+WHERE i.status = 'RENTED';
 
 --  ② 지난 대여 : 이미 반납한 것들
 INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
@@ -626,7 +627,7 @@ SELECT i.item_no,
        if(mod(crc32(concat('옛동의',n.k,'_',i.item_no)),10) < 6,'Y','N'),
        'RETURNED', d.sd,
        date_add(d.sd, interval d.days + mod(crc32(concat('반납늦',n.k,'_',i.item_no)),5) day),
-       elt(mod(crc32(concat('점검',n.k,'_',i.item_no)),10)+1,'OK','OK','OK','OK','OK','OK','OK','OK','CLEAN','REPAIR'),
+       elt(mod(crc32(concat('점검',n.k,'_',i.item_no)),10)+1,'NORMAL','NORMAL','NORMAL','NORMAL','NORMAL','NORMAL','NORMAL','NORMAL','NORMAL','REPAIR'),   -- 5.3 rental.check_result
        elt(mod(crc32(concat('점검글',n.k,'_',i.item_no)),4)+1,'이상 없습니다.','소독 후 보관했습니다.','가벼운 흠집이 있습니다.',''),
        date_sub(d.sd, interval 3 day)
 FROM item i
@@ -657,7 +658,7 @@ SELECT i.item_no,
            'APPROVED','APPROVED','REJECTED','CANCELED'),
        date_sub('2026-09-28', interval mod(crc32(concat('신청일',i.item_no)),7) day)
 FROM item i
-WHERE i.status = 'ABLE'
+WHERE i.status = 'AVAILABLE'
   AND mod(crc32(concat('신청여부',i.item_no)),10) < 3;
 
 -- 제품 통계를 실제 대여 기록으로 맞춘다

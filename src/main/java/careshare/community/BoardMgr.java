@@ -196,6 +196,65 @@ public class BoardMgr {
 		return vlist;
 	}
 
+	/**
+	 * 제목이나 내용에 검색어가 들어간 글 (통합 검색).
+	 * 제목에 들어간 글을 먼저, 그다음 도움됐어요 많은 순.
+	 */
+	public Vector<BoardBean> searchBoard(String keyword, int limit) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+			/* 16번째 컬럼 = 제목에 들어 있으면 1. ORDER BY 에서 번호로 쓴다 */
+			sql = LIST_SQL.replace(" from board b", ", (b.title like ?) as in_title from board b")
+			    + " where b.status != 'HIDDEN'"
+			    + "   and (b.title like ? or b.content like ?)"
+			    + " order by 16 desc, 14 desc, 9 desc"
+			    + " limit ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "%" + keyword + "%");
+			pstmt.setString(2, "%" + keyword + "%");
+			pstmt.setString(3, "%" + keyword + "%");
+			pstmt.setInt(4, limit);
+			rs = pstmt.executeQuery();
+			while (rs.next()) vlist.addElement(bind(rs));
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** searchBoard 와 같은 조건의 전체 건수 */
+	public int countSearch(String keyword) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from board"
+			    + " where status != 'HIDDEN' and (title like ? or content like ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "%" + keyword + "%");
+			pstmt.setString(2, "%" + keyword + "%");
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
 	/** 분류별 글 수. 가려진 글은 세지 않는다. 커뮤니티 홈 위쪽 네 칸에 쓴다. */
 	public int countCategory(String category) {
 		Connection con = null;

@@ -109,6 +109,69 @@ public class TagMgr {
 	}
 
 	/**
+	 * 검색어에 맞는 태그를 찾는다 (통합 검색).
+	 * 요청서 작성 화면의 상황 태그 자동 제안(MAT-02)과 같은 단어 사전(keywords)을 쓴다.
+	 * 아래 셋 중 하나라도 맞으면 그 태그를 돌려준다.
+	 *   ① 태그 이름에 검색어가 들어 있다          예) "휠" → 휠체어 사용
+	 *   ② 검색어 안에 태그 이름이나 사전 단어가 있다 예) "밤에 잠을 안 주무세요" → 수면 문제
+	 *   ③ 사전 단어에 검색어가 들어 있다 (두 글자 이상일 때만)
+	 * 단어를 쉼표로 나눠 비교해야 하므로 SQL 이 아니라 자바에서 맞춰 본다.
+	 * 태그는 수십 개뿐이라 전부 읽어도 가볍다.
+	 * useCount 에 그 태그가 붙은 게시글 수가 들어간다.
+	 */
+	public Vector<TagBean> matchTag(String text) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		if (text == null || "".equals(text.trim())) return vlist;
+		String q = text.trim();
+
+		try {
+			con = pool.getConnection();
+			sql = "select t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.keywords, t.sort_no,"
+			    + "       (select count(*) from board_tag b where b.tag_code = t.tag_code) as cnt"
+			    + "  from tag t"
+			    + " where t.use_yn = 'Y'"
+			    + " order by 3 desc, 6, 1";                    // 상황 태그(SITUATION)를 물품 태그보다 앞에
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				String name = rs.getString("tag_name");
+				boolean hit = name.contains(q) || q.contains(name);
+
+				String kw = rs.getString("keywords");
+				if (!hit && kw != null) {
+					String[] ws = kw.split(",");
+					for (int i = 0; i < ws.length && !hit; i++) {
+						String w = ws[i].trim();
+						if (w.length() == 0) continue;
+						if (q.contains(w) || (q.length() >= 2 && w.contains(q))) hit = true;
+					}
+				}
+				if (!hit) continue;
+
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(name);
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				bean.setUseCount(rs.getInt("cnt"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
 	 * 글이 많이 달린 상황 태그부터 돌려준다. 메인 화면과 커뮤니티 홈에서 쓴다.
 	 * 글이 하나도 없는 태그도 뒤쪽에 나온다. 그래야 새 태그가 묻히지 않는다.
 	 * useCount 에 그 태그의 게시글 수가 들어간다.
