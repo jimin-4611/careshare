@@ -14,7 +14,7 @@ String js(String s) {
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 4-1 · 돌봄 요청서 작성      담당 : 케어 ① (팀장)
-   기능 : MAT-01, MAT-02, MAT-03, MAT-14
+   기능 : MAT-01 ~ MAT-03, MAT-14
    테이블 : care_request, request_option, tag
 
    ★ isELIgnored="true" 를 지우지 않는다.

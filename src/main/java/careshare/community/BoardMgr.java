@@ -74,7 +74,7 @@ public class BoardMgr {
 		return vlist;
 	}
 
-	/** 최근 글 (BRD-01) */
+	/** 최근 글 (CMU-01) */
 	public Vector<BoardBean> listRecent(int limit) {
 		Connection con = null;
 		PreparedStatement pstmt = null;

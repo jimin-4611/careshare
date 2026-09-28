@@ -4,7 +4,7 @@
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 17 · 커뮤니티 홈   담당 : 케어 ① (팀장)
-   기능 : BRD-01, TAG-01 (기능 설계서 CMU-01, CMU-09) / 테이블 : board, board_tag, tag, answer
+   기능 : CMU-01, CMU-09 / 테이블 : board, board_tag, tag, answer
    ── 커뮤니티가 케어와 쉐어를 잇는 자리다. 상황 태그를 누르면 같은 태그의
       열린 요청서(케어)와 관련 물품(쉐어)으로 넘어갈 수 있다.
    ── 게시판 분류는 시연 데이터와 같은 QUESTION / STORY / INFO / REVIEW 를 쓴다. */

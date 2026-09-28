@@ -4,7 +4,7 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 화면 4 · 돌봄 찾기 홈   담당 : 케어 ① (팀장)
-   기능 : REQ-01 진입, JOB-01 진입, 맞춤 돌보미 추천(기능 설계서 MAT-15)
+   기능 : MAT-15 (맞춤 돌보미 추천), 요청서 작성 · 구직 공고 바로가기
    테이블 : care_request, request_option, tag, caregiver, job_post, member_option
    ── 케어 영역은 양방향이다. 보호자가 들어오면 요청서 쪽, 돌보미가 들어오면 공고 쪽을 크게 보여준다. */
 request.setAttribute("menu",  "care");

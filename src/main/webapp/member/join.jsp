@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
 /* 화면 2-2 · 회원가입   담당 : 케어 ① (팀장)
-   기능 : MEM-01 ~ MEM-04 / 테이블 : member, member_option, zipcode
+   기능 : MEM-01 ~ MEM-03, MEM-06(돌봄 대상) / 테이블 : member, member_option, zipcode
    ── 회원 유형을 먼저 고르고, 유형에 따라 아래 항목이 달라진다.
    ── 주소는 zipcode 테이블을 area3 LIKE 로 찾는다(수업 ch14 방식). 외부 API 를 쓰지 않는다. */
 request.setAttribute("menu",  "");

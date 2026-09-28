@@ -3,7 +3,7 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 화면 24 · 관리자   담당 : 쉐어 ①
-   기능 : ADM-01 ~ ADM-06 / 테이블 : member, agency, report, tag, board
+   기능 : ADM-01 ~ ADM-08, TRS-01 ~ TRS-04 / 테이블 : member, agency, report, tag, board
    ── 관리자만 들어올 수 있다. 세션 검사를 화면 맨 위에서 한다.
    ── 관리자가 하는 일 : 기관 승인 · 신고 처리 · 상황 태그 관리 · 회원 관리 */
 request.setAttribute("menu",  "admin");
