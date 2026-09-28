@@ -548,7 +548,7 @@ FROM (SELECT member_id, name, zipcode, addr1, addr2, gu, phone,
 -- 제품 : 기관마다 4~9종
 INSERT INTO product (agency_no, category, item_name, maker, model_name, spec,
                      rent_fee, max_days, benefit_yn, avg_satisfaction, rental_count)
-SELECT a.agency_no, 'SENIOR', p.nm,     -- category 는 5.3 코드. 아래 목록은 전부 어르신 복지용구다 (p.cat 은 보기용 분류)
+SELECT a.agency_no, p.cat, p.nm,
        elt(mod(crc32(concat('제조사',p.n,'_',a.agency_no)),5)+1,'대세엠케어','영원메디칼','한솔케어','미래케어','디에스메디)'),
        concat(elt(mod(crc32(concat('모델',p.n,'_',a.agency_no)),3)+1,'DS','YW','HS'), '-', 100 + mod(crc32(concat('모델번호',p.n,'_',a.agency_no)),900)),
        p.spec,
