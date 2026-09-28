@@ -152,6 +152,56 @@ public class TagMgr {
 	}
 
 	/**
+	 * 상황 태그와 그 태그가 붙은 모집 중인 요청서 수를 함께 돌려준다.
+	 * 돌봄 찾기 홈(화면 4)의 "상황으로 찾아보기" 에서 쓴다.
+	 *
+	 * listPopularTag 와 달리 요청이 하나도 없는 태그는 빼고 준다.
+	 * 눌러도 빈 목록이 나오는 태그를 보여 줄 까닭이 없기 때문이다.
+	 * useCount 에 그 태그가 붙은 모집 중인 요청서 수가 들어간다.
+	 */
+	public Vector<TagBean> listTagWithOpenCount(int limit) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no,"
+			    + "       count(*) cnt"
+			    + "  from tag t"
+			    + "  join request_option o"
+			    + "    on o.tag_code = t.tag_code and o.kind = 'SITUATION'"
+			    + "  join care_request r"
+			    + "    on r.request_no = o.request_no and r.status = 'RECRUIT'"
+			    + " where t.tag_kind = 'SITUATION' and t.use_yn = 'Y'"
+			    + " group by t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no"
+			    + " order by cnt desc, t.sort_no"
+			    + " limit ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, limit);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				bean.setUseCount(rs.getInt("cnt"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
 	 * 태그 하나를 읽는다. 목록 화면에서 "#치매 초기 글 모음" 처럼 제목에 쓴다.
 	 * 없는 코드면 null 을 돌려준다.
 	 */
