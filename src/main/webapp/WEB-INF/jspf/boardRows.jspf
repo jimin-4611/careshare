@@ -10,23 +10,26 @@
     같은 변수가 세 번 선언되어 컴파일 오류가 난다. { } 안에서 선언하면 서로 부딪치지 않는다.
   ★ WEB-INF 안에 두는 이유
     .jspf 는 주소로 직접 열면 톰캣이 소스를 그대로 내보낸다. WEB-INF 안은 주소로 열 수 없다.
---%><%
+--%>
+<%@page import="careshare.community.BoardBean"%>
+<%@page import="java.util.Vector"%>
+<%
 {
 	Vector<BoardBean> rowList = (Vector<BoardBean>) request.getAttribute("rows");
 	boolean byHelpful = "helpful".equals(request.getAttribute("num"));
 
 	if (rowList == null || rowList.size() == 0) {
 %>
-          <div class="p" style="color:#9ba7a4;font-size:14px">아직 글이 없습니다.</div>
+          <div class="p" style="color:#9ba7a4;font-size:14px">ìì§ ê¸ì´ ììµëë¤.</div>
 <%
 	} else {
 		for (int r = 0; r < rowList.size(); r++) {
 			BoardBean bb = rowList.get(r);
 			String cat = bb.getCategory();
-			String catName = "QUESTION".equals(cat) ? "질문"
-			               : "STORY".equals(cat)    ? "겪은 이야기"
-			               : "INFO".equals(cat)     ? "정보"
-			               : "REVIEW".equals(cat)   ? "물품 후기" : cat;
+			String catName = "QUESTION".equals(cat) ? "ì§ë¬¸"
+			               : "STORY".equals(cat)    ? "ê²ªì ì´ì¼ê¸°"
+			               : "INFO".equals(cat)     ? "ì ë³´"
+			               : "REVIEW".equals(cat)   ? "ë¬¼í íê¸°" : cat;
 			String day = bb.getRegDate() == null ? "" : bb.getRegDate().substring(0, 10);
 %>
           <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= bb.getBoardNo() %>">
@@ -36,9 +39,9 @@
               <span class="tg"><% String[] tn = bb.getTagNames().split(",");
                   for (int k = 0; k < tn.length && k < 3; k++) { %><span><%= tn[k] %></span><% } %></span>
 <%			} %>
-              <small><%= catName %> · <%= bb.getWriterName() %> · <%= day %> · 댓글 <%= bb.getCommentCount() %></small>
+              <small><%= catName %> Â· <%= bb.getWriterName() %> Â· <%= day %> Â· ëê¸ <%= bb.getCommentCount() %></small>
             </span>
-            <span class="n2"><b><%= byHelpful ? bb.getHelpfulCount() : bb.getAnswerCount() %></b><small><%= byHelpful ? "도움됨" : "답변" %></small></span>
+            <span class="n2"><b><%= byHelpful ? bb.getHelpfulCount() : bb.getAnswerCount() %></b><small><%= byHelpful ? "ëìë¨" : "ëµë³" %></small></span>
           </a>
 <%
 		}
