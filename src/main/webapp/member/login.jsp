@@ -1,12 +1,19 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
 /* 화면 2-1 · 로그인   담당 : 케어 ① (팀장)
-   기능 : MEM-05 / 테이블 : member
+   기능 : MEM-05 (기능 설계서 MEM-04) / 테이블 : member
    비밀번호는 sha2(?,256) 으로 비교한다. 평문 비교를 하지 않는다. */
 request.setAttribute("menu",  "");
 request.setAttribute("title", "로그인");
 String err  = request.getParameter("err");
 String join = request.getParameter("join");
+
+/* 로그인한 뒤 돌아갈 주소 (MEM-04). 다른 화면이 login.jsp?url=/care/requestForm.jsp 처럼 보낸다.
+   화면에 그대로 찍으면 따옴표로 태그를 깨뜨릴 수 있으므로 특수문자를 바꿔 넣는다.
+   바깥 사이트 주소인지는 loginProc 가 한 번 더 본다. */
+String backUrl = request.getParameter("url");
+if (backUrl == null) backUrl = "";
+backUrl = backUrl.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;");
 
 /* loginProc.jsp 가 넘겨 주는 숫자를 사람이 읽을 말로 바꾼다 */
 String errMsg = null;
@@ -47,6 +54,7 @@ main{width:420px;margin:0 auto;padding:56px 0 100px}
     <% } %>
 
     <form method="post" action="<%=request.getContextPath()%>/member/loginProc.jsp">
+      <input type="hidden" name="url" value="<%= backUrl %>">
       <div class="field">
         <label>아이디</label>
         <input type="text" name="member_id" autocomplete="username" required>

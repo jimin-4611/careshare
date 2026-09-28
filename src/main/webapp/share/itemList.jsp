@@ -20,21 +20,28 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 /* 검색 조건 */
 String category = request.getParameter("category");
 if (category == null) category = "";
-int    nowPage     = 1;
+int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
 
-/* ──────────────────────────────────────────────────────────────
-   TODO (쉐어 ②) — 아래 주석을 풀고 Mgr 을 연결한다.
+// Mgr 연결
+ProductMgr pmgr = new ProductMgr();
+ItemMgr imgr = new ItemMgr();
 
-   ItemMgr mgr = new ItemMgr();
-   int agencyNo = mgr.getAgencyNo(idKey);                       // 로그인 기관 번호
-   Vector<ProductBean> plist = mgr.listProduct(agencyNo, category, nowPage);
-   int[] sum = mgr.getSummary(agencyNo);                        // 제품·실물·가능·대여중·점검 수
-   int selProductNo = (request.getParameter("product_no")==null)
-                      ? plist.get(0).getProductNo()
-                      : Integer.parseInt(request.getParameter("product_no"));
-   Vector<ItemBean> ilist = mgr.listItem(selProductNo);
-   ────────────────────────────────────────────────────────────── */
+int agencyNo = 1;
+Vector<ProductBean> plist = pmgr.getProductList(agencyNo);
+
+int selProductNo = 0;
+
+if(request.getParameter("product_no") != null){
+	selProductNo = Integer.parseInt(request.getParameter("product_no"));
+} else if(plist.size() > 0) {
+	selProductNo = plist.get(0).getProductNo();
+}
+
+Vector<ItemBean> ilist = new Vector<ItemBean>();
+if(selProductNo != 0){
+	ilist = imgr.getItemList(selProductNo);
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -86,115 +93,67 @@ try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exce
     </div>
 
     <div class="tabs">
-      <a class="<%= "".equals(category) ? "on" : "" %>"         href="?category=">전체<span class="n">12</span></a>
+      <a class="<%= "".equals(category) ? "on" : "" %>"  href="?category=">전체<span class="n">12</span></a>
       <a class="<%= "SENIOR".equals(category) ? "on" : "" %>"   href="?category=SENIOR">어르신 복지용구<span class="n">8</span></a>
       <a class="<%= "DISABLED".equals(category) ? "on" : "" %>" href="?category=DISABLED">장애인 보조기기<span class="n">3</span></a>
       <a class="<%= "INFANT".equals(category) ? "on" : "" %>"   href="?category=INFANT">영유아 용품<span class="n">1</span></a>
     </div>
 
     <table class="list">
-      <thead>
-        <tr>
-          <th style="width:230px">제품</th>
-          <th style="width:110px">분류</th>
-          <th style="width:130px">모델 · 규격</th>
-          <th style="width:104px" class="r">월 대여료</th>
-          <th style="width:80px"  class="c">급여</th>
-          <th style="width:110px" class="c">보유 / 가능</th>
-          <th style="width:150px" class="r">관리</th>
-        </tr>
+    	<thead>
+	        <tr>
+	          <th style="width:230px">제품</th>
+	          <th style="width:110px">분류</th>
+	          <th style="width:130px">모델 · 규격</th>
+	          <th style="width:104px" class="r">월 대여료</th>
+	          <th style="width:80px"  class="c">급여</th>
+	          <th style="width:110px" class="c">보유 / 가능</th>
+	          <th style="width:150px" class="r">관리</th>
+	        </tr>
       </thead>
       <tbody>
-<%--
-  ════ TODO (쉐어 ②) ════
-  아래 <tr> 두 개는 화면 확인용 샘플이다. Mgr 을 연결하면 지우고 이 반복문으로 감싼다.
-
-  for (int i = 0; i < plist.size(); i++) {
-      ProductBean p = plist.get(i);
-      boolean sel = (p.getProductNo() == selProductNo);
-%>
-      <tr class="<%= sel ? "on" : "" %>"
-          onclick="location.href='?product_no=<%=p.getProductNo()%>&category=<%=category%>'">
-        <td>
-          <div class="pname">
-            <span class="thumb-sm"> ... 아이콘 ... </span>
-            <span><b><%=p.getItemName()%></b><small><%=p.getMaker()%></small></span>
-          </div>
-        </td>
-        <td><%= "SENIOR".equals(p.getCategory()) ? "어르신 복지용구"
-              : "DISABLED".equals(p.getCategory()) ? "장애인 보조기기" : "영유아 용품" %></td>
-        <td><%=p.getModelName()%> · <%=p.getSpec()%></td>
-        <td class="r"><b><%=String.format("%,d", p.getRentFee())%>원</b></td>
-        <td class="c">
-          <span class="badge <%= "Y".equals(p.getBenefitYn()) ? "b-yellow" : "b-gray" %>">
-            <%= "Y".equals(p.getBenefitYn()) ? "적용" : "미적용" %></span>
-        </td>
-        <td class="c"><%=p.getTotalCount()%>대 / <b style="color:#319c8c"><%=p.getAvailCount()%>대</b></td>
-        <td class="r">
-          <div class="act">
-            <a class="btn btn-ghost btn-sm" href="?product_no=<%=p.getProductNo()%>">실물 관리</a>
-            <a class="btn btn-ghost btn-sm" href="productForm.jsp?no=<%=p.getProductNo()%>">수정</a>
-          </div>
-        </td>
-      </tr>
-<%
-  } // --for
---%>
-
-        <!-- 샘플 행 1 (선택된 상태) -->
-        <tr class="on">
-          <td>
-            <div class="pname">
-              <span class="thumb-sm">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="8" cy="18" r="3.6"/><circle cx="18.6" cy="18" r="2.2"/>
-                  <path d="M8 18V6h2.7l3.2 8.4h4.7"/><path d="M5.8 6h4.2"/>
-                </svg>
-              </span>
-              <span><b>수동 휠체어</b><small>대세의료기 · 2024년 등록</small></span>
-            </div>
-          </td>
-          <td>어르신 복지용구</td>
-          <td>DS-100 · 표준형</td>
-          <td class="r"><b>22,000원</b></td>
-          <td class="c"><span class="badge b-yellow">적용</span></td>
-          <td class="c">7대 / <b style="color:#319c8c">5대</b></td>
-          <td class="r">
-            <div class="act">
-              <a class="btn btn-ghost btn-sm" href="#">실물 관리</a>
-              <a class="btn btn-ghost btn-sm" href="#">수정</a>
-            </div>
-          </td>
-        </tr>
-
-        <!-- 샘플 행 2 -->
-        <tr>
-          <td>
-            <div class="pname">
-              <span class="thumb-sm">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M6 20V9m12 11V9"/><path d="M5 9h14"/><path d="M8 9V5h8v4"/>
-                  <circle cx="7" cy="21" r="1.4"/><circle cx="17" cy="21" r="1.4"/>
-                </svg>
-              </span>
-              <span><b>보행보조차</b><small>실버케어 · 2024년 등록</small></span>
-            </div>
-          </td>
-          <td>어르신 복지용구</td>
-          <td>SW-200 · 4륜형</td>
-          <td class="r"><b>18,000원</b></td>
-          <td class="c"><span class="badge b-yellow">적용</span></td>
-          <td class="c">9대 / <b style="color:#319c8c">6대</b></td>
-          <td class="r">
-            <div class="act">
-              <a class="btn btn-ghost btn-sm" href="#">실물 관리</a>
-              <a class="btn btn-ghost btn-sm" href="#">수정</a>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
+		<% for (int i = 0; i < plist.size(); i++) {
+	    		ProductBean product = plist.get(i);
+	    		boolean sel = (product.getProductNo() == selProductNo);
+		%>
+		    <tr class="<%=sel ? "on" : ""%>"
+		        onclick="location.href='?product_no=<%=product.getProductNo()%>&category=<%=category%>'">
+		        <td>
+		            <div class="pname">
+		                <span>
+		                    <b><%=product.getItemName()%></b>
+		                    <small><%=product.getMaker()%></small>
+		                </span>
+		            </div>
+		        </td>
+		        <td><%=product.getCategory()%></td>
+		        <td><%=product.getModelName()%> · <%=product.getSpec()%></td>
+		        <td class="r">
+		            <b><%=String.format("%,d", product.getRentFee())%>원</b>
+		        </td>
+		        <td class="c">
+		            <span class="badge <%= "Y".equals(product.getBenefitYn()) ? "b-yellow" : "b-gray" %>">
+		                <%= "Y".equals(product.getBenefitYn()) ? "적용" : "미적용" %>
+		            </span>
+		        </td>
+		        <td class="c"> - </td>
+		        <td class="r">
+		            <div class="act">
+							<a class="btn btn-ghost btn-sm"
+								href="?product_no=<%=product.getProductNo()%>&category=<%=category%>"
+								onclick="event.stopPropagation();"> 실물 관리 
+							</a> 
+							<a
+								class="btn btn-ghost btn-sm"
+								href="<%=request.getContextPath()%>/share/productForm.jsp?no=<%=product.getProductNo()%>"
+								onclick="event.stopPropagation();"> 수정 
+							</a>
+						</div>
+		        </td>
+		    </tr>
+		<%}%>
+		</tbody>
+	</table>
     <%-- TODO : 페이징도 Mgr 의 전체 건수로 계산한다. ch15 페이징 코드를 그대로 쓰면 된다 --%>
     <div class="pager">
       <a href="?nowPage=<%= (nowPage >1) ? nowPage-1 : 1 %>&category=<%=category%>">이전</a>
@@ -203,109 +162,89 @@ try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exce
       <a href="?nowPage=<%= nowPage+1 %>&category=<%=category%>">다음</a>
     </div>
   </div>
-
-  <!-- ═══ 실물 목록 ═══ -->
-  <div class="sec">
-    <div class="sec-head">
-      <div>
-        <h2>실물 목록 — 수동 휠체어</h2>
-        <p>대여 가능 수량은 이 목록의 상태로 자동 계산됩니다. 사진은 필수입니다.</p>
-      </div>
-      <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/itemForm.jsp">+ 실물 추가 (묶음 등록)</a>
-    </div>
-
-    <table class="list">
-      <thead>
-        <tr>
-          <th style="width:120px">관리번호</th>
-          <th style="width:70px"  class="c">등급</th>
-          <th style="width:110px" class="c">상태</th>
-          <th style="width:120px">최근 소독일</th>
-          <th style="width:140px">대여자</th>
-          <th style="width:120px">반납 예정일</th>
-          <th class="r">처리</th>
-        </tr>
-      </thead>
-      <tbody>
-<%--
-  ════ TODO (쉐어 ②) ════
-  상태 코드를 한글로 바꾸는 부분은 공통 메서드로 빼두면 다른 화면에서도 쓸 수 있다.
-
-  for (int i = 0; i < ilist.size(); i++) {
-      ItemBean it = ilist.get(i);
-%>
-      <tr>
-        <td><b><%=it.getMgmtNo()%></b></td>
-        <td class="c"><span class="badge b-mint"><%=gradeName(it.getGrade())%></span></td>
-        <td class="c"><span class="badge <%=statusColor(it.getStatus())%>"><%=statusName(it.getStatus())%></span></td>
-        <td><%=it.getLastCleanDate()%></td>
-        ...
-      </tr>
-<%
-  } // --for
---%>
-
-        <tr>
-          <td><b>WC-2024-001</b></td>
-          <td class="c"><span class="badge b-mint">상</span></td>
-          <td class="c"><span class="badge b-mint">대여 가능</span></td>
-          <td>2026-09-18</td>
-          <td style="color:#a3aead">—</td>
-          <td style="color:#a3aead">—</td>
-          <td class="r"><div class="act"><a class="btn btn-ghost btn-sm" href="#">수정</a></div></td>
-        </tr>
-        <tr>
-          <td><b>WC-2024-002</b></td>
-          <td class="c"><span class="badge b-mint">상</span></td>
-          <td class="c"><span class="badge b-purple">대여 중</span></td>
-          <td>2026-09-02</td>
-          <td>김○○ 이용자</td>
-          <td>2026-10-02</td>
-          <td class="r"><div class="act"><a class="btn btn-ghost btn-sm" href="#">반납 처리</a></div></td>
-        </tr>
-        <tr>
-          <td><b>WC-2024-003</b></td>
-          <td class="c"><span class="badge b-gray">중</span></td>
-          <td class="c"><span class="badge b-danger">연체</span></td>
-          <td>2026-08-20</td>
-          <td>박○○ 이용자</td>
-          <td style="color:#b5613a"><b>2026-09-15</b> (7일)</td>
-          <td class="r"><div class="act"><a class="btn btn-ghost btn-sm" href="#">반납 처리</a></div></td>
-        </tr>
-        <tr>
-          <td><b>WC-2024-004</b></td>
-          <td class="c"><span class="badge b-mint">상</span></td>
-          <td class="c"><span class="badge b-yellow">예약됨</span></td>
-          <td>2026-09-19</td>
-          <td>이○○ 이용자</td>
-          <td style="color:#a3aead">수령 대기</td>
-          <td class="r"><div class="act"><a class="btn btn-ghost btn-sm" href="#">수령 처리</a></div></td>
-        </tr>
-        <tr>
-          <td><b>WC-2024-005</b></td>
-          <td class="c"><span class="badge b-gray">중</span></td>
-          <td class="c"><span class="badge b-yellow">점검·소독 중</span></td>
-          <td>2026-09-20</td>
-          <td style="color:#a3aead">—</td>
-          <td style="color:#a3aead">—</td>
-          <td class="r"><div class="act"><a class="btn btn-ghost btn-sm" href="#">점검 완료</a></div></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-<%--
-  ════ 등록된 제품이 없을 때 (JSP 에서 분기) ════
-  if (plist.size() == 0) {
-%>
-  <div class="empty">
-    <p>등록된 제품이 없어요.</p>
-    <span>제품을 먼저 등록한 뒤 실물을 추가하세요.</span>
-  </div>
-<%
-  }
---%>
-
+	
+	<%if(plist.size() > 0){ %>
+	  <!-- ═══ 실물 목록 ═══ -->
+	  <div class="sec">
+	    <div class="sec-head">
+	      <div>
+	        <h2>실물 목록 — 수동 휠체어</h2>
+	        <p>대여 가능 수량은 이 목록의 상태로 자동 계산됩니다. 사진은 필수입니다.</p>
+	      </div>
+	      <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/itemForm.jsp">+ 실물 추가 (묶음 등록)</a>
+	    </div>
+	    <%if(ilist.size() == 0){ %>
+	    	<div class="empty">
+	    		<p>등록된 실물이 없습니다.</p>
+	    		<span>이 제품의 실물을 등록해 주세요.</span>
+	    	</div>
+	    <%} else {%>
+		    <table class="list">
+		      <thead>
+		        <tr>
+		          <th style="width:120px">관리번호</th>
+		          <th style="width:70px"  class="c">등급</th>
+		          <th style="width:110px" class="c">상태</th>
+		          <th style="width:120px">최근 소독일</th>
+		          <th style="width:140px">대여자</th>
+		          <th style="width:120px">반납 예정일</th>
+		          <th class="r">처리</th>
+		        </tr>
+		      </thead>
+		      <tbody>
+				<% for (int i = 0; i < ilist.size(); i++) {
+						ItemBean item = ilist.get(i);
+						String grade = "";
+						if ("H".equals(item.getGrade())) {
+							grade = "상";
+						} else if ("M".equals(item.getGrade())) {
+							grade = "중";
+						} else if ("L".equals(item.getGrade())) {
+							grade = "하";
+						}
+						
+						String status = "";
+						if ("AVAILABLE".equals(item.getStatus())) {
+							status = "대여 가능";
+						} else if ("RESERVED".equals(item.getStatus())) {
+							status = "예약됨";
+						} else if ("RENTED".equals(item.getStatus())) {
+							status = "대여 중";
+						} else if ("CHECKING".equals(item.getStatus())) {
+							status = "점검 중";
+						} else if ("REPAIR".equals(item.getStatus())) {
+							status = "수리 중";
+						} else {
+							status = item.getStatus();
+						}
+				%>
+					<tr>
+						<td><b><%=item.getMgmtNo()%></b></td>
+						<td class="c"><span class="badge b-mint"><%=grade%></span></td>
+						<td class="c"><span class="badge"><%=status%></span></td>
+						<td><%=item.getLastCleanDate()%></td>
+						<td>—</td>
+						<td>—</td>
+						<td class="r">
+							<div class="act">
+								<a class="btn btn-ghost btn-sm"
+									href="<%=request.getContextPath()%>/share/itemForm.jsp?item_no=<%=item.getItemNo()%>">
+									수정 </a>
+							</div>
+						</td>
+					</tr>
+					<%}%>
+				</tbody>
+	    	</table>
+	    <%}%>
+	  </div>
+	<%}%>
+	<%-- <%if(plist.size() ==0){ %>
+		<div class="empty">
+			<p>등록된 제품이 없습니다.</p>
+			<span>제품을 먼저 등록해 주세요.</span>
+		</div>
+	<%}%> --%>
 </main>
 
 <%@ include file="/inc/bottom.jsp" %>

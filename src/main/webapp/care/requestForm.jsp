@@ -1,14 +1,28 @@
-<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page contentType="text/html; charset=UTF-8" isELIgnored="true" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.care.*" %>
-<%@ page import="careshare.common.*" %>
-<%@ page import="careshare.common.*" %>
+<%!
+/* 자바 문자열을 자바스크립트 '...' 안에 넣을 수 있게 바꾼다.
+   상황 설명에 따옴표나 줄바꿈이 있으면 스크립트가 깨지기 때문이다. */
+String js(String s) {
+	if (s == null) return "";
+	return s.replace("\\", "\\\\").replace("'", "\\'")
+	        .replace("\r", "").replace("\n", "\\n").replace("<", "\\x3c");
+}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 4-1 · 돌봄 요청서 작성      담당 : 케어 ① (팀장)
    기능 : MAT-01, MAT-02, MAT-03, MAT-14
    테이블 : care_request, request_option, tag
+
+   ★ isELIgnored="true" 를 지우지 않는다.
+     아래 스크립트는 `${a}` 모양의 자바스크립트 문자열을 쓴다. 톰캣은 이것을
+     JSP 의 EL 로 먼저 읽어 빈 글자로 바꿔 버린다. 그러면 연령대·필요한 도움
+     목록이 비고, ${Number(...)} 에서는 오류가 나서 화면이 중간에 끊긴다.
+
+   ★ request_no 가 넘어오면 고치기(MAT-03)다. 저장된 값을 미리 채워 둔다.
    ════════════════════════════════════════════════════════════════ */
 
 if (session.getAttribute("idKey") == null) {
@@ -26,8 +40,26 @@ MemberMgr  mMgr = new MemberMgr();
 MemberBean me   = mMgr.getMember((String) session.getAttribute("idKey"));
 String myGu = (me == null || me.getGu() == null) ? "" : me.getGu();
 
+/* ── 고치기 ── 본인의 모집 중 요청서만 고칠 수 있다 */
+RequestMgr      rMgr    = new RequestMgr();
+CareRequestBean edit    = null;
+Vector<String>  editHelp = new Vector<String>();
+Vector<String>  editTag  = new Vector<String>();
+String editNo = request.getParameter("request_no");
+if (editNo != null && !"".equals(editNo)) {
+	try { edit = rMgr.getRequest(Integer.parseInt(editNo)); } catch (Exception e2) {}
+	if (edit == null || !edit.getMemberId().equals(session.getAttribute("idKey"))
+	    || !"RECRUIT".equals(edit.getStatus())) {
+		response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=request&msg=e0");
+		return;
+	}
+	editHelp = rMgr.getOption(edit.getRequestNo(), "HELP");
+	editTag  = rMgr.getOption(edit.getRequestNo(), "SITUATION");
+	if (edit.getGu() != null) myGu = edit.getGu();
+}
+
 request.setAttribute("menu",  "care");
-request.setAttribute("title", "돌봄 요청서 작성");
+request.setAttribute("title", edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기");
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -86,9 +118,13 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
 
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>돌봄 요청서 작성</b></div>
-    <h1>돌봄 요청서 작성</h1>
+    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b><%= edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기" %></b></div>
+    <h1><%= edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기" %></h1>
+<% if (edit == null) { %>
     <p>돌봄 대상과 필요한 도움, 일정을 입력하면 조건에 맞는 돌보미를 추천해드려요. 기타 입력은 돌보미에게 그대로 전달됩니다.</p>
+<% } else { %>
+    <p>고친 내용으로 추천을 다시 계산합니다. 매칭이 확정되기 전까지만 고치실 수 있어요.</p>
+<% } %>
   </div>
 </section>
 
@@ -125,10 +161,11 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
         </div>
         <div class="field">
           <label class="title">성별</label>
+          <%-- target_gender 는 CHAR(1) 이다. '남성' 을 보내면 저장이 통째로 실패한다. --%>
           <select id="genderSel" name="target_gender">
             <option value="">선택 안 함</option>
-            <option value="남성">남성</option>
-            <option value="여성">여성</option>
+            <option value="M">남성</option>
+            <option value="F">여성</option>
           </select>
         </div>
       </div>
@@ -261,8 +298,8 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
           <label class="title">돌보미 선호 성별</label>
           <select id="prefGender" name="pref_gender">
             <option value="">상관없음</option>
-            <option value="남성">남성 선호</option>
-            <option value="여성">여성 선호</option>
+            <option value="M">남성 선호</option>
+            <option value="F">여성 선호</option>
           </select>
         </div>
         <div class="field">
@@ -295,7 +332,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
         <textarea id="situationText" name="situation" rows="5" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
 
         <div class="suggest-box">
-          <div class="sb-title">✨ 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
+          <div class="sb-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
           <div class="tag-suggest-list" id="suggestList">
             <span class="sb-empty">상황을 입력하면 관련 표현을 찾아 태그를 제안해드려요.</span>
           </div>
@@ -338,10 +375,15 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <input type="hidden" name="day_bit"     id="hDayBit"   value="0000000">
     <input type="hidden" name="tag_list"    id="hTags">
     <input type="hidden" name="offer_yn"    id="hOffer"    value="Y">
+<% if (edit != null) { %>
+    <%-- 이 값이 있으면 requestProc 가 새로 넣지 않고 고친다 --%>
+    <input type="hidden" name="request_no" value="<%= edit.getRequestNo() %>">
+<% } %>
 
     <div class="submit-bar">
       <button type="button" class="btn btn-ghost" onclick="history.back()">취소</button>
-      <button type="submit" class="btn btn-primary">요청서 등록하고 돌보미 추천받기</button>
+      <button type="submit" class="btn btn-primary"><%= edit == null
+          ? "요청서 등록하고 돌보미 추천받기" : "고친 내용 저장하고 추천 다시 받기" %></button>
     </div>
   </form>
 
@@ -651,11 +693,19 @@ function updateSummary(){
 const DAY_ORDER = ['월','화','수','목','금','토','일'];   // 7자리 비트. 시각은 TIME 두 컬럼으로 저장
 function bitOf(order, set){ return order.map(k=> set.has(k) ? '1' : '0').join(''); }
 
+/* 화면에 보이는 말 → DB 코드 (DB 설계서 5.2)
+   필요한 도움(HELP)은 돌보미의 가능 업무(TASK)와 같은 한글 이름으로 저장하므로 바꾸지 않는다. */
+const TARGET_CODE   = { '어르신':'SENIOR', '장애 가족':'DISABLED', '영유아·아동':'INFANT', '기타':'ETC' };
+const MOBILITY_CODE = { '혼자 가능':'ALONE', '부축 필요':'HELP', '휠체어':'WHEEL', '와상':'BED', '기타':'ETC' };
+const CARETYPE_CODE = { '하루':'ONEDAY', '정기':'REGULAR', '기타':'ETC' };
+function codeOf(map, v){ return v ? (map[v] || '') : ''; }
+function nameOf(map, code){ for (const k in map) if (map[k] === code) return k; return null; }
+
 function syncHidden(){
-  document.getElementById('hTarget').value   = state.target   || '';
-  document.getElementById('hMobility').value = state.mobility || '';
+  document.getElementById('hTarget').value   = codeOf(TARGET_CODE,   state.target);
+  document.getElementById('hMobility').value = codeOf(MOBILITY_CODE, state.mobility);
   document.getElementById('hHelp').value     = [...state.help].join(',');
-  document.getElementById('hCareType').value = state.careType || '';
+  document.getElementById('hCareType').value = codeOf(CARETYPE_CODE, state.careType);
   document.getElementById('hDayBit').value   = bitOf(DAY_ORDER,  state.days);
   /* DB 에는 이름이 아니라 코드를 보낸다 */
   document.getElementById('hTags').value     = [...state.confirmedTags.keys()].join(',');
@@ -702,6 +752,79 @@ document.getElementById('requestForm').addEventListener('submit', e=>{
 renderHelpOptions('기타');
 renderTimeHint();
 document.getElementById('mobilityField').style.display = 'block';
+
+/* 구 목록은 서버에서 보호자의 구를 미리 골라 둔다. 상태에도 옮겨 두지 않으면
+   구를 다시 고르지 않은 채 제출했을 때 "구 항목을 입력해주세요" 가 뜬다. */
+state.gu = document.getElementById('guSel').value;
+
+<% if (edit != null) {
+     /* 상황 태그 코드 → 이름 */
+     StringBuffer sbTag = new StringBuffer();
+     for (int i = 0; i < editTag.size(); i++) {
+         for (int k = 0; k < tagList.size(); k++) {
+             if (tagList.get(k).getTagCode().equals(editTag.get(i))) {
+                 sbTag.append("['").append(js(editTag.get(i))).append("','")
+                      .append(js(tagList.get(k).getTagName())).append("'],");
+             }
+         }
+     }
+     StringBuffer sbHelp = new StringBuffer();
+     for (int i = 0; i < editHelp.size(); i++) sbHelp.append("'").append(js(editHelp.get(i))).append("',");
+%>
+/* ---------- 고치기 : 저장된 값을 채운다 (MAT-03) ---------- */
+(function fillEdit(){
+  const E = {
+    target:'<%= js(edit.getTargetType()) %>', targetEtc:'<%= js(edit.getTargetEtc()) %>',
+    age:'<%= js(edit.getAgeRange()) %>', gender:'<%= js(edit.getTargetGender()) %>',
+    mobility:'<%= js(edit.getMobility()) %>', mobilityEtc:'<%= js(edit.getMobilityEtc()) %>',
+    help:[<%= sbHelp %>],
+    dong:'<%= js(edit.getDong()) %>',
+    careType:'<%= js(edit.getCareType()) %>', careTypeEtc:'<%= js(edit.getCareTypeEtc()) %>',
+    startDate:'<%= js(edit.getStartDate()) %>', endDate:'<%= js(edit.getEndDate()) %>',
+    dayBit:'<%= js(edit.getDayBit()) %>',
+    startTime:'<%= edit.getStartTime() == null ? "" : edit.getStartTime().substring(0, 5) %>',
+    endTime:'<%= edit.getEndTime() == null ? "" : edit.getEndTime().substring(0, 5) %>',
+    pay:<%= edit.getPay() %>, payNego:'<%= js(edit.getPayNego()) %>',
+    prefGender:'<%= js(edit.getPrefGender()) %>', prefCert:'<%= js(edit.getPrefCert()) %>',
+    etc:'<%= js(edit.getEtcCondition()) %>', situation:'<%= js(edit.getSituation()) %>',
+    tags:[<%= sbTag %>], offer:'<%= js(edit.getOfferYn()) %>'
+  };
+  const pick = (groupId, value) => {
+    const el = [...document.getElementById(groupId).children].find(c => c.dataset.value === value);
+    if (el) el.click();
+  };
+
+  /* 대상을 먼저 눌러야 연령대와 필요한 도움 목록이 그 대상에 맞게 만들어진다 */
+  pick('targetGroup', nameOf(TARGET_CODE, E.target));
+  document.getElementById('targetEtc').value = E.targetEtc;   state.targetEtc = E.targetEtc;
+  document.getElementById('ageRange').value  = E.age;
+  document.getElementById('genderSel').value = E.gender;
+  pick('mobilityGroup', nameOf(MOBILITY_CODE, E.mobility));
+  document.getElementById('mobilityEtc').value = E.mobilityEtc; state.mobilityEtc = E.mobilityEtc;
+  E.help.forEach(h => pick('helpGroup', h));
+
+  document.getElementById('dongInput').value = E.dong;  state.dong = E.dong;
+  pick('careTypeSeg', nameOf(CARETYPE_CODE, E.careType));
+  document.getElementById('careTypeEtc').value = E.careTypeEtc; state.careTypeEtc = E.careTypeEtc;
+  document.getElementById('startDate').value = E.startDate;
+  document.getElementById('endDate').value   = E.endDate;
+  for (let i = 0; i < 7; i++) if (E.dayBit.charAt(i) === '1') pick('dayGroup', DAY_ORDER[i]);
+  startSel.value = E.startTime;  endSel.value = E.endTime;  renderTimeHint();
+
+  if (E.payNego === 'Y') document.getElementById('amountNego').click();
+  else if (E.pay > 0)    document.getElementById('amountInput').value = E.pay;
+  document.getElementById('prefGender').value   = E.prefGender;
+  document.getElementById('prefCert').value     = E.prefCert;
+  document.getElementById('etcCondition').value = E.etc;
+
+  situationText.value = E.situation;
+  E.tags.forEach(t => state.confirmedTags.set(t[0], t[1]));
+  renderConfirmedTags();
+  situationText.dispatchEvent(new Event('input'));
+
+  if (E.offer === 'N') offerToggle.click();
+})();
+<% } %>
 updateSummary();
 </script>
 

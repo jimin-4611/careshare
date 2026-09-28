@@ -1,6 +1,9 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="careshare.care.*" %>
+<%@ page import="careshare.share.*" %>
+<%@ page import="careshare.community.*" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 1 · 메인        담당 : 케어 ① (팀장)
@@ -15,6 +18,49 @@ request.setAttribute("title", "돌봄과 용품을 한 곳에서");
    글이 많이 달린 순서로 여덟 개만 보여 준다. */
 TagMgr tagMgr = new TagMgr();
 Vector<TagBean> hotTags = tagMgr.listPopularTag(8);
+
+/* ── "케어쉐어에서 찾고 있어요" 세 칸 ──
+   추천 돌보미 : 보호자로 로그인했으면 돌봄 프로필(대상·지역)에 맞는 구직 중 돌보미 (MAT-15),
+                 아니면(또는 맞는 사람이 없으면) 전체에서 우수 등급·평점 순으로 한 명
+   인기 용품   : 누적 대여가 가장 많은 품목
+   미해결 질문 : 채택된 답변이 없는 질문 (CMU-09) */
+RecommendMgr recMgr = new RecommendMgr();
+Vector<RecommendBean> topCgv = new Vector<RecommendBean>();
+boolean cgvFit = false;
+if (session.getAttribute("idKey") != null && "USER".equals(session.getAttribute("typeKey"))) {
+	topCgv = recMgr.listForProfile((String) session.getAttribute("idKey"), 1);
+	cgvFit = (topCgv.size() > 0);
+}
+if (topCgv.size() == 0) topCgv = recMgr.listForProfile(null, 1);
+
+Vector<ProductBean> hotItem = new TotalSearchMgr().listPopularProduct(1);
+Vector<BoardBean>   openQna = new BoardMgr().listNoAnswer(3);
+
+/* ── 위쪽 안내 띠 ──
+   approve : 돌보미·기관이 로그인했는데 아직 승인 전이거나 반려된 경우 (loginProc 가 보낸다, MEM-04)
+   leave   : 탈퇴를 마친 경우 (leaveProc 가 보낸다, MEM-07) */
+String approve  = request.getParameter("approve");
+String noticeTx = null, noticeLink = null, noticeBtn = null;
+boolean noticeWarn = false;
+String sessType = (String) session.getAttribute("typeKey");
+String who      = "AGENCY".equals(sessType) ? "기관" : "돌보미";
+String joinPage = "AGENCY".equals(sessType) ? "/member/agencyJoin.jsp" : "/member/caregiverJoin.jsp";
+if (approve != null && session.getAttribute("idKey") != null) {
+	if ("PENDING".equals(approve)) {
+		noticeTx = who + " 등록을 관리자가 확인하고 있습니다. 승인되면 알림으로 알려 드리며, 그 전에는 추천과 검색에 나오지 않습니다.";
+	} else if ("REJECTED".equals(approve)) {
+		String[] ap = new MemberMgr().getApprove((String) session.getAttribute("idKey"), sessType);
+		noticeTx = who + " 등록이 반려되었습니다."
+		         + (ap[1] == null ? "" : " 사유 : " + ap[1])
+		         + " 내용을 고쳐 다시 내 주세요.";
+		noticeWarn = true;  noticeLink = joinPage;  noticeBtn = "등록 내용 고치기";
+	} else if ("NONE".equals(approve)) {
+		noticeTx = "아직 " + who + " 등록을 마치지 않으셨습니다. 등록을 마치셔야 서비스를 쓰실 수 있습니다.";
+		noticeLink = joinPage;  noticeBtn = who + " 등록하기";
+	}
+} else if ("1".equals(request.getParameter("leave"))) {
+	noticeTx = "탈퇴가 처리되었습니다. 그동안 케어쉐어를 이용해 주셔서 고맙습니다.";
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -144,7 +190,24 @@ body.as-caregiver nav a.for-caregiver,
 .hero-visual{right:-20px}
 .hero-copy{width:570px}
 .search{width:550px}
+}
+/* 위 @media 는 원래 닫는 괄호가 없었다. 닫지 않으면 아래 규칙이 좁은 화면에서만 적용된다. */
+.search-icon svg{display:block}
+.avatar svg,.shortcut-icon svg,.item-thumb svg{display:block}
+.notice-band{border-bottom:1px solid #9ed9cf;background:var(--mint-soft);color:var(--mint-dark)}
+.notice-band.warn{background:#fdf1ee;border-color:#f1cdc0;color:#a8512e}
+.notice-band div{width:1200px;margin:0 auto;padding:14px 0;font-size:14px;display:flex;gap:16px;align-items:center}
+.notice-band span{flex:1}
 </style>
+
+<% if (noticeTx != null) { %>
+<div class="notice-band<%= noticeWarn ? " warn" : "" %>"><div>
+  <span><%= noticeTx %></span>
+<%   if (noticeLink != null) { %>
+  <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%><%= noticeLink %>"><%= noticeBtn %></a>
+<%   } %>
+</div></div>
+<% } %>
 
 <section class="hero">
   <div class="hero-inner">
@@ -156,11 +219,12 @@ body.as-caregiver nav a.for-caregiver,
         한 곳에서 찾고, 경험을 함께 나눌 수 있어요.
       </p>
 
-      <div class="search">
-        <span class="search-icon">⌕</span>
-        <input type="text" placeholder="돌봄, 용품, 커뮤니티를 검색해보세요">
-        <button type="button">검색</button>
-      </div>
+      <%-- 통합 검색 — 돌봄 상황 태그 · 용품 · 커뮤니티 글을 한 번에 찾는다 (totalSearch.jsp) --%>
+      <form class="search" method="get" action="<%=request.getContextPath()%>/totalSearch.jsp">
+        <span class="search-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+        <input type="text" name="q" maxlength="50" placeholder="돌봄, 용품, 커뮤니티를 검색해보세요">
+        <button type="submit">검색</button>
+      </form>
     </div>
 
     <div class="hero-visual" aria-hidden="true">
@@ -168,7 +232,7 @@ body.as-caregiver nav a.for-caregiver,
       <div class="visual-card visual-mini">
         <div class="vc-title">추천 돌보미</div>
         <div class="person">
-          <div class="avatar">👩</div>
+          <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
           <div><b>김○○ 돌보미</b><small>해운대구 · 경력 5년</small></div>
         </div>
         <div class="stars">★★★★★ 4.9</div>
@@ -179,7 +243,7 @@ body.as-caregiver nav a.for-caregiver,
         <div class="mini-line"></div>
         <div class="mini-line short"></div>
         <div class="person" style="margin-top:16px">
-          <div class="avatar">🧑</div>
+          <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
           <div><b>조건에 맞는 돌보미를 찾아보세요</b><small>지역 · 일정 · 필요한 도움을 기준으로 추천</small></div>
         </div>
       </div>
@@ -201,7 +265,7 @@ body.as-caregiver nav a.for-caregiver,
     <div class="shortcut-grid">
       <a class="shortcut care" href="<%=request.getContextPath()%>/care/home.jsp">
         <div class="left">
-          <div class="shortcut-icon">🤝</div>
+          <div class="shortcut-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></div>
           <div>
             <h3>돌봄 찾기</h3>
             <p>돌봄 요청서를 작성하거나<br>조건에 맞는 돌보미를 찾아보세요.</p>
@@ -212,7 +276,7 @@ body.as-caregiver nav a.for-caregiver,
 
       <a class="shortcut share" href="<%=request.getContextPath()%>/share/search.jsp">
         <div class="left">
-          <div class="shortcut-icon">🦽</div>
+          <div class="shortcut-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#7a64c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="4" r="1.6"/><path d="M9 7v6h6l3 6"/><path d="M9 10h5"/><circle cx="9.5" cy="16.5" r="4.5"/></svg></div>
           <div>
             <h3>용품 찾기</h3>
             <p>필요한 복지·돌봄 용품을 검색하고<br>대여 가능한 기관을 확인해보세요.</p>
@@ -258,44 +322,60 @@ body.as-caregiver nav a.for-caregiver,
 
     <div class="three-grid">
 
+      <%-- CARE : 추천 돌보미 --%>
       <div class="panel">
         <div class="panel-label">CARE</div>
-        <h3>추천 돌보미</h3>
+        <h3><%= cgvFit ? "내 프로필에 맞는 돌보미" : "추천 돌보미" %></h3>
+<% if (topCgv.size() == 0) { %>
+        <p style="font-size:13px;color:#8a9694">지금 구직 중인 돌보미가 없습니다.</p>
+<% } else {
+     RecommendBean cg = topCgv.get(0); %>
+        <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %>" style="color:inherit;text-decoration:none">
         <div class="profile">
-          <div class="avatar">👩</div>
+          <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
           <div class="profile-text">
-            <b>김○○ 돌보미</b>
-            <small>해운대구 · 어르신 돌봄</small>
+            <b><%= cg.getMaskName() %> 돌보미<%= "EXCELLENT".equals(cg.getMatchGrade()) ? " · 우수" : "" %></b>
+            <small><%= cg.getGu() %><%= cg.getAgeRange() == null ? "" : " · " + cg.getAgeRange() %></small>
           </div>
         </div>
-        <div class="rating">★★★★★ 4.9</div>
-        <div class="info-row"><span>가능 시간</span><span>09:00 ~ 18:00</span></div>
-        <div class="info-row"><span>경력</span><span>5년</span></div>
+        </a>
+        <div class="rating"><%= cg.getReviewCount() > 0 ? "★ " + cg.getAvgRating() + " (후기 " + cg.getReviewCount() + ")" : "새 돌보미" %></div>
+        <div class="info-row"><span>경력</span><span><%= cg.getCareerYear() %>년</span></div>
+        <div class="info-row"><span>희망 금액</span><span><%= cg.getPay() > 0 ? "시간당 " + String.format("%,d", cg.getPay()) + "원" : "협의" %></span></div>
+<% } %>
       </div>
 
+      <%-- SHARE : 인기 용품 --%>
       <div class="panel">
         <div class="panel-label">SHARE</div>
         <h3>인기 용품</h3>
-        <div class="item-thumb">🦽</div>
-        <div class="item-name">휠체어</div>
-        <div class="item-meta">대여 가능 기관 8곳 · 우리 동네</div>
+        <div class="item-thumb"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#7c9c95" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="4" r="1.6"/><path d="M9 7v6h6l3 6"/><path d="M9 10h5"/><circle cx="9.5" cy="16.5" r="4.5"/></svg></div>
+<% if (hotItem.size() == 0) { %>
+        <div class="item-meta">등록된 용품이 없습니다.</div>
+<% } else {
+     ProductBean hp = hotItem.get(0); %>
+        <a href="<%=request.getContextPath()%>/totalSearch.jsp?q=<%= java.net.URLEncoder.encode(hp.getItemName(), "UTF-8") %>" style="color:inherit;text-decoration:none">
+          <div class="item-name"><%= hp.getItemName() %></div>
+        </a>
+        <div class="item-meta">누적 대여 <%= hp.getRentalCount() %>회 · 지금 대여 가능 기관 <%= hp.getAgencyCount() %>곳</div>
+<% } %>
       </div>
 
+      <%-- COMMUNITY : 미해결 질문 --%>
       <div class="panel">
         <div class="panel-label">COMMUNITY</div>
         <h3>미해결 질문</h3>
-        <div class="question">
-          <b>부산에서 휠체어를 대여할 수 있는 곳이 있을까요?</b>
-          <span>해운대구 · 답변 0개</span>
-        </div>
-        <div class="question">
-          <b>어르신 외출을 도와주실 돌보미를 찾고 있어요.</b>
-          <span>수영구 · 답변 1개</span>
-        </div>
-        <div class="question">
-          <b>퇴원 후 필요한 돌봄 용품을 알려주세요.</b>
-          <span>남구 · 답변 2개</span>
-        </div>
+<% if (openQna.size() == 0) { %>
+        <p style="font-size:13px;color:#8a9694">답변을 기다리는 질문이 없습니다.</p>
+<% }
+   for (int i = 0; i < openQna.size(); i++) {
+       BoardBean qb = openQna.get(i); %>
+        <a class="question" style="display:block;color:inherit;text-decoration:none"
+           href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= qb.getBoardNo() %>">
+          <b><%= qb.getTitle() %></b>
+          <span><%= qb.getGu() == null ? "" : qb.getGu() + " · " %>답변 <%= qb.getAnswerCount() %>개</span>
+        </a>
+<% } %>
       </div>
 
     </div>

@@ -1,18 +1,37 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
+<%@ page import="careshare.common.*" %>
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 17 · 커뮤니티 홈   담당 : 케어 ① (팀장)
-   기능 : BRD-01, TAG-01 / 테이블 : board, board_tag, tag, answer
+   기능 : BRD-01, TAG-01 (기능 설계서 CMU-01, CMU-09) / 테이블 : board, board_tag, tag, answer
    ── 커뮤니티가 케어와 쉐어를 잇는 자리다. 상황 태그를 누르면 같은 태그의
-      열린 요청서(케어)와 관련 물품(쉐어)으로 넘어갈 수 있다. */
+      열린 요청서(케어)와 관련 물품(쉐어)으로 넘어갈 수 있다.
+   ── 게시판 분류는 시연 데이터와 같은 QUESTION / STORY / INFO / REVIEW 를 쓴다. */
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "커뮤니티");
-/* TODO (케어 ①)
-   BoardMgr mgr = new BoardMgr();
-   Vector<BoardBean> hot    = mgr.listHot(5);        // 도움됐어요 많은 순
-   Vector<BoardBean> recent = mgr.listRecent(8);
-   Vector<BoardBean> noAns  = mgr.listNoAnswer(5);   // 답변 기다리는 질문 */
+
+BoardMgr mgr = new BoardMgr();
+TagMgr   tMgr = new TagMgr();
+Vector<BoardBean>  hot    = mgr.listHot(5);            // 도움됐어요 많은 순
+Vector<BoardBean>  noAns  = mgr.listNoAnswer(5);       // 채택된 답변이 없는 질문 (CMU-09)
+Vector<TagBean>    tags   = tMgr.listPopularTag(8);    // 글이 많은 상황 태그
+Vector<AnswerBean> rank   = mgr.listTopAnswerer(7, 5); // 이번 주 답변을 많이 하신 분
+
+/* 로그인한 회원이면 돌봄 프로필(대상·관심 태그)에 맞춘 글을 먼저 보여 준다 (CMU-01).
+   프로필이 없거나 비회원이면 최근 글을 보여 준다. */
+String loginId = (String) session.getAttribute("idKey");
+Vector<BoardBean> mine = new Vector<BoardBean>();
+if (loginId != null) mine = mgr.listForMember(loginId, 5);
+boolean custom = (mine.size() > 0);
+if (!custom) mine = mgr.listRecent(5);
+
+String[] CAT      = { "QUESTION", "STORY", "INFO", "REVIEW" };
+String[] CAT_NAME = { "질문", "겪은 이야기", "정보", "물품 후기" };
+String[] CAT_DESC = { "돌봄이나 복지용구에 대해<br>궁금한 것을 물어보세요",
+                      "돌봄을 하면서 알게 된 것을<br>나눠 주세요",
+                      "제도, 지원금, 기관 정보를<br>모아 둡니다",
+                      "복지용구를 실제로 써 보신<br>이야기입니다" };
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -73,74 +92,52 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
 <main>
   <div class="cat">
-    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION">
-      <h3>질문</h3><p>돌봄이나 복지용구에 대해<br>궁금한 것을 물어보세요</p><div class="n">글 142</div></a>
-    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=STORY">
-      <h3>겪은 이야기</h3><p>돌봄을 하면서 알게 된 것을<br>나눠 주세요</p><div class="n">글 87</div></a>
-    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=INFO">
-      <h3>정보</h3><p>제도, 지원금, 기관 정보를<br>모아 둡니다</p><div class="n">글 34</div></a>
-    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=REVIEW">
-      <h3>물품 후기</h3><p>복지용구를 실제로 써 보신<br>이야기입니다</p><div class="n">글 51</div></a>
+<% for (int i = 0; i < CAT.length; i++) { %>
+    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=<%= CAT[i] %>">
+      <h3><%= CAT_NAME[i] %></h3><p><%= CAT_DESC[i] %></p><div class="n">글 <%= mgr.countCategory(CAT[i]) %></div></a>
+<% } %>
   </div>
 
   <div class="two">
     <div class="mcol">
       <div class="sec">
         <div class="sec-h">
+          <h2><%= custom ? "내 돌봄 상황에 맞춘 글" : "최근 글" %></h2>
+          <a href="<%=request.getContextPath()%>/community/list.jsp?sort=new">더 보기</a>
+        </div>
+<% if (custom) { %>
+        <p style="margin:-6px 0 12px;font-size:13px;color:var(--sub)">
+          마이페이지의 돌봄 프로필에서 고른 대상과 관심 태그로 골랐습니다.</p>
+<% } else if (loginId != null) { %>
+        <p style="margin:-6px 0 12px;font-size:13px;color:var(--sub)">
+          마이페이지에서 돌봄 대상과 관심 태그를 정하시면 상황에 맞는 글을 먼저 보여 드립니다.
+          <a href="<%=request.getContextPath()%>/mypage/index.jsp?tab=profile" style="color:var(--mint-dark)">돌봄 프로필 정하기</a></p>
+<% } %>
+        <div class="plist">
+<%   request.setAttribute("rows", mine); request.setAttribute("num", "answer"); %>
+<%@ include file="/WEB-INF/jspf/boardRows.jspf" %>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h">
           <h2>도움이 됐던 글</h2>
           <a href="<%=request.getContextPath()%>/community/list.jsp?sort=helpful">더 보기</a>
         </div>
         <div class="plist">
-          <%-- TODO : for (BoardBean b : hot) { ... } --%>
-          <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=214">
-            <span class="t">
-              <b>치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들</b>
-              <span class="tg"><span>치매 초기</span><span>혼자 계심</span></span>
-              <small>겪은 이야기 · 김○○ · 2026-09-18 · 댓글 14</small>
-            </span>
-            <span class="n2"><b>52</b><small>도움됨</small></span>
-          </a>
-          <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=198">
-            <span class="t">
-              <b>전동 침대 처음 빌릴 때 확인할 것 다섯 가지</b>
-              <span class="tg"><span>와상 상태</span><span>거동 불편</span></span>
-              <small>물품 후기 · 박○○ · 2026-09-14 · 댓글 9</small>
-            </span>
-            <span class="n2"><b>41</b><small>도움됨</small></span>
-          </a>
-          <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=187">
-            <span class="t">
-              <b>장기요양등급 신청, 부산에서 어디로 가야 하나요</b>
-              <span class="tg"><span>거동 불편</span></span>
-              <small>정보 · 최○○ · 2026-09-09 · 댓글 22</small>
-            </span>
-            <span class="n2"><b>38</b><small>도움됨</small></span>
-          </a>
+<%   request.setAttribute("rows", hot); request.setAttribute("num", "helpful"); %>
+<%@ include file="/WEB-INF/jspf/boardRows.jspf" %>
         </div>
       </div>
 
       <div class="sec">
         <div class="sec-h">
           <h2>답변을 기다리는 질문</h2>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION&ans=N">더 보기</a>
+          <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION&sort=noans">더 보기</a>
         </div>
         <div class="plist">
-          <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=229">
-            <span class="t">
-              <b>퇴원하시고 집에서 재활을 하는데 방문 재활이 되나요?</b>
-              <span class="tg"><span>퇴원 후 회복기</span><span>재활 중</span></span>
-              <small>질문 · 한○○ · 2시간 전</small>
-            </span>
-            <span class="n2"><b>0</b><small>답변</small></span>
-          </a>
-          <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=227">
-            <span class="t">
-              <b>야간에만 돌봐 주실 분을 구할 수 있을까요</b>
-              <span class="tg"><span>와상 상태</span></span>
-              <small>질문 · 조○○ · 어제</small>
-            </span>
-            <span class="n2"><b>0</b><small>답변</small></span>
-          </a>
+<%   request.setAttribute("rows", noAns); request.setAttribute("num", "answer"); %>
+<%@ include file="/WEB-INF/jspf/boardRows.jspf" %>
         </div>
       </div>
     </div>
@@ -158,12 +155,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
       <div class="box">
         <h3>상황으로 찾기</h3>
         <div class="tg2">
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=1">치매 초기 <small>38</small></a>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=2">거동 불편 <small>54</small></a>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=3">퇴원 후 회복기 <small>27</small></a>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=4">재활 중 <small>19</small></a>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=5">와상 상태 <small>15</small></a>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=6">혼자 계심 <small>41</small></a>
+<% for (int i = 0; i < tags.size(); i++) { TagBean t = tags.get(i); %>
+          <a href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= t.getTagCode() %>"><%= t.getTagName() %> <small><%= t.getUseCount() %></small></a>
+<% } %>
         </div>
         <div class="link-note">
           태그를 누르시면 같은 상황의 <b>열린 요청서</b>와 <b>관련 복지용구</b>도 함께 보실 수 있습니다.
@@ -172,11 +166,15 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
       <div class="box">
         <h3>이번 주 답변을 많이 하신 분</h3>
-        <a class="rk" href="#"><i class="top">1</i><span>김○○ 돌보미</span><b>12</b></a>
-        <a class="rk" href="#"><i class="top">2</i><span>해운대복지용구센터</span><b>9</b></a>
-        <a class="rk" href="#"><i class="top">3</i><span>최○○ 돌보미</span><b>7</b></a>
-        <a class="rk" href="#"><i>4</i><span>박○○ 보호자</span><b>5</b></a>
-        <a class="rk" href="#"><i>5</i><span>정○○ 돌보미</span><b>4</b></a>
+<% if (rank.size() == 0) { %>
+        <p style="font-size:13px;color:#9ba7a4;margin:0">이번 주에는 아직 답변이 없습니다.</p>
+<% }
+   for (int i = 0; i < rank.size(); i++) {
+       AnswerBean a = rank.get(i);
+       String who = "CAREGIVER".equals(a.getWriterType()) ? " 돌보미"
+                  : "USER".equals(a.getWriterType())      ? " 보호자" : ""; %>
+        <div class="rk"><i class="<%= i < 3 ? "top" : "" %>"><%= i + 1 %></i><span><%= a.getWriterName() %><%= who %></span><b><%= a.getAnswerCount() %></b></div>
+<% } %>
       </div>
     </div>
   </div>

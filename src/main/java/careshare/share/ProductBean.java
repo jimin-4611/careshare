@@ -21,6 +21,14 @@ public class ProductBean {
 	private int rentalCount;		// 누적 대여 횟수
 	private String regDate;		// 등록 일시
 
+	/* ── 아래는 product 테이블의 컬럼이 아니다.
+	      통합 검색(totalSearch.jsp)과 메인(화면 1)에서 기관 이름과 대여 가능 수를 함께
+	      보여 주려고 담아 두는 자리다. TotalSearchMgr 로 읽을 때만 값이 들어간다. ── */
+	private String agencyName;		// 기관 이름
+	private String agencyGu;		// 기관이 있는 구
+	private int availableCount;		// 지금 대여 가능한 실물 수
+	private int agencyCount;		// 이 품목을 가진 기관 수 (인기 용품에서 품목별로 묶을 때)
+
 	public int getProductNo() { return productNo; }
 	public void setProductNo(int productNo) { this.productNo = productNo; }
 	public int getAgencyNo() { return agencyNo; }
@@ -47,4 +55,12 @@ public class ProductBean {
 	public void setRentalCount(int rentalCount) { this.rentalCount = rentalCount; }
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
+	public String getAgencyName() { return agencyName; }
+	public void setAgencyName(String agencyName) { this.agencyName = agencyName; }
+	public String getAgencyGu() { return agencyGu; }
+	public void setAgencyGu(String agencyGu) { this.agencyGu = agencyGu; }
+	public int getAvailableCount() { return availableCount; }
+	public void setAvailableCount(int availableCount) { this.availableCount = availableCount; }
+	public int getAgencyCount() { return agencyCount; }
+	public void setAgencyCount(int agencyCount) { this.agencyCount = agencyCount; }
 }

@@ -1,0 +1,102 @@
+package careshare.share;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Vector;
+
+import careshare.common.DBConnectionMgr;
+
+public class ItemMgr {
+	private DBConnectionMgr pool;
+	
+	public ItemMgr() {
+		pool = DBConnectionMgr.getInstance();
+	}
+	
+	// 개별 실물 목록 조회
+	public Vector<ItemBean> getItemList(int productNo){
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;	
+		Vector<ItemBean> vlist = new Vector<ItemBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select * from item where product_no = ? order by 1 desc";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, productNo);
+			rs = pstmt.executeQuery();
+			
+			while (rs.next()) {
+	            ItemBean bean = new ItemBean();
+
+	            bean.setItemNo(rs.getInt("item_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setMgmtNo(rs.getString("mgmt_no"));
+	            bean.setGrade(rs.getString("grade"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setLastCleanDate(rs.getString("last_clean_date"));
+	            bean.setRegDate(rs.getString("reg_date"));
+
+	            vlist.add(bean);
+	        }
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	// 실물 추가
+	public void insertItem(ItemBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) "
+					+ "values (?, ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, bean.getProductNo());
+			pstmt.setString(2, bean.getMgmtNo());
+			pstmt.setString(3, bean.getGrade());
+			pstmt.setString(4, bean.getStatus());
+			pstmt.setString(5, bean.getLastCleanDate());
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+	
+	// 실물 수정
+	public void updateItem(ItemBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update item set mgmt_no = ?, grade = ?, status = ?, last_clean_date = ? where item_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getMgmtNo());
+	        pstmt.setString(2, bean.getGrade());
+	        pstmt.setString(3, bean.getStatus());
+	        pstmt.setString(4, bean.getLastCleanDate());
+	        pstmt.setInt(5, bean.getItemNo());
+	        pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+}
