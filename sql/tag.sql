@@ -18,6 +18,9 @@ USE careshare;
 -- 요청서·돌보미 경험·게시글이 태그를 외래키로 붙들고 있어서 DELETE 가 막힌다.
 -- 그래서 아래 INSERT 는 전부 ON DUPLICATE KEY UPDATE 로 적었다.
 -- 여러 번 돌려도 탈이 없다.
+--
+-- 'AS new' 를 쓴 이유 : 예전에는 VALUES(컬럼) 으로 적었으나 MySQL 8.0.20 부터
+-- 없어질 예정이라는 경고가 뜬다. 별칭을 붙이는 새 문법으로 적었다.
 
 -- ════════ 상황 태그 — 어르신 ════════
 INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no) VALUES
@@ -29,10 +32,11 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('S06', '식사 보조 필요', 'SITUATION', 'SENIOR', '식사 보조,밥을 못,삼키기,연하',                'Y', 16),
 ('S07', '투약 관리',      'SITUATION', 'SENIOR', '약을 챙,투약,복약,약 시간',                    'Y', 17),
 ('S08', '병원 동행',      'SITUATION', 'SENIOR', '병원 동행,진료,통원',                          'Y', 18)
+AS new
 ON DUPLICATE KEY UPDATE
-  tag_name = VALUES(tag_name), tag_kind = VALUES(tag_kind),
-  target_type = VALUES(target_type), keywords = VALUES(keywords),
-  use_yn = VALUES(use_yn), sort_no = VALUES(sort_no);
+  tag_name = new.tag_name, tag_kind = new.tag_kind,
+  target_type = new.target_type, keywords = new.keywords,
+  use_yn = new.use_yn, sort_no = new.sort_no;
 
 -- ════════ 상황 태그 — 장애인 ════════
 INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no) VALUES
@@ -40,10 +44,11 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('S12', '의사소통 보조',  'SITUATION', 'DISABLED', '의사소통,수어,언어 지원,말이 어',            'Y', 22),
 ('S13', '일상생활 보조',  'SITUATION', 'DISABLED', '일상생활,혼자 하기 어려,씻기,옷 입',         'Y', 23),
 ('S14', '활동 보조',      'SITUATION', 'DISABLED', '활동 보조,여가,사회 활동',                   'Y', 24)
+AS new
 ON DUPLICATE KEY UPDATE
-  tag_name = VALUES(tag_name), tag_kind = VALUES(tag_kind),
-  target_type = VALUES(target_type), keywords = VALUES(keywords),
-  use_yn = VALUES(use_yn), sort_no = VALUES(sort_no);
+  tag_name = new.tag_name, tag_kind = new.tag_kind,
+  target_type = new.target_type, keywords = new.keywords,
+  use_yn = new.use_yn, sort_no = new.sort_no;
 
 -- ════════ 상황 태그 — 아이 ════════
 INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no) VALUES
@@ -51,10 +56,11 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('S22', '수유기',        'SITUATION', 'INFANT', '수유,모유,분유,젖병',                           'Y', 32),
 ('S23', '이유식 시작',   'SITUATION', 'INFANT', '이유식,밥을 시작',                              'Y', 33),
 ('S24', '등하원 도움',   'SITUATION', 'INFANT', '등원,하원,어린이집,유치원',                     'Y', 34)
+AS new
 ON DUPLICATE KEY UPDATE
-  tag_name = VALUES(tag_name), tag_kind = VALUES(tag_kind),
-  target_type = VALUES(target_type), keywords = VALUES(keywords),
-  use_yn = VALUES(use_yn), sort_no = VALUES(sort_no);
+  tag_name = new.tag_name, tag_kind = new.tag_kind,
+  target_type = new.target_type, keywords = new.keywords,
+  use_yn = new.use_yn, sort_no = new.sort_no;
 
 -- ════════ 상황 태그 — 대상을 가리지 않는 것 ════════
 --   target_type 이 NULL 이면 어느 대상을 골라도 함께 나온다.
@@ -62,10 +68,11 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('S91', '야간 돌봄',     'SITUATION', NULL, '야간,밤에,밤 시간,새벽',                            'Y', 91),
 ('S92', '주말 돌봄',     'SITUATION', NULL, '주말,토요일,일요일',                                'Y', 92),
 ('S93', '응급 상황 대비','SITUATION', NULL, '응급,갑자기,위급',                                  'Y', 93)
+AS new
 ON DUPLICATE KEY UPDATE
-  tag_name = VALUES(tag_name), tag_kind = VALUES(tag_kind),
-  target_type = VALUES(target_type), keywords = VALUES(keywords),
-  use_yn = VALUES(use_yn), sort_no = VALUES(sort_no);
+  tag_name = new.tag_name, tag_kind = new.tag_kind,
+  target_type = new.target_type, keywords = new.keywords,
+  use_yn = new.use_yn, sort_no = new.sort_no;
 
 -- ════════ 물품 태그 ════════
 --   쉐어 영역에서 물품을 묶는 데 쓴다. 상황 태그와 달리 자동 제안을 하지 않으므로
@@ -77,10 +84,11 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('I04', '침대 · 침구', 'ITEM', NULL, NULL, 'Y', 104),
 ('I05', '보행 보조',   'ITEM', NULL, NULL, 'Y', 105),
 ('I06', '자세 유지',   'ITEM', NULL, NULL, 'Y', 106)
+AS new
 ON DUPLICATE KEY UPDATE
-  tag_name = VALUES(tag_name), tag_kind = VALUES(tag_kind),
-  target_type = VALUES(target_type), keywords = VALUES(keywords),
-  use_yn = VALUES(use_yn), sort_no = VALUES(sort_no);
+  tag_name = new.tag_name, tag_kind = new.tag_kind,
+  target_type = new.target_type, keywords = new.keywords,
+  use_yn = new.use_yn, sort_no = new.sort_no;
 
 -- ════════ 확인 ════════
 SELECT tag_kind 종류, count(*) 개수 FROM tag GROUP BY 1;

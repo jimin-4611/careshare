@@ -367,6 +367,33 @@ public class RecommendMgr {
 	 * 이 요청서로 지금 문의 중인 돌보미 수. 한 요청서에 다섯 명까지 걸 수 있다.
 	 * 끝난 대화(CLOSED · REJECTED)는 세지 않는다.
 	 */
+	/**
+	 * 그 요청서에 저장된 추천 수.
+	 * 목록에서 "12명 추천" 처럼 숫자만 필요할 때 쓴다. listRecommend 를 불러
+	 * 크기를 세면 Bean 을 열 개 만드는 셈이라 낭비다.
+	 */
+	public int countRecommend(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from recommend where request_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
 	public int countLink(int requestNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;

@@ -143,7 +143,16 @@ public class RequestMgr {
 		return bean;
 	}
 
-	/** 내가 쓴 요청서 목록. status 가 null 이면 전부 */
+	/**
+	 * 내가 쓴 요청서 목록.
+	 *   status 가 null 이면 전부
+	 *   "OPEN" 이면 진행 중인 것만 (모집 중 · 매칭됨)
+	 *   그 밖에는 그 상태인 것만
+	 *
+	 * "OPEN" 을 따로 둔 이유 : 돌봄 찾기 홈과 마이페이지 위쪽에서는 끝난 요청서를
+	 * 보여 줄 까닭이 없다. 그렇다고 RECRUIT 와 MATCHED 를 두 번 읽으면 DB 를
+	 * 두 번 오가게 된다.
+	 */
 	public Vector<CareRequestBean> listByMember(String memberId, String status) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -155,6 +164,12 @@ public class RequestMgr {
 			con = pool.getConnection();
 			if (status == null || "".equals(status)) {
 				sql = "select * from care_request where member_id = ? order by 1 desc";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, memberId);
+			} else if ("OPEN".equals(status)) {
+				sql = "select * from care_request where member_id = ?"
+				    + "   and status in ('RECRUIT', 'MATCHED')"
+				    + " order by 1 desc";
 				pstmt = con.prepareStatement(sql);
 				pstmt.setString(1, memberId);
 			} else {
@@ -171,6 +186,34 @@ public class RequestMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return vlist;
+	}
+
+	/**
+	 * 지금 열려 있는 요청서 수 (JOB-04).
+	 * 돌보미에게 "볼 만한 일이 이만큼 있다" 를 보여 줄 때 쓴다.
+	 * listOpen 과 같은 조건이어야 한다. 숫자를 눌러 들어갔는데 목록이 비어 있으면
+	 * 안 되기 때문이다.
+	 */
+	public int countOpen() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from care_request"
+			    + " where status = 'RECRUIT' and offer_yn = 'Y'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
 	}
 
 	/**

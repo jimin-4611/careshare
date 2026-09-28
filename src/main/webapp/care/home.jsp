@@ -1,20 +1,38 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* 화면 4 · 돌봄 찾기 홈   담당 : 케어 ① (팀장)
-   기능 : REQ-01 진입, JOB-01 진입 / 테이블 : care_request, job_post, tag
+   기능 : REQ-01 진입, JOB-01 진입 / 테이블 : care_request, request_option, tag
    ── 케어 영역은 양방향이다. 보호자가 들어오면 요청서 쪽, 돌보미가 들어오면 공고 쪽을 크게 보여준다. */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "돌봄 찾기");
 
-boolean isCgv  = "CAREGIVER".equals(session.getAttribute("typeKey"));
+/* ★ 변수 이름에 주의한다.
+   아래쪽의 top.jsp include 는 두 파일을 하나로 합치는 방식이라, top.jsp 가
+   선언하는 idKey · typeKey · nameKey · login 과 이름이 겹치면
+   "이미 정의된 변수" 컴파일 오류가 난다. 그래서 여기서는 다른 이름을 쓴다.
+   (주석 안에도 스크립틀릿 닫는 기호를 적으면 안 된다. 거기서 잘린다.) */
+String loginId   = (String)session.getAttribute("idKey");
+String loginType = (String)session.getAttribute("typeKey");
+boolean isCgv    = "CAREGIVER".equals(loginType);
 
-/* TODO (케어 ①)
-   RequestMgr mgr = new RequestMgr();
-   Vector<CareRequestBean> myReq = mgr.listByMember(idKey, "OPEN");   // 내 진행 중 요청서
-   int openCount = mgr.countOpen();                                    // 지금 열려 있는 요청 수
-*/
+RequestMgr   rMgr = new RequestMgr();
+RecommendMgr mMgr = new RecommendMgr();
+TagMgr       tMgr = new TagMgr();
+
+/* 내 요청서 — 보호자로 로그인했을 때만 읽는다.
+   "OPEN" 은 모집 중과 매칭됨만 가져온다. 끝난 요청서는 마이페이지에서 본다. */
+Vector<CareRequestBean> myReq = new Vector<CareRequestBean>();
+if (loginId != null && "USER".equals(loginType)) {
+	myReq = rMgr.listByMember(loginId, "OPEN");
+}
+
+int openCount = rMgr.countOpen();                        // 지금 열려 있는 요청 수
+Vector<TagBean> sitTags = tMgr.listTagWithOpenCount(8);  // 상황 태그와 요청 수
+
+String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -32,6 +50,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 .path ol li:before{content:counter(s);position:absolute;left:0;top:0;width:22px;height:22px;
   border-radius:50%;background:var(--mint-soft);color:var(--mint-dark);font-size:12px;
   font-weight:800;display:grid;place-items:center}
+.path .open{margin:0 0 18px;font-size:13px;color:var(--mint-dark)}
+.path .open b{font-size:15px}
 .path .go{margin-top:auto}
 .path .go .btn{width:100%;height:50px;font-size:15px}
 .sec{margin-bottom:34px}
@@ -52,6 +72,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
   font-size:13px;color:#5b6b68;text-decoration:none}
 .tagbar a:hover{border-color:var(--mint);color:var(--mint-dark)}
 .tagbar a small{color:#9ba7a4;margin-left:5px}
+.tagbar .none{font-size:13px;color:var(--sub);padding:9px 2px}
 </style>
 
 <section class="page-head">
@@ -84,6 +105,9 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
         <li>구직 공고를 올리면 검색에 나옵니다</li>
         <li>열려 있는 요청서를 보고 먼저 제안할 수 있습니다</li>
       </ol>
+      <% if (openCount > 0) { %>
+      <p class="open">지금 먼저 제안할 수 있는 요청서가 <b><%= openCount %></b>건 열려 있습니다.</p>
+      <% } %>
       <div class="go">
         <a class="btn <%= isCgv ? "btn-primary" : "btn-ghost" %>"
            href="<%=request.getContextPath()%>/care/jobPost.jsp">구직 공고 올리기</a>
@@ -94,37 +118,120 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
   <div class="sec">
     <div class="sec-h">
       <h3>내 요청서</h3>
+      <% if (loginId != null) { %>
       <a href="<%=request.getContextPath()%>/mypage/index.jsp">전체 보기</a>
+      <% } %>
     </div>
+
+<%
+    /* 네 가지로 갈린다.
+       ① 로그인 안 함  ② 돌보미  ③ 보호자인데 진행 중인 요청서가 없음  ④ 보호자, 있음 */
+    if (loginId == null) {
+%>
+    <div class="empty">
+      <p>로그인하시면 내 요청서를 여기에서 보실 수 있습니다</p>
+      <span>요청서를 쓰시면 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.</span>
+      <div style="margin-top:18px">
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/member/login.jsp">로그인</a>
+      </div>
+    </div>
+
+<%  } else if (isCgv) { %>
+    <div class="empty">
+      <p>돌보미 회원은 요청서를 쓰지 않습니다</p>
+      <span>지금 열려 있는 요청서가 <%= openCount %>건 있습니다. 직접 보시고 먼저 제안하실 수 있습니다.</span>
+      <div style="margin-top:18px">
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp">요청서 보러 가기</a>
+      </div>
+    </div>
+
+<%  } else if (myReq.size() == 0) { %>
+    <div class="empty">
+      <p>아직 진행 중인 요청서가 없습니다</p>
+      <span>요청서를 쓰시면 조건이 맞는 돌보미를 점수와 이유와 함께 찾아 드립니다.</span>
+      <div style="margin-top:18px">
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 작성하기</a>
+      </div>
+    </div>
+
+<%  } else { %>
     <div class="mine">
-      <%-- TODO : for (CareRequestBean r : myReq) { ... } / 없으면 .empty 표시 --%>
+<%
+      for (int i = 0; i < myReq.size(); i++) {
+          CareRequestBean r = myReq.get(i);
+          int reqNo   = r.getRequestNo();
+          boolean rec = "RECRUIT".equals(r.getStatus());
+
+          int recCount  = rec ? mMgr.countRecommend(reqNo) : 0;   // 추천 수
+          int linkCount = mMgr.countLink(reqNo);                  // 문의 중인 돌보미 수
+
+          /* 요청서에는 제목이 없다. 대상 · 형태 · 지역을 이어 붙여 만든다. */
+          String tg = r.getTargetType();
+          String tgName = "SENIOR".equals(tg)   ? "어르신"
+                        : "DISABLED".equals(tg) ? "장애인"
+                        : "INFANT".equals(tg)   ? "아이"
+                        : (r.getTargetEtc() == null ? "기타" : r.getTargetEtc());
+          String ctName = "ONEDAY".equals(r.getCareType()) ? "하루 돌봄" : "정기 돌봄";
+          String where  = r.getGu()
+                        + (r.getDong() == null || "".equals(r.getDong()) ? "" : " " + r.getDong());
+
+          /* 요일 7자리 비트를 "월 · 수 · 금" 으로 바꾼다 */
+          StringBuffer sbDay = new StringBuffer();
+          String bit = r.getDayBit();
+          if (bit != null) {
+              for (int d = 0; d < bit.length() && d < 7; d++) {
+                  if (bit.charAt(d) == '1') {
+                      if (sbDay.length() > 0) sbDay.append(" · ");
+                      sbDay.append(DAY_NAME[d]);
+                  }
+              }
+          }
+          String days  = sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString();
+          String time  = r.getStartTime() == null ? "시각 지정 없음"
+                       : r.getStartTime().substring(0, 5) + " ~ " + r.getEndTime().substring(0, 5);
+          String money = r.getPay() == 0 ? "협의"
+                       : "시간당 " + String.format("%,d", r.getPay()) + "원";
+%>
       <div class="r">
-        <span class="badge b-mint">모집 중</span>
-        <span class="t"><b>어머니 주간 돌봄 · 해운대구</b>
-          <small>월 · 수 · 금 &nbsp;09:00 ~ 14:00 &nbsp;|&nbsp; 2026-10-01 부터 &nbsp;|&nbsp; 시간당 15,000원</small></span>
-        <span class="n"><b>12</b>명 추천</span>
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=128">추천 보기</a>
+        <span class="badge <%= rec ? (linkCount > 0 ? "b-yellow" : "b-mint") : "b-gray" %>"><%=
+              rec ? (linkCount > 0 ? "문의 중" : "모집 중") : "매칭됨" %></span>
+
+        <span class="t">
+          <b><%= tgName %> <%= ctName %> · <%= where %></b>
+          <small><%= days %> &nbsp;<%= time %> &nbsp;|&nbsp; <%= r.getStartDate() %> 부터 &nbsp;|&nbsp; <%= money %></small>
+        </span>
+
+<%      if (rec) { %>
+        <span class="n"><b><%= recCount %></b>명 추천</span>
+        <a class="btn btn-ghost btn-sm"
+           href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=<%= reqNo %>">추천 보기</a>
+<%      } else { %>
+        <span class="n"><b><%= linkCount %></b>명 문의</span>
+        <a class="btn btn-ghost btn-sm"
+           href="<%=request.getContextPath()%>/care/matchDetail.jsp?request_no=<%= reqNo %>">매칭 보기</a>
+<%      } %>
       </div>
-      <div class="r">
-        <span class="badge b-yellow">문의 중</span>
-        <span class="t"><b>아버지 병원 동행 · 남구</b>
-          <small>화 · 목 &nbsp;13:00 ~ 17:00 &nbsp;|&nbsp; 2026-10-05 부터 &nbsp;|&nbsp; 협의</small></span>
-        <span class="n"><b>3</b>명 문의</span>
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=41">대화 보기</a>
-      </div>
+<%    } %>
     </div>
+<%  } %>
   </div>
 
   <div class="sec">
     <div class="sec-h"><h3>상황으로 찾아보기</h3></div>
     <div class="tagbar">
-      <%-- TODO : for (TagBean t : sitTags) { ... } · 숫자는 그 태그의 열린 요청 수 --%>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=1">치매 초기 <small>14</small></a>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=2">거동 불편 <small>22</small></a>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=3">퇴원 후 회복기 <small>9</small></a>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=4">재활 중 <small>7</small></a>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=5">와상 상태 <small>4</small></a>
-      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=6">혼자 계심 <small>18</small></a>
+<%
+      if (sitTags.size() == 0) {
+%>
+      <span class="none">지금은 모집 중인 요청서가 없습니다.</span>
+<%
+      } else {
+          for (int i = 0; i < sitTags.size(); i++) {
+              TagBean t2 = sitTags.get(i);
+%>
+      <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=<%= t2.getTagCode() %>"><%=
+         t2.getTagName() %> <small><%= t2.getUseCount() %></small></a>
+<%        }
+      } %>
     </div>
   </div>
 </main>
