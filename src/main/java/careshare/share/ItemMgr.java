@@ -51,6 +51,34 @@ public class ItemMgr {
 		return vlist;
 	}
 	
+	// 보유 / 가능 수량 조회
+	public int[] getItemCount(int productNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int[] count = new int[2];
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*), sum(case when status = 'AVAILABLE' then 1 else 0 end) from item where product_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+	        
+	        if (rs.next()) {
+	            count[0] = rs.getInt(1);
+	            count[1] = rs.getInt(2);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
 	// 실물 추가
 	public void insertItem(ItemBean bean) {
 		Connection con = null;
@@ -98,5 +126,34 @@ public class ItemMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+
+	// 대여자, 반납예정일 조회
+	public String[] getRentalInfo(int itemNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    String[] info = new String[3];
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select user_name, due_date, rental_no from rental where item_no = ? "
+	            + "and status in ('RENTED', 'OVERDUE') order by 3 desc";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, itemNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            info[0] = rs.getString(1);
+	            info[1] = rs.getString(2);
+	            info[2] = rs.getString(3);
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return info;
 	}
 }
