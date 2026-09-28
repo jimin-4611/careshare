@@ -14,17 +14,11 @@
 String dong = request.getParameter("dong");
 boolean searched = (dong != null && !"".equals(dong.trim()));
 
-/* TODO (케어 ①)
-   ZipcodeMgr mgr = new ZipcodeMgr();
-   Vector<ZipcodeBean> list = null;
-   if (searched) list = mgr.searchZipcode(dong);
-
-   // ZipcodeMgr.searchZipcode 는 이렇게 만든다 (강사님 스타일)
-   //   select zipcode, area1, area2, area3, area4 from zipcode
-   //    where area3 like ?          ← "%" + dong + "%"
-   //      and area1 = '부산광역시'   ← 부산 안에서만 가입할 수 있다
-   //    order by 1
-*/
+/* 우편번호 검색은 MemberMgr 에 이미 들어 있다. 따로 ZipcodeMgr 을 만들지 않는다.
+   부산 안의 주소만 돌아오도록 Mgr 쪽에서 area1 을 걸어 두었다. */
+MemberMgr mgr = new MemberMgr();
+Vector<ZipcodeBean> list = null;
+if (searched) list = mgr.searchZipcode(dong.trim());
 %>
 <!DOCTYPE html>
 <html lang="ko">
@@ -64,18 +58,23 @@ body{background:#fff;min-width:0}
 
 <% if (!searched) { %>
   <div class="znone">동 이름을 적어 주세요.<br>예를 들어 "좌동" 처럼 적으시면 됩니다.</div>
+
+<% } else if (list.isEmpty()) { %>
+  <div class="znone">찾으시는 주소가 없습니다.<br>
+     동 이름만 적어 보세요. 예 : 좌동<br>
+     케어쉐어는 부산 안에서만 이용하실 수 있습니다.</div>
+
 <% } else { %>
   <div class="zlist">
-    <%-- TODO : for (ZipcodeBean z : list) { ... } · 없으면 .znone 을 대신 보여 준다 --%>
-    <div class="zrow" onclick="pick('48094','부산광역시 해운대구 좌동순환로')">
-      <b>48094</b><span>부산광역시 해운대구 좌동순환로</span>
+  <%
+    for (int i = 0; i < list.size(); i++) {
+        ZipcodeBean z = list.get(i);
+        String addr = z.getArea1() + " " + z.getArea2() + " " + z.getArea3();
+  %>
+    <div class="zrow" onclick="pick('<%= z.getZipcode() %>','<%= addr %>')">
+      <b><%= z.getZipcode() %></b><span><%= addr %></span>
     </div>
-    <div class="zrow" onclick="pick('48095','부산광역시 해운대구 좌동로')">
-      <b>48095</b><span>부산광역시 해운대구 좌동로</span>
-    </div>
-    <div class="zrow" onclick="pick('48096','부산광역시 해운대구 좌동번영로')">
-      <b>48096</b><span>부산광역시 해운대구 좌동번영로</span>
-    </div>
+  <% } %>
   </div>
 <% } %>
 </div>

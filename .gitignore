@@ -1,5 +1,12 @@
-   bin/
-   target/
-   build/
-   .settings/
-   *.class
+bin/
+target/
+build/
+.settings/
+*.class
+
+# ── 접속 정보는 올리지 않는다 ─────────────────────────────
+# 강사님 서버의 root 비밀번호가 들어 있다. 한 번 커밋되면
+# 나중에 지워도 커밋 기록에 영구히 남는다.
+# 팀원은 DBConnectionMgr.java.example 를 복사해서
+# DBConnectionMgr.java 를 만들고 비밀번호만 채워 쓴다.
+src/main/java/careshare/common/DBConnectionMgr.java
