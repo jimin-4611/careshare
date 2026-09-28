@@ -3,7 +3,7 @@
 <%
 /* ════════════════════════════════════════════════════════════════
    요청서 작성·수정·취소 처리      담당 : 케어 ① (팀장)
-   기능 : REQ-01 ~ REQ-05, MAT-01, MAT-03 / 테이블 : care_request, request_option, care_link, recommend
+   기능 : MAT-01 ~ MAT-03, MAT-14 / 테이블 : care_request, request_option, care_link, recommend
      act=cancel 이면 취소, request_no 가 있으면 고치기, 둘 다 없으면 새로 넣는다.
 
    ★ 여기서 놓치면 안 되는 것

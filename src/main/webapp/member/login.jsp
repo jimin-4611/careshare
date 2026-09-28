@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
 /* 화면 2-1 · 로그인   담당 : 케어 ① (팀장)
-   기능 : MEM-05 (기능 설계서 MEM-04) / 테이블 : member
+   기능 : MEM-04 / 테이블 : member
    비밀번호는 sha2(?,256) 으로 비교한다. 평문 비교를 하지 않는다. */
 request.setAttribute("menu",  "");
 request.setAttribute("title", "로그인");

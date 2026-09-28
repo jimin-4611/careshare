@@ -6,7 +6,7 @@
 <%@ page import="careshare.community.*" %>
 <%
 /* 화면 22 · 마이페이지 (보호자)   담당 : 케어 ① (팀장)
-   기능 : 기능 설계서 MYP-01 ~ MYP-05, MYP-08, MYP-09, MYP-11, MEM-05 ~ MEM-07, MAT-03
+   기능 : MYP-01 ~ MYP-05, MYP-08, MYP-09, MYP-11, MEM-05 ~ MEM-07, MAT-03
    테이블 : member, member_option, care_request, care_link, rental, return_alert, board
    ── 돌보미는 화면 9-1, 기관은 화면 14 를 쓴다. 이 화면은 보호자와 공통 회원 정보용이다.
    ── 칸(tab)마다 필요한 것만 DB 에서 읽는다. 한 번에 전부 읽으면 느려진다. */

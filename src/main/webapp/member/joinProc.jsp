@@ -3,7 +3,7 @@
 <%
 /* ════════════════════════════════════════════════════════════════
    회원가입 처리      담당 : 케어 ① (팀장)
-   기능 : MEM-01, MEM-04 / 테이블 : member, member_option
+   기능 : MEM-01, MEM-02, MEM-06(돌봄 대상) / 테이블 : member, member_option
 
    한글이 깨지면 EncodingFilter 가 걸려 있는지 확인한다.
    careshare.common.EncodingFilter 에 @WebFilter("/*") 가 붙어 있어서
