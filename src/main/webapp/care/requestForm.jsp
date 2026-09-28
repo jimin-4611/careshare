@@ -1,0 +1,708 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.*" %>
+<%@ page import="careshare.common.*" %>
+<%@ page import="careshare.care.*" %>
+<%@ page import="careshare.common.*" %>
+<%@ page import="careshare.common.*" %>
+<%
+/* ════════════════════════════════════════════════════════════════
+   화면 4-1 · 돌봄 요청서 작성      담당 : 케어 ① (팀장)
+   기능 : MAT-01, MAT-02, MAT-03, MAT-14
+   테이블 : care_request, request_option, tag
+   ════════════════════════════════════════════════════════════════ */
+
+if (session.getAttribute("idKey") == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp?url=/care/requestForm.jsp");
+	return;
+}
+
+/* 상황 태그와 자동 제안용 단어는 관리자가 등록해 둔 것을 읽어 온다 (sql/tag.sql).
+   자바에 박아 두면 관리자가 태그를 고쳐도 화면이 따라가지 못한다. */
+TagMgr tagMgr = new TagMgr();
+Vector<TagBean> tagList = tagMgr.listTag("SITUATION");
+
+/* 보호자의 구를 미리 골라 두면 대부분 그대로 쓴다 */
+MemberMgr  mMgr = new MemberMgr();
+MemberBean me   = mMgr.getMember((String) session.getAttribute("idKey"));
+String myGu = (me == null || me.getGu() == null) ? "" : me.getGu();
+
+request.setAttribute("menu",  "care");
+request.setAttribute("title", "돌봄 요청서 작성");
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+/* 이 화면 전용 — 공통 규칙은 careshare.css 에 있다 */
+body.as-caregiver nav a.for-caregiver{display:inline-block}
+main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-items:flex-start}
+.form-col{flex:1;min-width:0}
+.side-col{width:320px;flex-shrink:0;position:sticky;top:98px}
+.steps{display:flex;gap:8px;margin-bottom:26px}
+.step{flex:1;height:5px;border-radius:4px;background:#e2ece9}
+.step.done{background:var(--mint)}
+.slot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.slot{
+    border:1px solid #dce9e5;border-radius:13px;padding:13px 10px;text-align:center;cursor:pointer;background:#fff;transition:.12s;
+  }
+.slot b{display:block;font-size:13px;margin-bottom:4px}
+.slot span{font-size:11px;color:#94a19d}
+.slot.selected{background:var(--mint-soft);border-color:var(--mint);}
+.slot.selected b{color:var(--mint-dark)}
+.amount-row{display:flex;gap:10px;align-items:center}
+.amount-row .text-input{flex:1}
+.amount-unit{font-size:13px;color:#8a9694;white-space:nowrap}
+.suggest-box{margin-top:14px;border:1px dashed #bfe4dc;background:var(--mint-soft);border-radius:13px;padding:16px 18px}
+.suggest-box .sb-title{font-size:12px;font-weight:800;color:var(--mint-dark);display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.suggest-box .sb-empty{font-size:12px;color:#8fa49e}
+.tag-suggest-list{display:flex;flex-wrap:wrap;gap:8px}
+.tag-pill{
+    display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #b9e4da;
+    color:var(--mint-dark);border-radius:20px;padding:7px 8px 7px 13px;font-size:12px;cursor:pointer;font-weight:600;
+  }
+.tag-pill.added{background:var(--mint-dark);border-color:var(--mint-dark);color:#fff}
+.tag-pill .plus{font-size:14px;font-weight:800}
+.confirmed-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.confirmed-tags .empty{font-size:12px;color:#a3aead}
+.ctag{
+    display:inline-flex;align-items:center;gap:7px;background:#263b37;color:#fff;border-radius:20px;
+    padding:7px 8px 7px 14px;font-size:12px;font-weight:700;
+  }
+.ctag button{background:none;border:0;color:#c7d6d2;font-size:14px;cursor:pointer;line-height:1;padding:0 2px}
+.side-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.side-card h3{margin:0 0 14px;font-size:14px}
+.flow-item{display:flex;gap:10px;padding:8px 0}
+.flow-dot{width:22px;height:22px;border-radius:50%;background:var(--mint-soft);color:var(--mint-dark);font-size:11px;font-weight:800;display:grid;place-items:center;flex-shrink:0}
+.flow-item.on .flow-dot{background:var(--mint);color:#fff}
+.flow-item b{display:block;font-size:12.5px}
+.flow-item small{display:block;color:#94a19d;font-size:11px;margin-top:2px}
+.flow-line{width:1px;background:#e2ece9;margin-left:10.5px}
+.summary-row{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid #f0f4f3}
+.summary-row:last-child{border-bottom:0}
+.summary-row span:first-child{color:#8a9694}
+.summary-row span:last-child{font-weight:700;text-align:right;max-width:170px}
+@media(max-width:1220px){
+    .header-inner,main,.page-head-inner,.footer-inner{width:1100px}
+</style>
+
+<section class="page-head">
+  <div class="page-head-inner">
+    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>돌봄 요청서 작성</b></div>
+    <h1>돌봄 요청서 작성</h1>
+    <p>돌봄 대상과 필요한 도움, 일정을 입력하면 조건에 맞는 돌보미를 추천해드려요. 기타 입력은 돌보미에게 그대로 전달됩니다.</p>
+  </div>
+</section>
+
+<main>
+  <form class="form-col" id="requestForm" method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp">
+
+    <!-- 1. 돌봄 대상 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">1</div>
+        <h2>돌봄 대상</h2>
+        <span>필수 항목</span>
+      </div>
+
+      <div class="field">
+        <label class="title">대상 구분<span class="req">*</span></label>
+        <div class="choice-grid" id="targetGroup">
+          <div class="choice" data-value="어르신">어르신</div>
+          <div class="choice" data-value="장애 가족">장애가 있는 가족</div>
+          <div class="choice" data-value="영유아·아동">영유아·아동</div>
+          <div class="choice" data-value="기타">기타</div>
+        </div>
+        <div class="etc-input" id="targetEtcWrap">
+          <input class="text-input" id="targetEtc" name="target_etc" placeholder="돌봄 대상을 직접 입력해주세요">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label class="title" id="ageLabel">연령대</label>
+          <select id="ageRange" name="age_range">
+            <option value="">선택해주세요</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="title">성별</label>
+          <select id="genderSel" name="target_gender">
+            <option value="">선택 안 함</option>
+            <option value="남성">남성</option>
+            <option value="여성">여성</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" id="mobilityField">
+        <label class="title">거동 상태</label>
+        <div class="choice-grid" id="mobilityGroup">
+          <div class="choice" data-value="혼자 가능">혼자 가능</div>
+          <div class="choice" data-value="부축 필요">부축 필요</div>
+          <div class="choice" data-value="휠체어">휠체어</div>
+          <div class="choice" data-value="와상">와상</div>
+          <div class="choice" data-value="기타">기타</div>
+        </div>
+        <div class="etc-input" id="mobilityEtcWrap">
+          <input class="text-input" id="mobilityEtc" name="mobility_etc" placeholder="거동 상태를 직접 입력해주세요">
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 필요한 도움 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">2</div>
+        <h2>필요한 도움</h2>
+        <span>복수 선택 · 대상에 따라 항목이 달라져요</span>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <div class="choice-grid" id="helpGroup"></div>
+        <div class="etc-input" id="helpEtcWrap">
+          <input class="text-input" id="helpEtc" name="help_etc" placeholder="필요한 도움을 직접 입력해주세요">
+        </div>
+        <div class="hint">먼저 대상 구분을 선택하면 관련 항목이 표시됩니다.</div>
+      </div>
+    </div>
+
+    <!-- 3. 지역과 일정 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">3</div>
+        <h2>지역과 일정</h2>
+        <span>필수 항목</span>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label class="title">구<span class="req">*</span></label>
+          <select id="guSel" name="gu">
+            <option value="">부산광역시 구·군 선택</option>
+            <%-- 보호자가 사는 구를 미리 골라 둔다. 대부분 그대로 쓴다. --%>
+            <% String[] GU = { "해운대구", "수영구", "남구", "동래구", "부산진구", "연제구", "금정구", "북구", "사상구", "사하구", "강서구", "영도구", "중구", "동구", "서구", "기장군" };
+               for (int i = 0; i < GU.length; i++) { %>
+            <option<%= GU[i].equals(myGu) ? " selected" : "" %>><%= GU[i] %></option>
+            <% } %>
+          </select>
+        </div>
+        <div class="field">
+          <label class="title">동</label>
+          <input class="text-input" id="dongInput" name="dong" placeholder="예: 우동">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="title">돌봄 형태<span class="req">*</span></label>
+        <div class="seg" id="careTypeSeg">
+          <div data-value="하루">하루</div>
+          <div data-value="정기">정기</div>
+          <div data-value="기타">기타</div>
+        </div>
+        <div class="etc-input" id="careTypeEtcWrap">
+          <input class="text-input" id="careTypeEtc" name="care_type_etc" placeholder="돌봄 형태를 직접 입력해주세요">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label class="title">시작일<span class="req">*</span></label>
+          <input class="text-input" type="date" id="startDate" name="start_date">
+        </div>
+        <div class="field">
+          <label class="title">종료일</label>
+          <input class="text-input" type="date" id="endDate" name="end_date">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="title">요일</label>
+        <div class="day-grid" id="dayGroup">
+          <div class="day" data-value="월">월</div>
+          <div class="day" data-value="화">화</div>
+          <div class="day" data-value="수">수</div>
+          <div class="day" data-value="목">목</div>
+          <div class="day" data-value="금">금</div>
+          <div class="day" data-value="토">토</div>
+          <div class="day" data-value="일">일</div>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <label class="title">돌봄 시각<span class="req">*</span>
+          <span style="font-weight:400;color:#94a19d">(30분 단위 · 추천 일정 점수 계산 기준)</span></label>
+        <div class="row2">
+          <select id="startTime" name="start_time"></select>
+          <select id="endTime"   name="end_time"></select>
+        </div>
+        <div class="hint" id="timeHint">시작 시각과 종료 시각을 선택해주세요.</div>
+      </div>
+    </div>
+
+    <!-- 4. 희망 조건 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">4</div>
+        <h2>희망 조건</h2>
+        <span>선택 항목</span>
+      </div>
+
+      <div class="field">
+        <label class="title">시간당 희망 금액</label>
+        <div class="amount-row">
+          <input class="text-input" id="amountInput" name="pay" type="number" placeholder="예: 12000">
+          <span class="amount-unit">원 / 시간</span>
+        </div>
+        <div style="margin-top:10px" class="agree-check">
+          <input type="checkbox" id="amountNego" name="pay_nego"><label for="amountNego">금액은 협의 가능해요</label>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label class="title">돌보미 선호 성별</label>
+          <select id="prefGender" name="pref_gender">
+            <option value="">상관없음</option>
+            <option value="남성">남성 선호</option>
+            <option value="여성">여성 선호</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="title">자격 우대</label>
+          <select id="prefCert" name="pref_cert">
+            <option value="">상관없음</option>
+            <option>요양보호사 자격</option>
+            <option>간호조무사 자격</option>
+            <option>보육교사 자격</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <label class="title">기타 조건</label>
+        <input class="text-input" id="etcCondition" name="etc_condition" placeholder="예: 반려동물 있어요, 비흡연자였으면 해요 등">
+      </div>
+    </div>
+
+    <!-- 5. 상황 설명 -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">5</div>
+        <h2>상황 설명</h2>
+        <span>돌보미에게 그대로 전달돼요</span>
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <label class="title">자유롭게 상황을 설명해주세요<span class="req">*</span></label>
+        <textarea id="situationText" name="situation" rows="5" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
+
+        <div class="suggest-box">
+          <div class="sb-title">✨ 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
+          <div class="tag-suggest-list" id="suggestList">
+            <span class="sb-empty">상황을 입력하면 관련 표현을 찾아 태그를 제안해드려요.</span>
+          </div>
+        </div>
+
+        <label class="title" style="margin-top:18px">확정된 상황 태그</label>
+        <select id="manualTag" style="margin-bottom:12px">
+          <option value="">목록에서 직접 추가하기</option>
+          <% for (int i = 0; i < tagList.size(); i++) {
+                 TagBean tg = tagList.get(i); %>
+          <option value="<%= tg.getTagCode() %>"><%= tg.getTagName() %></option>
+          <% } %>
+        </select>
+        <div class="confirmed-tags" id="confirmedTags" style="margin-top:0">
+          <span class="empty">아직 확정된 태그가 없어요.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 제안 받기 설정 (MAT-14) -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-num">6</div>
+        <h2>제안 받기 설정</h2>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div class="tt">돌보미의 먼저 제안 받기</div>
+          <div class="ts">꺼두면 추천·검색에는 노출되지만 제안은 받지 않고, 내가 먼저 연락한 돌보미와만 대화할 수 있어요.</div>
+        </div>
+        <div class="switch on" id="offerToggle"></div>
+      </div>
+    </div>
+
+    <!-- 선택형 항목은 hidden 으로 전송 (JS가 값을 채움) -->
+    <input type="hidden" name="target"      id="hTarget">
+    <input type="hidden" name="mobility"    id="hMobility">
+    <input type="hidden" name="help_list"   id="hHelp">
+    <input type="hidden" name="care_type"   id="hCareType">
+    <input type="hidden" name="day_bit"     id="hDayBit"   value="0000000">
+    <input type="hidden" name="tag_list"    id="hTags">
+    <input type="hidden" name="offer_yn"    id="hOffer"    value="Y">
+
+    <div class="submit-bar">
+      <button type="button" class="btn btn-ghost" onclick="history.back()">취소</button>
+      <button type="submit" class="btn btn-primary">요청서 등록하고 돌보미 추천받기</button>
+    </div>
+  </form>
+
+  <!-- 사이드바 -->
+  <div class="side-col">
+    <div class="side-card">
+      <h3>매칭 진행 순서</h3>
+      <div class="flow-item on">
+        <div class="flow-dot">1</div>
+        <div><b>요청서 작성</b><small>지금 이 단계예요</small></div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-dot">2</div>
+        <div><b>상황 태그 확인</b><small>자동 제안 태그를 확정해요</small></div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-dot">3</div>
+        <div><b>돌보미 추천</b><small>점수순 상위 10건 추천</small></div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-dot">4</div>
+        <div><b>문의·돌봄 요청</b><small>대화방에서 조율해요</small></div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-dot">5</div>
+        <div><b>매칭 확정</b><small>수락 시 연락처가 공개돼요</small></div>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <h3>입력 요약</h3>
+      <div class="summary-row"><span>대상</span><span id="sumTarget">-</span></div>
+      <div class="summary-row"><span>필요한 도움</span><span id="sumHelp">-</span></div>
+      <div class="summary-row"><span>지역</span><span id="sumRegion">-</span></div>
+      <div class="summary-row"><span>돌봄 형태</span><span id="sumType">-</span></div>
+      <div class="summary-row"><span>돌봄 시각</span><span id="sumSlot">-</span></div>
+      <div class="summary-row"><span>희망 금액</span><span id="sumAmount">-</span></div>
+      <div class="summary-row"><span>상황 태그</span><span id="sumTags">-</span></div>
+    </div>
+
+    <div class="notice-mini">
+      요청서를 등록하면 승인·활동 중이며 조건에 맞는 돌보미를 대상으로 추천이 계산돼요. 이후 프로필 수정이나 돌보미 승인 상태 변경 시 추천 결과는 자동으로 갱신됩니다.
+    </div>
+  </div>
+</main>
+
+<script>
+/* ---------- 상태 ---------- */
+const state = {
+  target: null,
+  targetEtc: '',
+  mobility: null,
+  mobilityEtc: '',
+  help: new Set(),
+  helpEtc: '',
+  gu: '', dong: '',
+  careType: null, careTypeEtc: '',
+  days: new Set(),
+  slots: new Set(),
+  confirmedTags: new Map(),      // 코드 → 이름. DB 에는 코드를 저장한다
+};
+
+/* ---------- 대상별 하위 옵션 정의 (대상에 따라 항목 변경, 3.3 요청서 구성 반영) ---------- */
+const HELP_OPTIONS = {
+  '어르신': ['식사 보조','병원 동행','투약 확인','이동·외출 보조','목욕·위생 보조','말벗·산책','간단한 가사','야간 돌봄','기타'],
+  '장애 가족': ['식사 보조','병원 동행','투약 확인','이동·외출 보조','목욕·위생 보조','의사소통 보조','간단한 가사','야간 돌봄','기타'],
+  '영유아·아동': ['수유·이유식 보조','병원 동행','투약 확인','등하원·외출 보조','목욕·위생 보조','놀이·학습 보조','간단한 가사','야간 돌봄','기타'],
+  '기타': ['식사 보조','병원 동행','투약 확인','이동·외출 보조','목욕·위생 보조','말벗·산책','간단한 가사','야간 돌봄','기타'],
+};
+const AGE_OPTIONS = {
+  '어르신': ['60대','70대','80대','90대 이상'],
+  '장애 가족': ['10대 미만','10~20대','30~40대','50대 이상'],
+  '영유아·아동': ['0~12개월','1~3세','4~7세','8세 이상'],
+  '기타': ['영유아','아동·청소년','성인','어르신'],
+};
+
+/* ---------- 상황 설명 → 상황 태그 자동 제안용 단어 사전 ----------
+   tag 테이블의 keywords 를 그대로 내려받은 것이다 (ADM-06 에서 관리자가 고친다).
+   code 가 DB 에 저장할 값이고, tag 는 화면에 보이는 이름이다. */
+const TAG_DICTIONARY = [
+<%
+  for (int i = 0; i < tagList.size(); i++) {
+      TagBean tg = tagList.get(i);
+      String kw = tg.getKeywords() == null ? "" : tg.getKeywords();
+      StringBuffer sbw = new StringBuffer();
+      String[] ws = kw.split(",");
+      for (int k = 0; k < ws.length; k++) {
+          if ("".equals(ws[k].trim())) continue;
+          if (sbw.length() > 0) sbw.append(",");
+          sbw.append("'").append(ws[k].trim()).append("'");
+      }
+%>
+  { code:'<%= tg.getTagCode() %>', tag:'<%= tg.getTagName() %>', words:[<%= sbw.toString() %>] },
+<% } %>
+];
+
+/* ---------- 유틸 ---------- */
+function toast(msg){
+  const t = document.getElementById('toast');
+  document.getElementById('toastText').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ---------- 1. 돌봄 대상 ---------- */
+const targetGroup = document.getElementById('targetGroup');
+targetGroup.addEventListener('click', e=>{
+  const el = e.target.closest('.choice'); if(!el) return;
+  [...targetGroup.children].forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.target = el.dataset.value;
+  document.getElementById('targetEtcWrap').classList.toggle('show', state.target === '기타');
+
+  // 연령대 옵션 갱신
+  const ageSel = document.getElementById('ageRange');
+  ageSel.innerHTML = '<option value="">선택해주세요</option>' +
+    (AGE_OPTIONS[state.target]||[]).map(a=>`<option>${a}</option>`).join('');
+
+  // 거동 상태 필드는 영유아·아동일 때는 숨김
+  document.getElementById('mobilityField').style.display = (state.target === '영유아·아동') ? 'none' : 'block';
+
+  // 필요한 도움 옵션 갱신
+  renderHelpOptions(state.target);
+  updateSummary();
+});
+
+document.getElementById('targetEtc').addEventListener('input', e=> state.targetEtc = e.target.value);
+
+const mobilityGroup = document.getElementById('mobilityGroup');
+mobilityGroup.addEventListener('click', e=>{
+  const el = e.target.closest('.choice'); if(!el) return;
+  [...mobilityGroup.children].forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.mobility = el.dataset.value;
+  document.getElementById('mobilityEtcWrap').classList.toggle('show', state.mobility === '기타');
+});
+document.getElementById('mobilityEtc').addEventListener('input', e=> state.mobilityEtc = e.target.value);
+
+/* ---------- 2. 필요한 도움 (대상에 따라 항목 변경) ---------- */
+function renderHelpOptions(target){
+  const wrap = document.getElementById('helpGroup');
+  const opts = HELP_OPTIONS[target] || HELP_OPTIONS['기타'];
+  state.help.clear();
+  document.getElementById('helpEtcWrap').classList.remove('show');
+  wrap.innerHTML = opts.map(o=>`<div class="choice multi" data-value="${o}">${o}</div>`).join('');
+}
+document.getElementById('helpGroup').addEventListener('click', e=>{
+  const el = e.target.closest('.choice'); if(!el) return;
+  const v = el.dataset.value;
+  el.classList.toggle('selected');
+  if(el.classList.contains('selected')) state.help.add(v); else state.help.delete(v);
+  document.getElementById('helpEtcWrap').classList.toggle('show', state.help.has('기타'));
+  updateSummary();
+});
+document.getElementById('helpEtc').addEventListener('input', e=> state.helpEtc = e.target.value);
+
+/* ---------- 3. 지역과 일정 ---------- */
+document.getElementById('guSel').addEventListener('change', e=>{ state.gu = e.target.value; updateSummary(); });
+document.getElementById('dongInput').addEventListener('input', e=>{ state.dong = e.target.value; updateSummary(); });
+
+const careTypeSeg = document.getElementById('careTypeSeg');
+careTypeSeg.addEventListener('click', e=>{
+  const el = e.target.closest('div'); if(!el || !el.dataset.value) return;
+  [...careTypeSeg.children].forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.careType = el.dataset.value;
+  document.getElementById('careTypeEtcWrap').classList.toggle('show', state.careType === '기타');
+  updateSummary();
+});
+document.getElementById('careTypeEtc').addEventListener('input', e=> state.careTypeEtc = e.target.value);
+
+const dayGroup = document.getElementById('dayGroup');
+dayGroup.addEventListener('click', e=>{
+  const el = e.target.closest('.day'); if(!el) return;
+  el.classList.toggle('selected');
+  const v = el.dataset.value;
+  if(el.classList.contains('selected')) state.days.add(v); else state.days.delete(v);
+  updateSummary();
+});
+
+/* 30분 단위 시각 선택 — 00:00 ~ 23:30 */
+const startSel = document.getElementById('startTime');
+const endSel   = document.getElementById('endTime');
+(function buildTimeOptions(){
+  let opts = '<option value="">선택</option>';
+  for(let m = 0; m < 24*60; m += 30){
+    const t = String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+    opts += `<option value="${t}">${t}</option>`;
+  }
+  startSel.innerHTML = opts.replace('>선택<', '>시작 시각<');
+  endSel.innerHTML   = opts.replace('>선택<', '>종료 시각<');
+})();
+
+function toMin(t){ const [a,b] = t.split(':').map(Number); return a*60 + b; }
+
+/* 자정을 넘으면 익일로 계산한다 (야간 돌봄) */
+function careMinutes(){
+  const s = startSel.value, e = endSel.value;
+  if(!s || !e) return null;
+  let sm = toMin(s), em = toMin(e);
+  if(em <= sm) em += 1440;
+  return { sm, em, len: em - sm, overnight: em > 1440 };
+}
+
+function renderTimeHint(){
+  const r = careMinutes();
+  const hint = document.getElementById('timeHint');
+  if(!r){ hint.textContent = '시작 시각과 종료 시각을 선택해주세요.'; return; }
+  const hh = Math.floor(r.len/60), mm = r.len%60;
+  hint.textContent = `${startSel.value} ~ ${endSel.value}`
+    + (r.overnight ? ' (익일)' : '')
+    + ` · 하루 ${hh}시간${mm ? ' '+mm+'분' : ''}`;
+}
+startSel.addEventListener('change', ()=>{ renderTimeHint(); updateSummary(); });
+endSel.addEventListener('change',   ()=>{ renderTimeHint(); updateSummary(); });
+
+/* ---------- 4. 희망 조건 ---------- */
+document.getElementById('amountNego').addEventListener('change', e=>{
+  document.getElementById('amountInput').disabled = e.target.checked;
+  document.getElementById('amountInput').placeholder = e.target.checked ? '협의 가능' : '예: 12000';
+  updateSummary();
+});
+document.getElementById('amountInput').addEventListener('input', updateSummary);
+
+/* ---------- 5. 상황 설명 + 자동 태그 제안 (MAT-02) ---------- */
+const situationText = document.getElementById('situationText');
+const suggestList = document.getElementById('suggestList');
+const confirmedTagsEl = document.getElementById('confirmedTags');
+
+situationText.addEventListener('input', ()=>{
+  const text = situationText.value;
+  const found = TAG_DICTIONARY.filter(d => d.words.some(w => text.includes(w)));
+
+  if(text.trim() === ''){
+    suggestList.innerHTML = '<span class="sb-empty">상황을 입력하면 관련 표현을 찾아 태그를 제안해드려요.</span>';
+    return;
+  }
+  if(found.length === 0){
+    suggestList.innerHTML = '<span class="sb-empty">일치하는 표현을 찾지 못했어요. 아래 목록에서 직접 고르실 수 있어요.</span>';
+    return;
+  }
+  suggestList.innerHTML = found.map(f=>{
+    const added = state.confirmedTags.has(f.code);
+    return `<span class="tag-pill ${added?'added':''}" data-code="${f.code}" data-tag="${f.tag}">
+      <span class="plus">${added?'✓':'+'}</span>${f.tag}
+    </span>`;
+  }).join('');
+});
+
+suggestList.addEventListener('click', e=>{
+  const el = e.target.closest('.tag-pill'); if(!el) return;
+  const code = el.dataset.code;
+  if(state.confirmedTags.has(code)){
+    state.confirmedTags.delete(code);
+  }else{
+    state.confirmedTags.set(code, el.dataset.tag);
+  }
+  renderConfirmedTags();
+  situationText.dispatchEvent(new Event('input'));
+});
+
+function renderConfirmedTags(){
+  if(state.confirmedTags.size === 0){
+    confirmedTagsEl.innerHTML = '<span class="empty">아직 확정된 태그가 없어요.</span>';
+  }else{
+    confirmedTagsEl.innerHTML = [...state.confirmedTags].map(([code, name])=>
+      `<span class="ctag">${name}<button data-code="${code}" aria-label="태그 삭제">×</button></span>`
+    ).join('');
+  }
+  updateSummary();
+}
+confirmedTagsEl.addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  state.confirmedTags.delete(btn.dataset.code);
+  renderConfirmedTags();
+  situationText.dispatchEvent(new Event('input'));
+});
+
+/* ---------- 6. 제안 받기 토글 (MAT-14) ---------- */
+const offerToggle = document.getElementById('offerToggle');
+let offerOn = true;
+offerToggle.addEventListener('click', ()=>{
+  offerOn = !offerOn;
+  offerToggle.classList.toggle('on', offerOn);
+  updateSummary();
+});
+
+/* ---------- 요약 갱신 ---------- */
+function updateSummary(){
+  document.getElementById('sumTarget').textContent = state.target || '-';
+  document.getElementById('sumHelp').textContent = state.help.size ? [...state.help].join(', ') : '-';
+  document.getElementById('sumRegion').textContent = (state.gu || state.dong) ? `${state.gu} ${state.dong}`.trim() : '-';
+  document.getElementById('sumType').textContent = state.careType || '-';
+  const tr = (typeof careMinutes === 'function') ? careMinutes() : null;
+  document.getElementById('sumSlot').textContent =
+    tr ? `${startSel.value} ~ ${endSel.value}` + (tr.overnight ? ' (익일)' : '') : '-';
+  const amountVal = document.getElementById('amountInput').value;
+  const nego = document.getElementById('amountNego').checked;
+  document.getElementById('sumAmount').textContent = nego ? '협의 가능' : (amountVal ? `${Number(amountVal).toLocaleString()}원/시간` : '-');
+  document.getElementById('sumTags').textContent =
+    state.confirmedTags.size ? [...state.confirmedTags.values()].join(', ') : '-';
+  if(typeof syncHidden === 'function'){ syncHidden(); syncEndDate(); }
+}
+
+/* ---------- 추가: 폼 전송용 값 조립 ---------- */
+const DAY_ORDER = ['월','화','수','목','금','토','일'];   // 7자리 비트. 시각은 TIME 두 컬럼으로 저장
+function bitOf(order, set){ return order.map(k=> set.has(k) ? '1' : '0').join(''); }
+
+function syncHidden(){
+  document.getElementById('hTarget').value   = state.target   || '';
+  document.getElementById('hMobility').value = state.mobility || '';
+  document.getElementById('hHelp').value     = [...state.help].join(',');
+  document.getElementById('hCareType').value = state.careType || '';
+  document.getElementById('hDayBit').value   = bitOf(DAY_ORDER,  state.days);
+  /* DB 에는 이름이 아니라 코드를 보낸다 */
+  document.getElementById('hTags').value     = [...state.confirmedTags.keys()].join(',');
+  document.getElementById('hOffer').value    = offerOn ? 'Y' : 'N';
+}
+
+/* 돌봄 형태가 하루면 종료일은 받지 않는다 */
+function syncEndDate(){
+  const f = document.getElementById('endDate').closest('.field');
+  const one = (state.careType === '하루');
+  f.style.visibility = one ? 'hidden' : 'visible';
+  if(one) document.getElementById('endDate').value = '';
+}
+
+/* 목록에서 상황 태그 직접 추가 (MAT-02) */
+document.getElementById('manualTag').addEventListener('change', e=>{
+  const v = e.target.value;                                   // 태그 코드
+  const name = e.target.options[e.target.selectedIndex].text;  // 화면에 보일 이름
+  if(v && !state.confirmedTags.has(v)){
+    state.confirmedTags.set(v, name);
+    renderConfirmedTags();
+    situationText.dispatchEvent(new Event('input'));
+  }
+  e.target.value = '';
+});
+
+/* 필수 항목 확인 후 전송 */
+document.getElementById('requestForm').addEventListener('submit', e=>{
+  syncHidden();
+  const miss = [];
+  if(!state.target)                          miss.push('대상 구분');
+  if(!state.gu)                              miss.push('구');
+  if(!state.careType)                        miss.push('돌봄 형태');
+  if(!document.getElementById('startDate').value) miss.push('시작일');
+  if(!startSel.value || !endSel.value)       miss.push('돌봄 시각');
+  if(!situationText.value.trim())            miss.push('상황 설명');
+  if(miss.length){
+    e.preventDefault();
+    toast(miss[0] + ' 항목을 입력해주세요');
+  }
+});
+
+/* ---------- 초기화 ---------- */
+renderHelpOptions('기타');
+renderTimeHint();
+document.getElementById('mobilityField').style.display = 'block';
+updateSummary();
+</script>
+
+<%@ include file="/inc/bottom.jsp" %>

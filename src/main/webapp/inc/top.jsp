@@ -1,0 +1,73 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%
+  /* ── 세션 ─────────────────────────────────────────────
+     로그인 시  session.setAttribute("idKey",   회원아이디);
+                session.setAttribute("typeKey", 회원유형);   USER / CAREGIVER / AGENCY / ADMIN
+                session.setAttribute("nameKey", 이름);
+                session.setAttribute("guKey",   활동지역);
+     ──────────────────────────────────────────────────── */
+  String idKey   = (String)session.getAttribute("idKey");
+  String typeKey = (String)session.getAttribute("typeKey");
+  String nameKey = (String)session.getAttribute("nameKey");
+  boolean login  = (idKey != null);
+
+  /* 현재 메뉴 — 각 JSP 상단에서 request.setAttribute("menu","care") 처럼 지정한다.
+     care / share / community / mypage                                            */
+  String menu = (String)request.getAttribute("menu");
+  if (menu == null) menu = "";
+
+  /* 미확인 알림 개수 — AlarmMgr.getUnreadCount(idKey) 로 바꾼다 */
+  int unread = 0;
+%>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title><%= (request.getAttribute("title")==null) ? "케어쉐어" : request.getAttribute("title") %> | 케어쉐어</title>
+<link rel="stylesheet" href="<%=request.getContextPath()%>/css/careshare.css">
+</head>
+<body>
+<div class="page">
+
+<header>
+  <div class="header-inner">
+    <a class="logo" href="<%=request.getContextPath()%>/index.jsp">
+      <span class="logo-mark"></span><span>케어쉐어</span>
+    </a>
+
+    <nav>
+      <a class="<%= "care".equals(menu) ? "active" : "" %>"      href="<%=request.getContextPath()%>/care/home.jsp">돌봄 찾기</a>
+      <a class="<%= "share".equals(menu) ? "active" : "" %>"     href="<%=request.getContextPath()%>/share/search.jsp">용품 찾기</a>
+      <a class="<%= "community".equals(menu) ? "active" : "" %>" href="<%=request.getContextPath()%>/community/home.jsp">커뮤니티</a>
+<% if (login) { %>
+      <a class="<%= "mypage".equals(menu) ? "active" : "" %>"    href="<%=request.getContextPath()%>/mypage/index.jsp">나의 이용</a>
+<% } %>
+<% if ("CAREGIVER".equals(typeKey)) { %>
+      <a href="<%=request.getContextPath()%>/care/jobPost.jsp">구직 공고</a>
+<% } else if ("AGENCY".equals(typeKey)) { %>
+      <a href="<%=request.getContextPath()%>/share/itemList.jsp">물품 관리</a>
+<% } else if ("ADMIN".equals(typeKey)) { %>
+      <a href="<%=request.getContextPath()%>/admin/index.jsp">관리자</a>
+<% } %>
+    </nav>
+
+    <div class="header-actions">
+<% if (!login) { %>
+      <a href="<%=request.getContextPath()%>/member/caregiverJoin.jsp">돌보미 등록</a>
+      <a href="<%=request.getContextPath()%>/member/join.jsp">회원가입</a>
+      <a class="login" href="<%=request.getContextPath()%>/member/login.jsp">로그인</a>
+<% } else { %>
+      <a class="bell" href="<%=request.getContextPath()%>/alarm/list.jsp" title="알림">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+        </svg>
+<% if (unread > 0) { %>
+        <span class="count"><%= unread %></span>
+<% } %>
+      </a>
+      <a class="login" href="<%=request.getContextPath()%>/mypage/index.jsp"><%= nameKey %> 님</a>
+      <a href="<%=request.getContextPath()%>/member/logout.jsp">로그아웃</a>
+<% } %>
+    </div>
+  </div>
+</header>

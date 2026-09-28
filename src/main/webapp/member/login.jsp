@@ -1,0 +1,78 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%
+/* 화면 2-1 · 로그인   담당 : 케어 ① (팀장)
+   기능 : MEM-05 / 테이블 : member
+   비밀번호는 sha2(?,256) 으로 비교한다. 평문 비교를 하지 않는다. */
+request.setAttribute("menu",  "");
+request.setAttribute("title", "로그인");
+String err  = request.getParameter("err");
+String join = request.getParameter("join");
+
+/* loginProc.jsp 가 넘겨 주는 숫자를 사람이 읽을 말로 바꾼다 */
+String errMsg = null;
+if ("0".equals(err)) errMsg = "그런 아이디가 없습니다.";
+if ("1".equals(err)) errMsg = "비밀번호가 맞지 않습니다.";
+if ("3".equals(err)) errMsg = "이용이 정지되었거나 탈퇴한 계정입니다.";
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+main{width:420px;margin:0 auto;padding:56px 0 100px}
+.auth{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:34px 32px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.auth h1{margin:0 0 6px;font-size:23px;letter-spacing:-.04em;text-align:center}
+.auth .sh{margin:0 0 26px;font-size:14px;color:var(--sub);text-align:center}
+.auth .btn{width:100%;height:50px;font-size:15px;margin-top:6px}
+.err{background:#fdf1ee;border:1px solid #f1cdc0;color:#a8512e;border-radius:var(--r-sm);
+  padding:11px 14px;font-size:13px;margin-bottom:16px}
+.sep{display:flex;align-items:center;gap:12px;margin:24px 0;color:#b3bfbc;font-size:12px}
+.sep:before,.sep:after{content:'';flex:1;height:1px;background:var(--line)}
+.join-line{text-align:center;font-size:14px;color:var(--sub)}
+.join-line a{color:var(--mint-dark);font-weight:700;text-decoration:none}
+.demo{margin-top:18px;background:var(--bg);border-radius:var(--r-sm);padding:13px 15px;
+  font-size:12px;color:var(--sub);line-height:1.8}
+.demo b{color:var(--text)}
+</style>
+
+<main>
+  <div class="auth">
+    <h1>로그인</h1>
+    <p class="sh">케어쉐어에 오신 것을 환영합니다.</p>
+
+    <% if (errMsg != null) { %>
+    <div class="err"><%= errMsg %></div>
+    <% } %>
+    <% if ("ok".equals(join)) { %>
+    <div class="err" style="background:var(--mint-soft);border-color:#9ed9cf;color:var(--mint-dark)">
+      가입이 끝났습니다. 로그인해 주세요.</div>
+    <% } %>
+
+    <form method="post" action="<%=request.getContextPath()%>/member/loginProc.jsp">
+      <div class="field">
+        <label>아이디</label>
+        <input type="text" name="member_id" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label>비밀번호</label>
+        <input type="password" name="passwd" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary">로그인</button>
+    </form>
+
+    <div class="sep">또는</div>
+    <p class="join-line">
+      아직 회원이 아니신가요?
+      <a href="<%=request.getContextPath()%>/member/join.jsp">회원가입</a>
+    </p>
+
+    <%-- 시연 데이터를 넣은 뒤에 이 주석을 풀면 안내가 다시 나온다.
+         계정과 비밀번호는 그때 만든 data.sql 의 값으로 고쳐 쓴다.
+    <div class="demo">
+      <b>시연용 계정</b><br>
+      보호자 aaa / 1234 &nbsp;·&nbsp; 돌보미 bbb / 1234<br>
+      기관 ccc / 1234 &nbsp;·&nbsp; 관리자 admin / 1234
+    </div>
+    --%>
+  </div>
+</main>
+
+<%@ include file="/inc/bottom.jsp" %>

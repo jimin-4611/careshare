@@ -1,0 +1,176 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.*" %>
+<%@ page import="careshare.share.*" %>
+<%
+/* 화면 11 · 기관 상세   담당 : 쉐어 ①
+   기능 : AGY-04, ITM-06, RNT-01 진입 / 테이블 : agency, product, item, answer
+   ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
+request.setAttribute("menu",  "share");
+request.setAttribute("title", "기관 상세");
+int agencyNo = 0;
+try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {}
+/* TODO (쉐어 ①)
+   AgencyMgr mgr = new AgencyMgr();
+   AgencyBean a = mgr.getAgency(agencyNo);
+   Vector<ProductBean> plist = mgr.listProduct(agencyNo);   // 재고 있는 것만
+   Vector<AnswerBean>  qna   = mgr.listQna(agencyNo); */
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-items:flex-start}
+.detail-col{flex:1;min-width:0}
+.side-col{width:320px;flex:none;position:sticky;top:98px}
+.a-top{display:flex;gap:22px;align-items:flex-start;margin-bottom:24px}
+.a-top .ph{width:132px;height:132px;border-radius:var(--r-md);flex:none;background:#dcf2ed;
+  color:#237f72;display:grid;place-items:center;font-size:15px;font-weight:700;text-align:center;
+  line-height:1.6;padding:10px}
+.a-top .tx{flex:1;min-width:0}
+.a-top h1{margin:0 0 7px;font-size:25px;letter-spacing:-.04em}
+.a-top .sub2{color:var(--sub);font-size:14px;margin-bottom:14px;line-height:1.7}
+.a-top .mt{display:flex;gap:26px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+.a-top .mt b{display:block;font-size:18px;color:#263b37;font-weight:800;line-height:1.4}
+.a-top .mt .star{color:#c99a1f}
+.blk{margin-bottom:26px}
+.blk h2{font-size:17px;margin:0 0 12px}
+.dl{display:grid;grid-template-columns:110px 1fr;gap:9px 14px;font-size:14px;margin:0}
+.dl dt{color:var(--sub)}
+.dl dd{margin:0}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pcard{border:1px solid var(--line);background:#fff;border-radius:var(--r-md);padding:16px;
+  text-decoration:none;color:inherit;display:block;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.pcard:hover{border-color:#c7e2dc}
+.pcard .im{height:96px;border-radius:var(--r-sm);background:#f0f4f3;color:#a8b5b2;
+  display:grid;place-items:center;font-size:12px;margin-bottom:11px}
+.pcard h4{margin:0 0 5px;font-size:15px}
+.pcard .ct{font-size:12px;color:#9ba7a4;margin-bottom:9px}
+.pcard .st{display:flex;align-items:center;gap:7px;font-size:13px}
+.pcard .st b{color:var(--mint-dark);font-weight:800}
+.qa{border-top:1px solid #eef3f1;padding:16px 0}
+.qa:first-of-type{border-top:0;padding-top:0}
+.qa .q{display:flex;gap:9px;font-size:14px;margin-bottom:9px}
+.qa .q i{font-style:normal;font-weight:800;color:var(--mint-dark);flex:none}
+.qa .a2{display:flex;gap:9px;font-size:14px;color:#44544f;background:var(--bg);
+  border-radius:var(--r-sm);padding:12px 14px;line-height:1.7}
+.qa .a2 i{font-style:normal;font-weight:800;color:#8a9694;flex:none}
+.qa .tm{font-size:12px;color:#9ba7a4;margin-top:7px}
+.act{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;margin-bottom:16px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.act h3{margin:0 0 14px;font-size:15px}
+.act .btn{width:100%;margin-bottom:8px}
+.act .btn:last-child{margin-bottom:0}
+.map{height:150px;border-radius:var(--r-sm);background:#eef3f1;color:#a8b5b2;display:grid;
+  place-items:center;font-size:13px;margin-bottom:14px}
+</style>
+
+<section class="page-head">
+  <div class="page-head-inner">
+    <div class="crumb">복지용구 &nbsp;›&nbsp; <b>기관 상세</b></div>
+    <h1>기관 상세</h1>
+    <p>이 기관이 빌려드리는 물품과 이용 방법을 확인하세요.</p>
+  </div>
+</section>
+
+<main>
+  <div class="detail-col">
+    <div class="a-top">
+      <div class="ph">기관 사진</div>
+      <div class="tx">
+        <h1>해운대복지용구센터 <span class="badge b-mint">승인</span></h1>
+        <div class="sub2">
+          부산광역시 해운대구 좌동순환로 123 1층<br>
+          051-000-0000 · 월~금 09:00 ~ 18:00
+        </div>
+        <div class="mt">
+          <div><b class="star">4.8</b>평균 평점</div>
+          <div><b>36</b>후기</div>
+          <div><b>24</b>보유 품목</div>
+          <div><b>18</b>빌릴 수 있음</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="blk">
+      <h2>이용 안내</h2>
+      <dl class="dl">
+        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아 가십니다</dd>
+        <dt>대여 기간</dt><dd>기본 1개월, 최대 6개월까지 연장할 수 있습니다</dd>
+        <dt>보증금</dt><dd>품목에 따라 다릅니다. 반납하시면 돌려드립니다</dd>
+        <dt>배송</dt><dd>해운대구, 수영구 안에서는 배송해 드립니다 (실비)</dd>
+        <dt>연체</dt><dd>반납일이 지나면 알림이 가고, 계속 늦어지면 이용이 제한됩니다</dd>
+      </dl>
+    </div>
+
+    <div class="blk">
+      <h2>기관 소개</h2>
+      <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
+        해운대구에서 10년째 복지용구를 다루고 있습니다. 휠체어와 전동침대가 가장 많고,
+        설치가 필요한 품목은 기사가 방문해 설치해 드립니다.
+      </p>
+    </div>
+
+    <div class="blk">
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px">24</span></h2>
+      <div class="pgrid">
+        <%-- TODO : for (ProductBean p : plist) { ... } --%>
+        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=12">
+          <div class="im">물품 사진</div>
+          <h4>수동 휠체어</h4>
+          <div class="ct">이동 보조 · 대여 1개월</div>
+          <div class="st"><span class="badge b-mint">빌릴 수 있음</span><b>3대</b></div>
+        </a>
+        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=15">
+          <div class="im">물품 사진</div>
+          <h4>전동 침대</h4>
+          <div class="ct">침대·매트 · 설치 필요</div>
+          <div class="st"><span class="badge b-yellow">1대 남음</span><b>1대</b></div>
+        </a>
+        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=18">
+          <div class="im">물품 사진</div>
+          <h4>보행 보조기 (워커)</h4>
+          <div class="ct">이동 보조</div>
+          <div class="st"><span class="badge b-gray">모두 대여 중</span><b>0대</b></div>
+        </a>
+      </div>
+      <a class="btn btn-ghost btn-sm" style="margin-top:14px"
+         href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">이 기관 물품 모두 보기</a>
+    </div>
+
+    <div class="blk">
+      <h2>질문과 답변 <span style="font-weight:400;color:#9ba7a4;font-size:14px">8</span></h2>
+      <%-- TODO : for (AnswerBean q : qna) { ... } --%>
+      <div class="qa">
+        <div class="q"><i>Q</i><span>전동 침대는 설치도 해 주시나요? 3층인데 엘리베이터가 없습니다.</span></div>
+        <div class="a2"><i>A</i><span>네, 기사가 방문해 설치해 드립니다. 엘리베이터가 없는 3층은 추가 비용이 있어 전화로 먼저 상담드립니다.</span></div>
+        <div class="tm">2026-09-18</div>
+      </div>
+      <div class="qa">
+        <div class="q"><i>Q</i><span>휠체어를 한 달만 빌릴 수 있을까요?</span></div>
+        <div class="a2"><i>A</i><span>기본이 1개월입니다. 더 필요하시면 반납일 전에 연장 신청하시면 됩니다.</span></div>
+        <div class="tm">2026-09-12</div>
+      </div>
+      <a class="btn btn-ghost btn-sm" style="margin-top:12px"
+         href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문하기</a>
+    </div>
+  </div>
+
+  <div class="side-col">
+    <div class="act">
+      <h3>찾아오시는 길</h3>
+      <div class="map">지도 자리</div>
+      <dl class="dl" style="grid-template-columns:62px 1fr;font-size:13px">
+        <dt>주소</dt><dd>해운대구 좌동순환로 123 1층</dd>
+        <dt>전화</dt><dd>051-000-0000</dd>
+        <dt>운영</dt><dd>월~금 09:00 ~ 18:00<br>토·일 휴무</dd>
+      </dl>
+    </div>
+    <div class="act">
+      <h3>바로 하기</h3>
+      <a class="btn btn-primary" href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">물품 보고 신청하기</a>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문 남기기</a>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
+         style="color:var(--danger)">신고하기</a>
+    </div>
+  </div>
+</main>
+
+<%@ include file="/inc/bottom.jsp" %>

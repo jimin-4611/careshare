@@ -1,0 +1,235 @@
+package careshare.common;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Vector;
+
+/**
+ * tag — 태그
+ *
+ * 태그는 케어·쉐어·커뮤니티 세 영역을 잇는 자리다.
+ * 같은 "치매 초기" 태그가 요청서에도, 돌보미 경험에도, 게시글에도 붙는다.
+ *
+ * 태그는 두 종류다.
+ *   SITUATION  상황 태그 — 치매 초기, 거동 불편 같은 것
+ *   ITEM       물품 태그 — 휠체어, 전동침대 같은 것
+ *
+ * 회원은 태그를 만들 수 없다. 관리자만 추가한다 (ADM-06).
+ * 지운 태그는 줄을 지우지 않고 use_yn 을 N 으로 바꾼다.
+ * 이미 그 태그를 쓴 글과 요청서가 있기 때문이다.
+ */
+public class TagMgr {
+
+	private DBConnectionMgr pool;
+
+	public TagMgr() {
+		pool = DBConnectionMgr.getInstance();
+	}
+
+	/**
+	 * 종류별 태그 목록. 쓰고 있는 것만 표시 순서대로 돌려준다.
+	 * kind 는 SITUATION 또는 ITEM 이다.
+	 */
+	public Vector<TagBean> listTag(String kind) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, sort_no"
+			    + "  from tag"
+			    + " where tag_kind = ? and use_yn = 'Y'"
+			    + " order by sort_no, tag_code";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, kind);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setKeywords(rs.getString("keywords"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 돌봄 대상에 맞는 상황 태그만 돌려준다.
+	 * 어르신을 고른 사람에게 "이유식 시작" 을 보여 줄 까닭이 없다.
+	 * target_type 이 비어 있는 태그는 대상을 가리지 않으므로 늘 함께 나온다.
+	 */
+	public Vector<TagBean> listTag(String kind, String targetType) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, sort_no"
+			    + "  from tag"
+			    + " where tag_kind = ? and use_yn = 'Y'"
+			    + "   and (target_type is null or target_type = ?)"
+			    + " order by sort_no, tag_code";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, kind);
+			pstmt.setString(2, targetType);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setKeywords(rs.getString("keywords"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 글이 많이 달린 상황 태그부터 돌려준다. 메인 화면과 커뮤니티 홈에서 쓴다.
+	 * 글이 하나도 없는 태그도 뒤쪽에 나온다. 그래야 새 태그가 묻히지 않는다.
+	 * useCount 에 그 태그의 게시글 수가 들어간다.
+	 */
+	public Vector<TagBean> listPopularTag(int limit) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no,"
+			    + "       count(b.board_no) cnt"
+			    + "  from tag t left join board_tag b on t.tag_code = b.tag_code"
+			    + " where t.tag_kind = 'SITUATION' and t.use_yn = 'Y'"
+			    + " group by t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no"
+			    + " order by cnt desc, t.sort_no"
+			    + " limit ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, limit);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				bean.setUseCount(rs.getInt("cnt"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 태그 하나를 읽는다. 목록 화면에서 "#치매 초기 글 모음" 처럼 제목에 쓴다.
+	 * 없는 코드면 null 을 돌려준다.
+	 */
+	public TagBean getTag(String tagCode) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		TagBean bean = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no"
+			    + "  from tag where tag_code = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, tagCode);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setKeywords(rs.getString("keywords"));
+				bean.setUseYn(rs.getString("use_yn"));
+				bean.setSortNo(rs.getInt("sort_no"));
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/**
+	 * 상황 설명에서 상황 태그를 골라 준다 (MAT-02).
+	 *
+	 * tag.keywords 에 "퇴원,수술 후,재활" 처럼 단어를 쉼표로 적어 두었다.
+	 * 그 단어가 글 안에 하나라도 들어 있으면 그 태그를 제안한다.
+	 * 단어 목록은 관리자가 고칠 수 있으므로(ADM-06) 자바에 박아 두지 않는다.
+	 *
+	 * 고르는 것은 사람이다. 제안일 뿐이므로 틀려도 화면에서 빼면 된다.
+	 *
+	 * @param situation 보호자가 적은 상황 설명
+	 * @param targetType 돌봄 대상. null 이면 대상을 가리지 않는다
+	 */
+	public Vector<TagBean> suggestTag(String situation, String targetType) {
+		Vector<TagBean> hit = new Vector<TagBean>();
+		if (situation == null || "".equals(situation.trim())) return hit;
+
+		/* 붙여 쓴 글과 띄어 쓴 글을 함께 찾으려고 공백을 없앤 것도 만들어 둔다.
+		   "수술 후" 와 "수술후" 를 둘 다 찾기 위해서다. */
+		String text = situation;
+		String flat = situation.replace(" ", "");
+
+		Vector<TagBean> all = listTag("SITUATION",
+		                              targetType == null ? "" : targetType);
+		/* targetType 을 빈 문자열로 주면 target_type 이 비어 있는 태그만 나온다.
+		   대상을 모르는 경우에는 전체를 봐야 하므로 다시 읽는다. */
+		if (targetType == null) all = listTag("SITUATION");
+
+		for (int i = 0; i < all.size(); i++) {
+			TagBean bean = all.get(i);
+			String keywords = bean.getKeywords();
+			if (keywords == null || "".equals(keywords)) continue;
+
+			String[] words = keywords.split(",");
+			for (int k = 0; k < words.length; k++) {
+				String w = words[k].trim();
+				if ("".equals(w)) continue;
+				if (text.indexOf(w) >= 0 || flat.indexOf(w.replace(" ", "")) >= 0) {
+					hit.addElement(bean);
+					break;                       // 한 태그는 한 번만 담는다
+				}
+			}
+		}
+		return hit;
+	}
+}

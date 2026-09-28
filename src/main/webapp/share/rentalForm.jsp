@@ -1,0 +1,160 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.*" %>
+<%@ page import="careshare.share.*" %>
+<%
+/* 화면 12 · 대여 신청   담당 : 쉐어 ①
+   기능 : RNT-01 ~ RNT-03 / 테이블 : rental, item, product, agency
+   ── 신청 시점에는 item 을 고르지 않는다. 기관이 승인할 때 실물 1대를 배정한다.
+      (같은 product 의 item 이 여러 대이므로) */
+request.setAttribute("menu",  "share");
+request.setAttribute("title", "대여 신청");
+if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
+int productNo = 0;
+try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch (Exception e2) {}
+/* TODO (쉐어 ①)
+   RentalMgr mgr = new RentalMgr();
+   ProductBean p = mgr.getProduct(productNo);
+   int able = mgr.countAble(productNo);          // 지금 빌릴 수 있는 대수
+   MemberBean me = mgr.getMember(idKey);         // 연락처·주소 기본값 */
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-items:flex-start}
+.fcol{flex:1;min-width:0}
+.scol{width:280px;flex:none;position:sticky;top:98px}
+.row{display:flex;gap:14px}
+.row .field{flex:1}
+.ordbox{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.ordbox .im{height:130px;border-radius:var(--r-sm);background:#f0f4f3;color:#a8b5b2;display:grid;
+  place-items:center;font-size:12px;margin-bottom:14px}
+.ordbox h3{margin:0 0 5px;font-size:17px}
+.ordbox .ag{font-size:13px;color:var(--sub);margin-bottom:16px}
+.ordbox dl{display:grid;grid-template-columns:auto auto;gap:9px 0;font-size:14px;margin:0 0 14px}
+.ordbox dt{color:var(--sub)}
+.ordbox dd{margin:0;text-align:right;font-weight:700}
+.ordbox .tot{border-top:1px solid var(--line);padding-top:13px;display:flex;justify-content:space-between;
+  align-items:baseline}
+.ordbox .tot span{font-size:14px;color:var(--sub)}
+.ordbox .tot b{font-size:21px;color:var(--mint-dark);letter-spacing:-.04em}
+.foot-bar .fi{width:900px}
+.warn{background:#fffaf0;border:1px solid #f0e0bd;border-radius:var(--r-sm);padding:13px 15px;
+  font-size:13px;color:#8a6d22;line-height:1.7;margin-bottom:16px}
+</style>
+
+<section class="page-head">
+  <div class="page-head-inner">
+    <div class="crumb">복지용구 &nbsp;›&nbsp; <b>대여 신청</b></div>
+    <h1>대여 신청</h1>
+    <p>신청하시면 기관이 확인한 뒤 승인합니다. 승인되면 알림으로 알려 드립니다.</p>
+  </div>
+</section>
+
+<main>
+<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" style="display:contents">
+  <input type="hidden" name="product_no" value="<%=productNo%>">
+
+  <div class="fcol">
+    <div class="warn">
+      신청하신다고 바로 빌려지는 것은 아닙니다. 기관이 승인하면서 실물 1대를 배정합니다.
+      지금 빌릴 수 있는 것은 <b>3대</b>입니다.
+    </div>
+
+    <div class="form-sec">
+      <h2>대여 기간<span class="req">*</span></h2>
+      <p class="sh">기본 1개월입니다. 반납일 전에 연장하실 수 있습니다.</p>
+      <div class="field">
+        <div class="seg">
+          <label><input type="radio" name="period" value="1" checked><span>1개월</span></label>
+          <label><input type="radio" name="period" value="3"><span>3개월</span></label>
+          <label><input type="radio" name="period" value="6"><span>6개월</span></label>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div class="field"><label>받고 싶은 날<span class="req">*</span></label>
+          <input type="date" name="start_date"></div>
+        <div class="field"><label>반납 예정일</label>
+          <input type="date" name="end_date" readonly style="background:#f6f9f8"></div>
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <h2>받는 방법<span class="req">*</span></h2>
+      <div class="field">
+        <div class="seg">
+          <label><input type="radio" name="get_type" value="VISIT" checked><span>기관 방문</span></label>
+          <label><input type="radio" name="get_type" value="DELIVERY"><span>배송 (실비)</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <h2>받는 분</h2>
+      <p class="sh">회원 정보에서 가져왔습니다. 다르면 고쳐 주세요.</p>
+      <div class="row">
+        <div class="field"><label>이름<span class="req">*</span></label><input type="text" name="recv_name" value="이철수"></div>
+        <div class="field"><label>연락처<span class="req">*</span></label><input type="text" name="recv_phone" value="010-1234-5678"></div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>받을 주소</label>
+        <input type="text" name="recv_addr" value="부산광역시 해운대구 좌동순환로 123, 4동 502호">
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <h2>쓰실 분과 상황</h2>
+      <p class="sh">기관이 맞는 물품인지 확인하는 데 씁니다.</p>
+      <div class="row">
+        <div class="field"><label>쓰실 분 연세</label><input type="number" name="user_age" min="0" max="120" placeholder="예 : 78"></div>
+        <div class="field"><label>몸무게 (kg)</label><input type="number" name="user_weight" min="0" max="200" placeholder="예 : 58"></div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>하실 말씀</label>
+        <textarea name="memo" rows="4" placeholder="예 : 3층인데 엘리베이터가 없습니다. 설치가 가능할까요?"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="scol">
+    <div class="ordbox">
+      <div class="im">물품 사진</div>
+      <h3>수동 휠체어</h3>
+      <div class="ag">해운대복지용구센터 · 이동 보조</div>
+      <dl>
+        <dt>대여료 (1개월)</dt><dd>30,000원</dd>
+        <dt>보증금</dt><dd>50,000원</dd>
+        <dt>배송비</dt><dd>0원</dd>
+      </dl>
+      <div class="tot"><span>합계</span><b>80,000원</b></div>
+      <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
+        보증금은 물품을 돌려주시면 돌려드립니다. 결제는 기관에서 직접 합니다.
+      </p>
+    </div>
+  </div>
+
+  <div class="foot-bar">
+    <div class="fi">
+      <span class="msg">신청하시면 기관에 알림이 갑니다. 승인 전에는 취소하실 수 있습니다.</span>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp">취소</a>
+      <button type="submit" class="btn btn-primary">신청하기</button>
+    </div>
+  </div>
+</form>
+</main>
+
+<script>
+/* 대여 기간과 시작일로 반납 예정일을 계산해 보여 준다.
+   실제 저장값은 서버에서 다시 계산한다(화면 값을 믿지 않는다). */
+function calcEnd(){
+  var s = document.querySelector('[name=start_date]').value;
+  var m = +document.querySelector('[name=period]:checked').value;
+  if (!s) return;
+  var d = new Date(s);
+  d.setMonth(d.getMonth() + m);
+  document.querySelector('[name=end_date]').value = d.toISOString().slice(0,10);
+}
+document.querySelector('[name=start_date]').addEventListener('change', calcEnd);
+document.querySelectorAll('[name=period]').forEach(function(r){ r.addEventListener('change', calcEnd); });
+</script>
+
+<%@ include file="/inc/bottom.jsp" %>

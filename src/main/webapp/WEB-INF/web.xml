@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+	                    https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+	id="careshare" version="6.0">
+
+	<display-name>careshare</display-name>
+
+	<!-- 주소 끝에 파일명이 없으면 index.jsp 를 연다 -->
+	<welcome-file-list>
+		<welcome-file>index.jsp</welcome-file>
+	</welcome-file-list>
+
+	<!--
+	  한글 인코딩 필터는 careshare.common.EncodingFilter 에 @WebFilter("/*") 로
+	  붙어 있어서 여기에 따로 적지 않아도 된다.
+	-->
+
+</web-app>

@@ -1,0 +1,13 @@
+이 폴더에 jar 두 개를 넣어야 합니다. 둘 다 없으면 화면은 보이지만 DB 와 파일 올리기가 안 됩니다.
+
+1) mysql-connector-j-8.x.x.jar     MySQL 접속
+   https://dev.mysql.com/downloads/connector/j/  에서 Platform Independent 로 받습니다.
+
+2) cos-jakarta.jar                 파일 올리기 (사진, 자격증, 사업자등록증)
+   기존 cos.jar 는 javax 기반이라 톰캣 10 에서 안 됩니다. 반드시 jakarta 판을 씁니다.
+
+   ★ 중요 : cos.jar 와 cos-jakarta.jar 를 같이 넣으면 안 됩니다.
+     두 jar 에 같은 이름의 클래스가 37개 들어 있어서 충돌합니다.
+     cos.jar 는 이 폴더에서 빼 주세요.
+
+jar 를 넣은 뒤 이클립스에서 프로젝트를 새로 고침(F5)하고 톰캣을 다시 시작합니다.

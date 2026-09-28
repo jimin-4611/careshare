@@ -1,0 +1,233 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%
+/* 화면 2-2 · 회원가입   담당 : 케어 ① (팀장)
+   기능 : MEM-01 ~ MEM-04 / 테이블 : member, member_option, zipcode
+   ── 회원 유형을 먼저 고르고, 유형에 따라 아래 항목이 달라진다.
+   ── 주소는 zipcode 테이블을 area3 LIKE 로 찾는다(수업 ch14 방식). 외부 API 를 쓰지 않는다. */
+request.setAttribute("menu",  "");
+request.setAttribute("title", "회원가입");
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+main{width:560px;margin:0 auto;padding:40px 0 100px}
+.card2{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:30px 32px;
+  margin-bottom:16px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.card2 h2{margin:0 0 4px;font-size:17px}
+.card2 .sh{margin:0 0 20px;font-size:13px;color:var(--sub)}
+.type-pick{display:flex;gap:10px}
+.type-pick label{flex:1;position:relative}
+.type-pick input{position:absolute;opacity:0;width:0}
+.type-pick span{display:block;border:1px solid #dce9e5;border-radius:var(--r-md);padding:18px 10px;
+  text-align:center;cursor:pointer;background:#fff}
+.type-pick span b{display:block;font-size:15px;margin-bottom:5px}
+.type-pick span small{font-size:12px;color:#8a9694;line-height:1.5;display:block}
+.type-pick input:checked + span{border-color:var(--mint);background:var(--mint-soft)}
+.type-pick input:checked + span b{color:var(--mint-dark)}
+.row{display:flex;gap:10px}
+.row .field{flex:1}
+.inline{display:flex;gap:8px}
+.inline input{flex:1}
+.inline .btn{flex:none;height:46px}
+.chk-msg{font-size:12px;margin-top:6px;display:none}
+.chk-msg.ok{color:var(--mint-dark);display:block}
+.chk-msg.no{color:var(--danger);display:block}
+.only{display:none}
+.agree{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#5b6b68;line-height:1.7}
+.agree input{margin-top:3px}
+</style>
+
+<% if ("dup".equals(request.getParameter("err"))) { %>
+<script>alert('이미 쓰고 있는 아이디입니다.');</script>
+<% } %>
+
+<section class="page-head">
+  <div class="page-head-inner"><h1>회원가입</h1><p>가입 유형에 따라 쓰실 수 있는 기능이 달라집니다.</p></div>
+</section>
+
+<main>
+<form method="post" action="<%=request.getContextPath()%>/member/joinProc.jsp" id="jf">
+
+  <div class="card2">
+    <h2>어떤 분이신가요?<span class="req">*</span></h2>
+    <p class="sh">가입 후에는 바꿀 수 없습니다. 기관은 관리자 승인 뒤에 쓰실 수 있습니다.</p>
+    <div class="type-pick">
+      <label><input type="radio" name="member_type" value="GUARDIAN" checked>
+        <span><b>보호자</b><small>돌봄이 필요한<br>가족이 있어요</small></span></label>
+      <label><input type="radio" name="member_type" value="CAREGIVER">
+        <span><b>돌보미</b><small>돌봄 일을<br>하고 싶어요</small></span></label>
+      <label><input type="radio" name="member_type" value="AGENCY">
+        <span><b>기관</b><small>복지용구를<br>빌려드려요</small></span></label>
+    </div>
+  </div>
+
+  <div class="card2">
+    <h2>계정 정보</h2>
+    <div class="field">
+      <label>아이디<span class="req">*</span></label>
+      <div class="inline">
+        <input type="text" name="member_id" id="mid" maxlength="20" required>
+        <button type="button" class="btn btn-ghost" onclick="checkId()">중복 확인</button>
+      </div>
+      <p class="chk-msg" id="idmsg"></p>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>비밀번호<span class="req">*</span></label>
+        <input type="password" name="passwd" id="pw1" required>
+      </div>
+      <div class="field">
+        <label>비밀번호 확인<span class="req">*</span></label>
+        <input type="password" id="pw2" required>
+      </div>
+    </div>
+    <p class="chk-msg" id="pwmsg"></p>
+  </div>
+
+  <div class="card2">
+    <h2>연락처와 주소</h2>
+    <div class="row">
+      <div class="field">
+        <label>이름<span class="req">*</span></label>
+        <input type="text" name="name" maxlength="20" required>
+      </div>
+      <div class="field">
+        <label>전화번호<span class="req">*</span></label>
+        <input type="text" name="phone" placeholder="010-0000-0000" required>
+      </div>
+    </div>
+    <div class="field">
+      <label>이메일</label>
+      <input type="email" name="email" placeholder="example@mail.com">
+    </div>
+    <div class="field">
+      <label>주소<span class="req">*</span></label>
+      <div class="inline">
+        <input type="text" name="zipcode" id="zip" placeholder="우편번호" readonly style="max-width:130px">
+        <button type="button" class="btn btn-ghost" onclick="findZip()">주소 찾기</button>
+      </div>
+      <input type="text" name="address1" id="addr1" placeholder="기본 주소" readonly
+             style="margin-top:8px;background:#f6f9f8">
+      <input type="text" name="address2" placeholder="상세 주소 (동·호수)" style="margin-top:8px">
+      <p class="chk-msg ok" style="color:#8a9694">부산광역시 안의 주소만 가입할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- 보호자를 고르면 나오는 부분 -->
+  <div class="card2 only" data-for="GUARDIAN">
+    <h2>돌봄이 필요한 분</h2>
+    <p class="sh">지금 적지 않으셔도 됩니다. 요청서를 쓰실 때 적으셔도 괜찮습니다.</p>
+    <div class="row">
+      <div class="field">
+        <label>관계</label>
+        <select name="relation">
+          <option value="">고르지 않음</option>
+          <option value="PARENT">부모</option><option value="GRAND">조부모</option>
+          <option value="SPOUSE">배우자</option><option value="CHILD">자녀</option>
+          <option value="SELF">본인</option><option value="ETC">그 밖</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>연세</label>
+        <input type="number" name="target_age" min="0" max="120" placeholder="예 : 78">
+      </div>
+    </div>
+  </div>
+
+  <!-- 돌보미를 고르면 나오는 부분 -->
+  <div class="card2 only" data-for="CAREGIVER">
+    <h2>돌보미 프로필</h2>
+    <p class="sh">가입을 마치면 바로 돌보미 등록 화면으로 넘어갑니다.</p>
+    <p style="font-size:13px;color:#5b6b68;line-height:1.8;margin:0">
+      가능한 요일과 시각, 할 수 있는 일, 활동 지역, 자격증을 그 화면에서 받습니다.
+      등록을 마치셔야 보호자에게 추천됩니다.
+    </p>
+  </div>
+
+  <!-- 기관을 고르면 나오는 부분 -->
+  <div class="card2 only" data-for="AGENCY">
+    <h2>기관 정보</h2>
+    <p class="sh">가입을 마치면 기관 등록 화면으로 넘어갑니다. 관리자 승인 뒤에 물품을 올리실 수 있습니다.</p>
+    <p style="font-size:13px;color:#5b6b68;line-height:1.8;margin:0">
+      사업자등록번호, 기관 주소, 운영 시간, 사업자등록증 사본을 그 화면에서 받습니다.
+    </p>
+  </div>
+
+  <div class="card2">
+    <label class="agree">
+      <input type="checkbox" required>
+      <span>이용약관과 개인정보 처리방침에 동의합니다.
+        매칭이 확정되기 전에는 실명과 연락처가 상대방에게 보이지 않습니다.</span>
+    </label>
+    <button type="submit" class="btn btn-primary" style="width:100%;height:50px;margin-top:20px">
+      가입하기</button>
+  </div>
+</form>
+</main>
+
+<script>
+/* 유형에 따라 보이는 칸을 바꾼다 */
+function syncType(){
+  var v = document.querySelector('input[name=member_type]:checked').value;
+  document.querySelectorAll('.only').forEach(function(el){
+    el.style.display = (el.dataset.for === v) ? 'block' : 'none';
+  });
+}
+document.querySelectorAll('input[name=member_type]').forEach(function(r){
+  r.addEventListener('change', syncType);
+});
+syncType();
+
+/* MEM-02 아이디 중복 확인 — idCheck.jsp 를 새 창으로 띄우거나 fetch 로 받는다 */
+function checkId(){
+  var id = document.getElementById('mid').value.trim();
+  var m  = document.getElementById('idmsg');
+  if (id.length < 4) { m.className='chk-msg no'; m.textContent='아이디는 4자 이상이어야 합니다.'; return; }
+
+  /* idCheck.jsp 는 글자 하나만 돌려준다.  Y = 이미 있음 / N = 쓸 수 있음 */
+  fetch('<%=request.getContextPath()%>/member/idCheck.jsp?member_id=' + encodeURIComponent(id))
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      t = t.trim();
+      if (t === 'N')      { m.className='chk-msg ok'; m.textContent='쓰실 수 있는 아이디입니다.'; idOk = true; }
+      else if (t === 'Y') { m.className='chk-msg no'; m.textContent='이미 쓰고 있는 아이디입니다.'; idOk = false; }
+      else                { m.className='chk-msg no'; m.textContent='아이디는 4자 이상이어야 합니다.'; idOk = false; }
+    })
+    .catch(function(){ m.className='chk-msg no'; m.textContent='확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'; });
+}
+
+/* 중복 확인을 하지 않고 가입 버튼을 누르는 것을 막는다 */
+var idOk = false;
+document.getElementById('mid').addEventListener('input', function(){
+  idOk = false;
+  document.getElementById('idmsg').className = 'chk-msg';
+});
+document.getElementById('jf').addEventListener('submit', function(e){
+  if (!idOk) { e.preventDefault(); alert('아이디 중복 확인을 눌러 주세요.'); return; }
+  if (document.getElementById('pw1').value !== document.getElementById('pw2').value) {
+    e.preventDefault(); alert('비밀번호가 서로 다릅니다.');
+  }
+});
+
+/* 비밀번호 확인 */
+document.getElementById('pw2').addEventListener('input', function(){
+  var a = document.getElementById('pw1').value, b = this.value;
+  var m = document.getElementById('pwmsg');
+  if (!b) { m.className='chk-msg'; return; }
+  if (a === b) { m.className='chk-msg ok'; m.textContent='비밀번호가 같습니다.'; }
+  else         { m.className='chk-msg no'; m.textContent='비밀번호가 다릅니다.'; }
+});
+
+/* MEM-03 주소 찾기 — zipcode 테이블을 area3 LIKE 로 찾는 창을 띄운다 */
+function findZip(){
+  window.open('<%=request.getContextPath()%>/member/zipcode.jsp', 'zip',
+              'width=520,height=560,scrollbars=yes');
+}
+/* 우편번호 창에서 이 함수를 불러 값을 채운다 (opener.setZip(...)) */
+function setZip(zip, addr){
+  document.getElementById('zip').value   = zip;
+  document.getElementById('addr1').value = addr;
+}
+</script>
+
+<%@ include file="/inc/bottom.jsp" %>

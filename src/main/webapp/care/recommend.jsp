@@ -1,0 +1,286 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.*" %>
+<%@ page import="careshare.care.*" %>
+<%
+/* ════════════════════════════════════════════════════════════════
+   화면 5 · 추천 목록      담당 : 케어 ① (팀장)
+   기능 : MAT-01 ~ MAT-05 / 테이블 : recommend, caregiver, care_request
+   ── 100점 배점 : 일정 30 · 업무 25 · 상황경험 15 · 평점 15 · 신뢰와 응답 15
+   ── 점수는 RecommendMgr 가 계산해 recommend 테이블에 저장해 둔 값을 읽는다.
+      화면을 열 때마다 다시 계산하지 않는다(요청서가 바뀔 때만 다시 계산).
+   ════════════════════════════════════════════════════════════════ */
+
+request.setAttribute("menu",  "care");
+request.setAttribute("title", "추천 돌보미");
+
+int reqNo = 0;
+try { reqNo = Integer.parseInt(request.getParameter("request_no")); } catch (Exception e2) {}
+String sort = request.getParameter("sort");
+if (sort == null) sort = "score";
+
+/* 점수는 요청서를 낼 때 RecommendMgr 가 계산해 recommend 에 넣어 둔 값이다.
+   이 화면은 그것을 읽기만 한다. 화면을 열 때마다 다시 계산하지 않는다. */
+RecommendMgr    mgr  = new RecommendMgr();
+RequestMgr      rMgr = new RequestMgr();
+CareRequestBean req  = rMgr.getRequest(reqNo);
+
+Vector<RecommendBean> list = mgr.listRecommend(reqNo, sort);
+int linked = mgr.countLink(reqNo);            // 지금 문의 중인 수 (최대 5)
+
+/* 요청서의 필요한 도움·상황 태그는 request_option 에 따로 들어 있다 */
+Vector<String> helpList = rMgr.getOption(reqNo, "HELP");
+Vector<String> tagList  = rMgr.getOption(reqNo, "TAG");
+
+/* 코드값을 사람이 읽는 말로 바꾼다 */
+String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-items:flex-start}
+.list-col{flex:1;min-width:0}
+.side-col{width:300px;flex:none;position:sticky;top:98px}
+.req-box{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;
+  margin-bottom:18px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.req-box h3{margin:0 0 12px;font-size:15px}
+.req-box dl{display:grid;grid-template-columns:74px 1fr;gap:8px 12px;font-size:13px;margin:0}
+.req-box dt{color:var(--sub)}
+.req-box dd{margin:0}
+.req-box .btn{width:100%;margin-top:16px}
+.bars{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.bars h3{margin:0 0 6px;font-size:15px}
+.bars p{margin:0 0 14px;font-size:12px;color:var(--sub);line-height:1.6}
+.bars .b{display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:9px}
+.bars .b span{flex:none;width:70px;color:#5b6b68}
+.bars .b i{flex:1;height:7px;background:#eef3f1;border-radius:4px;overflow:hidden;font-style:normal}
+.bars .b i b{display:block;height:100%;background:var(--mint);border-radius:4px}
+.bars .b em{flex:none;font-style:normal;color:#9ba7a4;width:30px;text-align:right}
+.sortbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sortbar .cnt{font-size:14px;color:var(--sub)}
+.sortbar .cnt b{color:var(--text);font-weight:800}
+.sortbar .tabs{margin-left:auto}
+.cg{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;
+  margin-bottom:12px;display:flex;gap:18px;align-items:flex-start;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.cg:hover{border-color:#c7e2dc}
+.cg .rank{width:30px;flex:none;text-align:center;font-size:19px;font-weight:800;color:#c3cfcc;
+  padding-top:22px}
+.cg .rank.top{color:var(--mint)}
+.cg .av{width:64px;height:64px;border-radius:18px;flex:none;background:#dcf2ed;color:#237f72;
+  display:grid;place-items:center;font-size:21px;font-weight:800}
+.cg .info{flex:1;min-width:0}
+.cg .info h4{margin:0 0 5px;font-size:16px;display:flex;align-items:center;gap:7px}
+.cg .info .m{font-size:13px;color:var(--sub);margin-bottom:10px}
+.cg .info .m b{color:#c99a1f}
+.cg .why2{display:flex;flex-wrap:wrap;gap:6px}
+.cg .why2 span{background:var(--mint-soft);color:var(--mint-dark);border-radius:var(--r-pill);
+  padding:5px 11px;font-size:12px;font-weight:700}
+.cg .why2 span.gray{background:#f0f4f3;color:#7b8a87;font-weight:400}
+.cg .sc{width:116px;flex:none;text-align:center;border-left:1px solid #eef3f1;padding-left:18px}
+.cg .sc .num{font-size:30px;font-weight:800;color:var(--mint-dark);line-height:1.1;
+  letter-spacing:-.04em}
+.cg .sc .num small{font-size:13px;color:#9ba7a4;font-weight:400}
+.cg .sc .lb{font-size:12px;color:#9ba7a4;margin:3px 0 12px;white-space:nowrap}
+.cg .sc .btn{width:100%}
+.none-box{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);
+  padding:52px 30px;text-align:center;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.none-box h3{margin:0 0 10px;font-size:18px}
+.none-box p{margin:0 0 22px;font-size:14px;color:var(--sub);line-height:1.8}
+.none-box .why3{display:inline-block;text-align:left;background:var(--bg);border-radius:var(--r-sm);
+  padding:16px 20px;font-size:13px;color:#55625f;line-height:1.9;margin-bottom:22px}
+.none-box .bl2{display:flex;gap:9px;justify-content:center}
+.limit{background:#fffaf0;border:1px solid #f0e0bd;border-radius:var(--r-sm);padding:12px 15px;
+  font-size:13px;color:#8a6d22;margin-bottom:14px}
+</style>
+
+<section class="page-head">
+  <div class="page-head-inner">
+    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>추천 돌보미</b></div>
+    <h1>이 요청에 맞는 돌보미</h1>
+    <p>요청서에 적으신 조건과 얼마나 맞는지 100점으로 계산했습니다. 점수 아래에 이유를 함께 적었습니다.</p>
+  </div>
+</section>
+
+<main>
+  <div class="list-col">
+<% if (linked > 0) { %>
+    <div class="limit">
+      한 요청서에서 동시에 문의할 수 있는 돌보미는 <b>최대 5명</b>입니다.
+      지금 <b><%= linked %>명</b>과 대화 중입니다.
+      <% if (linked >= 5) { %>더 문의하시려면 기존 대화를 하나 끝내 주세요.<% } %>
+    </div>
+<% } %>
+
+    <div class="sortbar">
+      <span class="cnt">모두 <b><%= list.size() %></b>명</span>
+      <div class="tabs">
+        <a class="<%= "score".equals(sort) ? "on" : "" %>"
+           href="?request_no=<%=reqNo%>&sort=score">점수 순</a>
+        <a class="<%= "star".equals(sort) ? "on" : "" %>"
+           href="?request_no=<%=reqNo%>&sort=star">평점 순</a>
+        <a class="<%= "pay".equals(sort) ? "on" : "" %>"
+           href="?request_no=<%=reqNo%>&sort=pay">금액 낮은 순</a>
+      </div>
+    </div>
+
+<% if (list.size() == 0) { %>
+
+    <%-- ═══ 추천이 0명일 때 ═══
+         일정 기준(요일 50% · 시각 50%)에 못 미치는 돌보미는 RecommendMgr 에서
+         아예 빠지므로, 조건이 까다로운 요청서는 추천이 0명일 수 있다.
+         빈 화면만 두면 보호자는 무엇을 해야 할지 모른다.        --%>
+    <div class="none-box">
+      <h3>조건에 맞는 돌보미를 아직 찾지 못했습니다</h3>
+      <p>요청하신 요일과 시각에 맞출 수 있는 분이 지금은 없습니다.<br>
+         아래를 조금 넓히시면 찾을 수 있습니다.</p>
+      <div class="why3">
+        · <b>요일</b>을 줄여 보세요 — 요청 요일의 절반 이상 가능한 분만 추천합니다<br>
+        · <b>시각</b>을 넓혀 보세요 — 요청 시간의 절반 이상 겹치는 분만 추천합니다<br>
+        · <b>지역</b>을 옆 구까지 넓혀 보세요<br>
+        · <b>필요한 도움</b>에서 꼭 필요하지 않은 항목을 빼 보세요
+      </div>
+      <div class="bl2">
+        <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%=reqNo%>">요청서 고치기</a>
+        <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/caregiverList.jsp">돌보미 직접 찾아보기</a>
+      </div>
+    </div>
+
+<% } else {
+     for (int i = 0; i < list.size(); i++) {
+         RecommendBean r = list.get(i);
+
+         /* 이유 문장은 RecommendMgr 가 " · " 로 이어 붙여 저장해 둔 것이다.
+            화면에서는 조각으로 나눠 표시한다. */
+         String[] why = (r.getReason() == null || r.getReason().length() == 0)
+                      ? new String[0] : r.getReason().split(" · ");
+%>
+    <div class="cg">
+      <div class="rank<%= i < 3 ? " top" : "" %>"><%= i + 1 %></div>
+      <div class="av"><%= r.getMaskName().length() > 0 ? r.getMaskName().substring(0, 1) : "?" %></div>
+      <div class="info">
+        <h4><%= r.getMaskName() %> 돌보미
+          <% if ("EXCELLENT".equals(r.getMatchGrade())) { %>
+            <span class="badge b-mint">우수</span>
+          <% } %>
+        </h4>
+        <div class="m">
+          <% if ("M".equals(r.getGender())) { %>남성 · <% } %>
+          <% if ("F".equals(r.getGender())) { %>여성 · <% } %>
+          <% if (r.getAgeRange() != null) { %><%= r.getAgeRange() %> · <% } %>
+          <%= r.getGu() %>
+          <% if (r.getCareerYear() > 0) { %> · 경력 <%= r.getCareerYear() %>년<% } %>
+          <% if (r.getReviewCount() > 0) { %>
+             · <b>★ <%= r.getAvgRating() %></b> (후기 <%= r.getReviewCount() %>)
+          <% } else { %>
+             · 후기 없음
+          <% } %>
+          <%-- 금액을 적지 않고 협의만 켜 둔 돌보미가 있다. 그때 0원이라고 쓰면 안 된다. --%>
+          <% if (r.getPay() > 0) { %>
+             · 시간당 <%= String.format("%,d", r.getPay()) %>원<%= "Y".equals(r.getPayNego()) ? " (협의 가능)" : "" %>
+          <% } else { %>
+             · 금액 협의
+          <% } %>
+        </div>
+        <div class="why2">
+          <% for (int k = 0; k < why.length; k++) { %>
+            <span><%= why[k] %></span>
+          <% } %>
+          <% if (r.getResponseRate() > 0) { %>
+            <span class="gray">응답률 <%= r.getResponseRate() %>%</span>
+          <% } %>
+        </div>
+      </div>
+      <div class="sc">
+        <div class="num"><%= r.getScore() %><small>점</small></div>
+        <div class="lb">100점 만점</div>
+        <a class="btn btn-primary btn-sm"
+           href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= r.getCaregiverId() %>&request_no=<%=reqNo%>">프로필</a>
+      </div>
+    </div>
+<%   }
+   } %>
+  </div>
+
+  <div class="side-col">
+    <div class="req-box">
+      <h3>요청서 내용</h3>
+<% if (req == null) { %>
+      <p class="muted">요청서를 찾을 수 없습니다.</p>
+<% } else { %>
+      <dl>
+        <dt>대상</dt>
+        <dd><%
+             String t = req.getTargetType();
+             if ("SENIOR".equals(t))        out.print("어르신");
+             else if ("DISABLED".equals(t)) out.print("장애인");
+             else if ("INFANT".equals(t))   out.print("아이");
+             else                           out.print(req.getTargetEtc() == null ? "기타" : req.getTargetEtc());
+             if (req.getAgeRange() != null) out.print(" (" + req.getAgeRange() + ")");
+           %></dd>
+
+        <dt>지역</dt><dd><%= req.getGu() %> <%= req.getDong() == null ? "" : req.getDong() %></dd>
+
+        <dt>요일</dt>
+        <dd><%
+             String bit = req.getDayBit();
+             StringBuffer sbDay = new StringBuffer();
+             if (bit != null) {
+                 for (int d = 0; d < bit.length() && d < 7; d++) {
+                     if (bit.charAt(d) == '1') {
+                         if (sbDay.length() > 0) sbDay.append(" · ");
+                         sbDay.append(DAY_NAME[d]);
+                     }
+                 }
+             }
+             out.print(sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString());
+           %></dd>
+
+        <dt>시각</dt>
+        <dd><%= req.getStartTime() == null ? "시각 지정 없음"
+                : req.getStartTime().substring(0, 5) + " ~ " + req.getEndTime().substring(0, 5) %></dd>
+
+        <dt>기간</dt>
+        <dd><%= req.getStartDate() %>
+            <%= "ONEDAY".equals(req.getCareType()) ? "하루" : "부터 정기" %></dd>
+
+        <dt>도움</dt>
+        <dd><%
+             if (helpList.size() == 0) out.print("지정 없음");
+             for (int h = 0; h < helpList.size(); h++) {
+                 if (h > 0) out.print(", ");
+                 out.print(helpList.get(h));
+             }
+           %></dd>
+
+        <dt>상황</dt>
+        <dd><%
+             if (tagList.size() == 0) out.print("지정 없음");
+             for (int g = 0; g < tagList.size(); g++) {
+                 if (g > 0) out.print(", ");
+                 out.print(tagList.get(g));
+             }
+           %></dd>
+
+        <dt>금액</dt>
+        <dd><%= req.getPay() > 0 ? "시간당 " + String.format("%,d", req.getPay()) + "원" : "협의" %></dd>
+      </dl>
+<% } %>
+      <a class="btn btn-ghost btn-sm"
+         href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%=reqNo%>">요청서 고치기</a>
+    </div>
+
+    <div class="bars">
+      <h3>점수는 이렇게 매깁니다</h3>
+      <p>요청서를 고치시면 점수가 다시 계산됩니다.</p>
+      <div class="b"><span>일정</span><i><b style="width:100%"></b></i><em>30</em></div>
+      <div class="b"><span>업무</span><i><b style="width:100%"></b></i><em>25</em></div>
+      <div class="b"><span>상황 경험</span><i><b style="width:100%"></b></i><em>15</em></div>
+      <div class="b"><span>평점</span><i><b style="width:100%"></b></i><em>15</em></div>
+      <div class="b"><span>신뢰·응답</span><i><b style="width:100%"></b></i><em>15</em></div>
+      <p style="margin:12px 0 0">
+        일정은 요청 시간 중 돌보미가 가능한 시간이 차지하는 비율로 계산합니다.
+        자정을 넘는 야간 돌봄도 맞게 계산됩니다.</p>
+    </div>
+  </div>
+</main>
+
+<%@ include file="/inc/bottom.jsp" %>

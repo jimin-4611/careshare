@@ -1,0 +1,335 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.*" %>
+<%@ page import="careshare.common.*" %>
+<%
+/* ════════════════════════════════════════════════════════════════
+   화면 1 · 메인        담당 : 케어 ① (팀장)
+   기능 : 돌봄·용품 바로가기, 통합 검색, 상황 태그 탐색
+   테이블 : tag, caregiver, product, board (전부 조회만)
+   ════════════════════════════════════════════════════════════════ */
+
+request.setAttribute("menu",  "");
+request.setAttribute("title", "돌봄과 용품을 한 곳에서");
+
+/* 상황 태그는 관리자가 등록해 둔 것을 읽어 온다 (sql/tag.sql).
+   글이 많이 달린 순서로 여덟 개만 보여 준다. */
+TagMgr tagMgr = new TagMgr();
+Vector<TagBean> hotTags = tagMgr.listPopularTag(8);
+%>
+<%@ include file="/inc/top.jsp" %>
+
+<style>
+/* 이 화면 전용 — 공통 규칙은 careshare.css 에 있다 */
+.hero{
+    background:linear-gradient(135deg,#eefaf7 0%,#f8fcfb 58%,#f1f7f6 100%);
+    border-bottom:1px solid #edf3f1;
+  }
+.hero-inner{
+    width:1200px;
+    margin:0 auto;
+    min-height:410px;
+    display:flex;
+    align-items:center;
+    position:relative;
+    overflow:hidden;
+  }
+.hero-copy{width:610px;padding:55px 0 60px}
+.eyebrow{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:7px 12px;border-radius:20px;
+    background:#dff5f0;color:#2d9788;font-size:12px;font-weight:700;
+    margin-bottom:18px;
+  }
+.hero h1{
+    margin:0;
+    font-size:40px;line-height:1.28;letter-spacing:-.045em;
+    font-weight:800;color:#263b37;
+  }
+.hero h1 span{color:var(--mint-dark)}
+.hero p{
+    margin:17px 0 28px;color:#6b7b77;font-size:16px;line-height:1.7;
+  }
+.search-icon{font-size:20px;color:#7c8b88;margin-right:12px}
+.hero-visual{
+    position:absolute;right:10px;bottom:0;width:470px;height:340px;
+  }
+.blob{
+    position:absolute;right:18px;bottom:12px;width:390px;height:290px;
+    background:#d8f2ed;border-radius:55% 45% 42% 58%/48% 50% 50% 52%;
+    transform:rotate(-6deg);
+  }
+.visual-card{
+    position:absolute;background:#fff;border:1px solid #e2eeeb;
+    box-shadow:var(--shadow);border-radius:16px;padding:18px;
+  }
+.visual-main{right:35px;bottom:35px;width:295px}
+.visual-mini{left:35px;top:62px;width:165px}
+.vc-title{font-size:13px;font-weight:800;margin-bottom:13px}
+.person{display:flex;align-items:center;gap:12px}
+.avatar{width:43px;height:43px;border-radius:50%;background:#dff5f0;display:grid;place-items:center;font-size:20px}
+.person b{font-size:13px}
+.person small{display:block;color:#8a9694;margin-top:4px}
+.stars{color:#e5b52f;font-size:12px;margin-top:10px}
+.mini-line{height:8px;background:#edf3f1;border-radius:5px;margin:9px 0}
+.mini-line.short{width:70%}
+main{width:1200px;margin:0 auto;padding:48px 0 70px}
+.section{margin-bottom:48px}
+.shortcut-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.shortcut{
+    background:#fff;border:1px solid var(--line);border-radius:20px;
+    padding:28px 30px;display:flex;align-items:center;justify-content:space-between;
+    min-height:145px;box-shadow:0 5px 18px rgba(35,66,61,.035);
+    transition:.18s;
+  }
+.shortcut:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.shortcut .left{display:flex;gap:18px;align-items:center}
+.shortcut-icon{
+    width:64px;height:64px;border-radius:18px;display:grid;place-items:center;font-size:30px;
+  }
+.care .shortcut-icon{background:#e9f8f5}
+.share .shortcut-icon{background:#f5f1ff}
+.shortcut h3{margin:0 0 8px;font-size:18px}
+.shortcut p{margin:0;color:var(--sub);font-size:14px;line-height:1.55}
+.arrow{font-size:23px;color:#a2afac}
+.tags{
+    display:flex;flex-wrap:wrap;gap:10px;
+  }
+.tag{
+    border:1px solid #dce9e5;background:#fff;color:#536360;
+    border-radius:22px;padding:10px 16px;font-size:14px;
+  }
+.tag:hover{border-color:#9ed9cf;color:var(--mint-dark);background:var(--mint-soft)}
+.three-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.panel{
+    background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:22px;min-height:225px;
+  }
+.panel-label{font-size:12px;color:var(--mint-dark);font-weight:800;margin-bottom:9px}
+.panel h3{font-size:17px;margin:0 0 18px}
+.profile{display:flex;align-items:center;gap:12px;margin-bottom:15px}
+.profile .avatar{width:46px;height:46px}
+.profile-text b{font-size:14px}
+.profile-text small{display:block;color:#8a9694;margin-top:4px}
+.rating{font-size:13px;color:#d7aa25}
+.info-row{display:flex;justify-content:space-between;border-top:1px solid #eef2f1;padding:10px 0 0;margin-top:9px;font-size:13px}
+.info-row span:first-child{color:#8a9694}
+.item-thumb{
+    height:105px;border-radius:13px;background:linear-gradient(145deg,#edf7f5,#f7f5ef);
+    display:grid;place-items:center;font-size:42px;margin-bottom:14px;
+  }
+.item-name{font-size:14px;font-weight:800}
+.item-meta{font-size:13px;color:#899592;margin-top:5px}
+.question{padding:11px 0;border-bottom:1px solid #edf1f0}
+.question:last-child{border-bottom:0}
+.question b{display:block;font-size:14px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.question span{font-size:11px;color:#8b9895}
+.community-box{
+    background:#fff;border:1px solid var(--line);border-radius:20px;
+    padding:26px 28px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;
+  }
+.community-col{padding:0 25px;border-right:1px solid #edf1f0}
+.community-col:first-child{padding-left:0}
+.community-col:last-child{border-right:0;padding-right:0}
+.community-col h3{font-size:15px;margin:0 0 13px}
+.community-col p{font-size:13px;color:#8a9694;line-height:1.65;margin:0 0 13px}
+.text-link{font-size:13px;font-weight:700;color:var(--mint-dark)}
+body.logged-in .guest-only{display:none}
+body.logged-in .user-only{display:flex}
+.user-only .name{color:var(--text);font-weight:700}
+body.as-caregiver nav a.for-caregiver,
+  body.as-agency    nav a.for-agency,
+  body.as-admin     nav a.for-admin{display:inline-block}
+@media(max-width:1220px){
+    .header-inner,main,.hero-inner,.footer-inner{width:1100px}
+.hero-visual{right:-20px}
+.hero-copy{width:570px}
+.search{width:550px}
+</style>
+
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow">CARE &amp; SHARE</div>
+      <h1>돌봄이 필요할 때,<br><span>케어쉐어</span>에서 찾아보세요.</h1>
+      <p>
+        돌봄이 필요한 가족을 위한 사람과 용품을<br>
+        한 곳에서 찾고, 경험을 함께 나눌 수 있어요.
+      </p>
+
+      <div class="search">
+        <span class="search-icon">⌕</span>
+        <input type="text" placeholder="돌봄, 용품, 커뮤니티를 검색해보세요">
+        <button type="button">검색</button>
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="blob"></div>
+      <div class="visual-card visual-mini">
+        <div class="vc-title">추천 돌보미</div>
+        <div class="person">
+          <div class="avatar">👩</div>
+          <div><b>김○○ 돌보미</b><small>해운대구 · 경력 5년</small></div>
+        </div>
+        <div class="stars">★★★★★ 4.9</div>
+      </div>
+
+      <div class="visual-card visual-main">
+        <div class="vc-title">내 상황에 맞는 돌봄</div>
+        <div class="mini-line"></div>
+        <div class="mini-line short"></div>
+        <div class="person" style="margin-top:16px">
+          <div class="avatar">🧑</div>
+          <div><b>조건에 맞는 돌보미를 찾아보세요</b><small>지역 · 일정 · 필요한 도움을 기준으로 추천</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+
+  <!-- 설계서 11장 공통 메인: 돌봄·용품 바로가기 -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>무엇을 찾고 계신가요?</h2>
+        <p>돌봄이 필요한 상황에 맞는 서비스를 바로 찾아보세요.</p>
+      </div>
+    </div>
+
+    <div class="shortcut-grid">
+      <a class="shortcut care" href="<%=request.getContextPath()%>/care/home.jsp">
+        <div class="left">
+          <div class="shortcut-icon">🤝</div>
+          <div>
+            <h3>돌봄 찾기</h3>
+            <p>돌봄 요청서를 작성하거나<br>조건에 맞는 돌보미를 찾아보세요.</p>
+          </div>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+
+      <a class="shortcut share" href="<%=request.getContextPath()%>/share/search.jsp">
+        <div class="left">
+          <div class="shortcut-icon">🦽</div>
+          <div>
+            <h3>용품 찾기</h3>
+            <p>필요한 복지·돌봄 용품을 검색하고<br>대여 가능한 기관을 확인해보세요.</p>
+          </div>
+        </div>
+        <div class="arrow">›</div>
+      </a>
+    </div>
+  </section>
+
+  <!-- 설계서의 상황 태그 연결 구조 -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>상황별로 찾아보기</h2>
+        <p>돌봄 상황 태그를 선택하면 관련 정보와 서비스를 확인할 수 있어요.</p>
+      </div>
+      <a class="more" href="<%=request.getContextPath()%>/community/list.jsp">전체 태그 보기 ›</a>
+    </div>
+
+    <div class="tags">
+      <% if (hotTags.size() == 0) { %>
+        <span style="font-size:14px;color:#9ba7a4">아직 등록된 상황 태그가 없습니다.</span>
+      <% } else {
+           for (int i = 0; i < hotTags.size(); i++) {
+               TagBean tg = hotTags.get(i);
+      %>
+        <a class="tag"
+           href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= tg.getTagCode() %>">#<%= tg.getTagName() %></a>
+      <%   }
+         } %>
+    </div>
+  </section>
+
+  <!-- 메인에서 연결되는 추천/인기/미해결 정보 -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>케어쉐어에서 찾고 있어요</h2>
+        <p>돌봄과 용품, 커뮤니티에서 지금 확인할 수 있는 정보를 모았어요.</p>
+      </div>
+    </div>
+
+    <div class="three-grid">
+
+      <div class="panel">
+        <div class="panel-label">CARE</div>
+        <h3>추천 돌보미</h3>
+        <div class="profile">
+          <div class="avatar">👩</div>
+          <div class="profile-text">
+            <b>김○○ 돌보미</b>
+            <small>해운대구 · 어르신 돌봄</small>
+          </div>
+        </div>
+        <div class="rating">★★★★★ 4.9</div>
+        <div class="info-row"><span>가능 시간</span><span>09:00 ~ 18:00</span></div>
+        <div class="info-row"><span>경력</span><span>5년</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-label">SHARE</div>
+        <h3>인기 용품</h3>
+        <div class="item-thumb">🦽</div>
+        <div class="item-name">휠체어</div>
+        <div class="item-meta">대여 가능 기관 8곳 · 우리 동네</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-label">COMMUNITY</div>
+        <h3>미해결 질문</h3>
+        <div class="question">
+          <b>부산에서 휠체어를 대여할 수 있는 곳이 있을까요?</b>
+          <span>해운대구 · 답변 0개</span>
+        </div>
+        <div class="question">
+          <b>어르신 외출을 도와주실 돌보미를 찾고 있어요.</b>
+          <span>수영구 · 답변 1개</span>
+        </div>
+        <div class="question">
+          <b>퇴원 후 필요한 돌봄 용품을 알려주세요.</b>
+          <span>남구 · 답변 2개</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 커뮤니티와 케어/쉐어의 연결 -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>커뮤니티에서 함께 나눠요</h2>
+        <p>돌봄 경험과 정보를 나누고 필요한 서비스로 바로 이어질 수 있어요.</p>
+      </div>
+      <a class="more" href="<%=request.getContextPath()%>/community/home.jsp">커뮤니티 홈 ›</a>
+    </div>
+
+    <div class="community-box">
+      <div class="community-col">
+        <h3>돌봄 정보</h3>
+        <p>돌봄을 시작하면서 궁금했던 이야기와 실제 경험을 확인해보세요.</p>
+        <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=INFO">게시글 보기 ›</a>
+      </div>
+      <div class="community-col">
+        <h3>용품 후기</h3>
+        <p>실제로 대여하고 사용한 용품에 대한 인증 후기를 확인해보세요.</p>
+        <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=REVIEW">후기 보기 ›</a>
+      </div>
+      <div class="community-col">
+        <h3>질문과 답변</h3>
+        <p>궁금한 내용을 질문하고 다른 이용자의 답변을 받아보세요.</p>
+        <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION">질문 보기 ›</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<%@ include file="/inc/bottom.jsp" %>

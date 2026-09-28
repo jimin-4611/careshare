@@ -1,0 +1,68 @@
+package careshare.share;
+
+/**
+ * rental — 대여
+ * 대여 신청부터 반납·점검까지의 한 건.
+ * DB 설계서 v1.0 의 컬럼 정의를 그대로 옮긴 것이다. 컬럼이 바뀌면 여기도 같이 고친다.
+ */
+public class RentalBean {
+
+	private int rentalNo;		// 대여 번호
+	private int itemNo;		// 대여한 실물
+	private String memberId;		// 신청한 이용자
+	private String startDate;		// 희망 대여 시작일
+	private int periodDays;		// 대여 기간(일)
+	private String dueDate;		// 반납 예정일. 시작일 + 기간으로 계산해 저장한다
+	private String visitDatetime;		// 방문 희망 일시
+	private String userName;		// 실제 사용자 성명
+	private String userRelation;		// 신청자와의 관계
+	private String userPhone;		// 실제 사용자 연락처
+	private String gradeAgreeYn;		// 장기요양등급 정보 전달 동의 Y/N
+	private String requestMemo;		// 요청사항
+	private String status;		// REQUESTED / APPROVED / REJECTED / CANCELED / RENTED / OVERDUE / RETURNED
+	private String rejectReason;		// 거절 사유 (RNT-03)
+	private String rentDate;		// 수령 처리 일시
+	private String returnDate;		// 반납 처리 일시
+	private String checkResult;		// 점검 결과 — NORMAL / REPAIR / DISCARD
+	private String checkMemo;		// 점검 비고
+	private String regDate;		// 신청 일시
+
+	public int getRentalNo() { return rentalNo; }
+	public void setRentalNo(int rentalNo) { this.rentalNo = rentalNo; }
+	public int getItemNo() { return itemNo; }
+	public void setItemNo(int itemNo) { this.itemNo = itemNo; }
+	public String getMemberId() { return memberId; }
+	public void setMemberId(String memberId) { this.memberId = memberId; }
+	public String getStartDate() { return startDate; }
+	public void setStartDate(String startDate) { this.startDate = startDate; }
+	public int getPeriodDays() { return periodDays; }
+	public void setPeriodDays(int periodDays) { this.periodDays = periodDays; }
+	public String getDueDate() { return dueDate; }
+	public void setDueDate(String dueDate) { this.dueDate = dueDate; }
+	public String getVisitDatetime() { return visitDatetime; }
+	public void setVisitDatetime(String visitDatetime) { this.visitDatetime = visitDatetime; }
+	public String getUserName() { return userName; }
+	public void setUserName(String userName) { this.userName = userName; }
+	public String getUserRelation() { return userRelation; }
+	public void setUserRelation(String userRelation) { this.userRelation = userRelation; }
+	public String getUserPhone() { return userPhone; }
+	public void setUserPhone(String userPhone) { this.userPhone = userPhone; }
+	public String getGradeAgreeYn() { return gradeAgreeYn; }
+	public void setGradeAgreeYn(String gradeAgreeYn) { this.gradeAgreeYn = gradeAgreeYn; }
+	public String getRequestMemo() { return requestMemo; }
+	public void setRequestMemo(String requestMemo) { this.requestMemo = requestMemo; }
+	public String getStatus() { return status; }
+	public void setStatus(String status) { this.status = status; }
+	public String getRejectReason() { return rejectReason; }
+	public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
+	public String getRentDate() { return rentDate; }
+	public void setRentDate(String rentDate) { this.rentDate = rentDate; }
+	public String getReturnDate() { return returnDate; }
+	public void setReturnDate(String returnDate) { this.returnDate = returnDate; }
+	public String getCheckResult() { return checkResult; }
+	public void setCheckResult(String checkResult) { this.checkResult = checkResult; }
+	public String getCheckMemo() { return checkMemo; }
+	public void setCheckMemo(String checkMemo) { this.checkMemo = checkMemo; }
+	public String getRegDate() { return regDate; }
+	public void setRegDate(String regDate) { this.regDate = regDate; }
+}

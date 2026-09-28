@@ -1,0 +1,437 @@
+package careshare.care;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Time;
+import java.util.Vector;
+
+import careshare.common.DBConnectionMgr;
+
+/**
+ * 돌보미 추천 (MAT-04 · CGV-04)
+ *
+ * 기능 설계서 3.6 의 두 단계를 그대로 옮긴 것이다.
+ *   1단계 후보 필터링 — SQL 의 WHERE 로 거른다
+ *   2단계 점수 계산   — 자바에서 계산한다
+ *
+ * 점수 계산을 SQL 한 방으로 짜면 3중 서브쿼리가 되어 오류가 났을 때
+ * 어디가 틀렸는지 찾기 어렵다. 1단계에서 후보가 수십~수백 명으로 줄므로
+ * 자바에서 계산해도 충분히 빠르고, 한 줄씩 찍어보며 확인할 수 있다.
+ *
+ * 배점 : 일정 30 · 업무 25 · 상황 경험 15 · 평점 15 · 신뢰와 응답 15
+ */
+public class RecommendMgr {
+
+	/* ── 추천에서 아예 빼는 기준 ──────────────────────────────────
+	   일정이 안 맞으면 매칭 자체가 성사될 수 없으므로 점수를 낮게 주는 것으로는
+	   부족하다. 업무·경험·평점 점수가 높으면 시간이 한 분도 안 겹치는 돌보미가
+	   상위에 올라와서, 보호자가 문의 5명 중 한 자리를 헛되이 쓰게 된다.
+	   그래서 아래 기준에 못 미치면 후보에서 뺀다.                              */
+
+	/** 요청한 시각 중 이만큼은 겹쳐야 한다. 0.5 = 절반 */
+	private static final double MIN_TIME_RATE = 0.5;
+
+	/** 요청한 요일 중 이만큼은 겹쳐야 한다. 0.5 = 절반
+	    월·수·금 돌봄에 월요일만 가능한 사람을 붙이면 나머지 이틀이 빈다.
+	    매칭은 한 요청서에 한 명이므로 반쪽짜리가 된다.                        */
+	private static final double MIN_DAY_RATE  = 0.5;
+
+	private DBConnectionMgr pool;
+
+	public RecommendMgr() {
+		pool = DBConnectionMgr.getInstance();
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   요청서 하나에 대해 추천을 다시 계산한다.
+	   요청서 등록·수정, 돌보미 프로필 수정, 승인·활동 상태 변경 시 호출한다.
+	   ───────────────────────────────────────────────────────────── */
+	public void makeRecommend(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+
+			/* 0. 기존 추천 결과를 지운다 */
+			sql = "delete from recommend where direction='TO_CAREGIVER' and request_no=?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			/* 1. 요청서를 읽는다 */
+			sql = "select target_type, gu, day_bit, start_time, end_time from care_request where request_no=?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (!rs.next()) return;
+
+			String rTarget = rs.getString("target_type");
+			String rGu     = rs.getString("gu");
+			String rDay    = rs.getString("day_bit");
+			Time   rStart  = rs.getTime("start_time");
+			Time   rEnd    = rs.getTime("end_time");
+			rs.close();
+			pstmt.close();
+
+			/* 요청서의 필요한 도움과 상황 태그 */
+			Vector<String> rHelp = getOption(con, requestNo, "HELP");
+			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
+
+			/* 2. 1단계 후보 필터링
+			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외 */
+			sql = "select c.member_id, c.day_bit, c.start_time, c.end_time, "
+			    + "       c.avg_rating, c.review_count, c.response_rate, m.match_grade "
+			    + "from   caregiver c, member m "
+			    + "where  c.member_id = m.member_id "
+			    + "and    c.approve_status = 'APPROVED' "
+			    + "and    c.active_yn = 'Y' "
+			    + "and    m.status = 'ACTIVE' "
+			    + "and    m.match_grade != 'LIMITED' "
+			    + "and    exists (select 1 from caregiver_option o "
+			    + "               where o.member_id = c.member_id and o.kind='TARGET' and o.code_value = ?) "
+			    + "and    exists (select 1 from caregiver_option o "
+			    + "               where o.member_id = c.member_id and o.kind='REGION' and o.code_value = ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, rTarget);
+			pstmt.setString(2, rGu);
+			rs = pstmt.executeQuery();
+
+			Vector<RecommendBean> list = new Vector<RecommendBean>();
+
+			while (rs.next()) {
+				String cgvId = rs.getString("member_id");
+
+				/* 2-1. 일정 일치 30점 = 요일 겹침 비율 × 시간 겹침 비율 */
+				double dayRate  = dayOverlap(rDay, rs.getString("day_bit"));
+				double timeRate = timeOverlap(rStart, rEnd, rs.getTime("start_time"), rs.getTime("end_time"));
+
+				/* 일정이 기준에 못 미치면 추천하지 않는다.
+				   예 : 야간 22~06 요청에 낮에만 일하는 09~18 돌보미
+				        → 시각이 한 분도 안 겹치므로 뺀다                  */
+				if (dayRate  < MIN_DAY_RATE)    continue;   // 요일이 절반도 안 맞음
+				if (timeRate < MIN_TIME_RATE)   continue;   // 시각이 절반도 안 겹침
+
+				double sched    = dayRate * timeRate;
+
+				/* 2-2. 업무 일치 25점 = 필요한 도움 중 가능한 항목의 비율 */
+				Vector<String> cTask = getCgvOption(con, cgvId, "TASK");
+				double task = ratio(rHelp, cTask);
+
+				/* 2-3. 상황 경험 15점 = 요청 상황 태그와 돌보미 경험 태그의 일치 정도 */
+				Vector<String> cExp = getCgvOption(con, cgvId, "EXP");
+				double expr = ratio(rTag, cExp);
+
+				/* 2-4. 평점 15점 — 후기가 없는 신규 돌보미는 중간값(3.0) */
+				double rating = (rs.getInt("review_count") > 0) ? rs.getDouble("avg_rating") : 3.0;
+				double rate   = rating / 5.0;
+
+				/* 2-5. 신뢰와 응답 15점 */
+				double grade  = gradeScore(rs.getString("match_grade"));
+				double resp   = rs.getInt("response_rate") / 100.0;
+				double trust  = (grade + resp) / 2.0;
+
+				int score = (int) Math.round(sched * 30 + task * 25 + expr * 15 + rate * 15 + trust * 15);
+
+				RecommendBean bean = new RecommendBean();
+				bean.setCaregiverId(cgvId);
+				bean.setScore(score);
+				bean.setReason(makeReason(sched, task, rTag, cExp, rs.getInt("review_count"), rating));
+				list.add(bean);
+			}
+			rs.close();
+			pstmt.close();
+
+			/* 3. 점수 순으로 정렬하여 상위 10명만 저장한다 */
+			list.sort((a, b) -> b.getScore() - a.getScore());
+
+			sql = "insert into recommend (direction, request_no, caregiver_id, score, reason) "
+			    + "values ('TO_CAREGIVER', ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			for (int i = 0; i < list.size() && i < 10; i++) {
+				pstmt.setInt(1, requestNo);
+				pstmt.setString(2, list.get(i).getCaregiverId());
+				pstmt.setInt(3, list.get(i).getScore());
+				pstmt.setString(4, list.get(i).getReason());
+				pstmt.executeUpdate();
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   요일 겹침 비율 — day_bit 는 월화수목금토일 순서의 7자리 문자열
+	   ───────────────────────────────────────────────────────────── */
+	private double dayOverlap(String rDay, String cDay) {
+		if (rDay == null || cDay == null) return 0;
+		int need = 0, both = 0;
+		for (int i = 0; i < 7; i++) {
+			if (rDay.charAt(i) == '1') {
+				need++;
+				if (cDay.charAt(i) == '1') both++;
+			}
+		}
+		return (need == 0) ? 1.0 : (double) both / need;
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   시간 겹침 비율 — 분으로 바꿔 계산한다.
+	   종료가 시작보다 이르면 자정을 넘은 것이므로 1,440분을 더한다(야간 돌봄).
+	   돌보미 구간을 하루 앞뒤로 밀어 세 번 비교해야 22:00~06:00 같은 경우가 맞는다.
+	   ───────────────────────────────────────────────────────────── */
+	private double timeOverlap(Time rs, Time re, Time cs, Time ce) {
+		if (rs == null || re == null || cs == null || ce == null) return 0;
+
+		int r1 = toMin(rs), r2 = toMin(re);
+		int c1 = toMin(cs), c2 = toMin(ce);
+		if (r2 <= r1) r2 += 1440;
+		if (c2 <= c1) c2 += 1440;
+
+		int both = overlap(r1, r2, c1, c2)
+		         + overlap(r1, r2, c1 + 1440, c2 + 1440)
+		         + overlap(r1, r2, c1 - 1440, c2 - 1440);
+
+		int need = r2 - r1;
+		return (need <= 0) ? 0 : Math.min(1.0, (double) both / need);
+	}
+
+	private int overlap(int a1, int a2, int b1, int b2) {
+		int v = Math.min(a2, b2) - Math.max(a1, b1);
+		return (v > 0) ? v : 0;
+	}
+
+	/** TIME 을 분으로 바꾼다. Time.getHours() 는 deprecated 라 문자열에서 읽는다 */
+	private int toMin(Time t) {
+		String s = t.toString();                       // "09:00:00"
+		int h = Integer.parseInt(s.substring(0, 2));
+		int m = Integer.parseInt(s.substring(3, 5));
+		return h * 60 + m;
+	}
+
+	/* 요청 항목 중 돌보미가 가진 항목의 비율 */
+	private double ratio(Vector<String> need, Vector<String> have) {
+		if (need == null || need.size() == 0) return 1.0;
+		int cnt = 0;
+		for (int i = 0; i < need.size(); i++) {
+			if (have.contains(need.get(i))) cnt++;
+		}
+		return (double) cnt / need.size();
+	}
+
+	private double gradeScore(String grade) {
+		if ("EXCELLENT".equals(grade)) return 1.0;
+		if ("NORMAL".equals(grade))    return 0.7;
+		if ("CAUTION".equals(grade))   return 0.3;
+		return 0.0;
+	}
+
+	/* 추천 이유 문장 — 점수 기여가 큰 항목만 적는다 */
+	private String makeReason(double sched, double task,
+	                          Vector<String> rTag, Vector<String> cExp,
+	                          int reviewCount, double rating) {
+		StringBuffer sb = new StringBuffer();
+		if (sched >= 0.99) sb.append("요청 일정과 모두 일치");
+		else if (sched >= 0.6) sb.append("일정 대부분 가능");
+
+		if (task >= 0.99) {
+			if (sb.length() > 0) sb.append(" · ");
+			sb.append("필요한 도움 모두 가능");
+		}
+		for (int i = 0; i < rTag.size(); i++) {
+			if (cExp.contains(rTag.get(i))) {
+				if (sb.length() > 0) sb.append(" · ");
+				sb.append(rTag.get(i)).append(" 돌봄 경험 있음");
+				break;
+			}
+		}
+		if (reviewCount > 0) {
+			if (sb.length() > 0) sb.append(" · ");
+			sb.append("평점 ").append(rating);
+		}
+		return sb.toString();
+	}
+
+	/* 요청서 선택 항목 */
+	private Vector<String> getOption(Connection con, int requestNo, String kind) throws Exception {
+		Vector<String> v = new Vector<String>();
+		String sql = "select code_value, tag_code from request_option where request_no=? and kind=?";
+		PreparedStatement p = con.prepareStatement(sql);
+		p.setInt(1, requestNo);
+		p.setString(2, kind);
+		ResultSet r = p.executeQuery();
+		while (r.next()) {
+			String val = "SITUATION".equals(kind) ? r.getString("tag_code") : r.getString("code_value");
+			if (val != null) v.add(val);
+		}
+		r.close();
+		p.close();
+		return v;
+	}
+
+	/* 돌보미 선택 항목 */
+	private Vector<String> getCgvOption(Connection con, String memberId, String kind) throws Exception {
+		Vector<String> v = new Vector<String>();
+		String sql = "select code_value, tag_code from caregiver_option where member_id=? and kind=?";
+		PreparedStatement p = con.prepareStatement(sql);
+		p.setString(1, memberId);
+		p.setString(2, kind);
+		ResultSet r = p.executeQuery();
+		while (r.next()) {
+			String val = "EXP".equals(kind) ? r.getString("tag_code") : r.getString("code_value");
+			if (val != null) v.add(val);
+		}
+		r.close();
+		p.close();
+		return v;
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   추천 목록 조회 — 화면 5 용 (MAT-05)
+
+	   getRecommend() 는 recommend 테이블만 읽으므로 점수와 이유밖에 없다.
+	   화면에는 이름·지역·경력·평점·금액도 나와야 하므로 여기서는
+	   member 와 caregiver 를 함께 읽는다.
+
+	   sort 는 화면 위쪽 탭에서 온다.
+	     score(기본) 점수 순 / star 평점 순 / pay 금액 낮은 순
+	   받은 값을 그대로 SQL 에 붙이면 안 되므로(SQL 삽입)
+	   아는 값일 때만 미리 정해 둔 문장으로 바꾼다.
+	   ───────────────────────────────────────────────────────────── */
+	public Vector<RecommendBean> listRecommend(int requestNo, String sort) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String order = null;
+		Vector<RecommendBean> vlist = new Vector<RecommendBean>();
+
+		/* 정해 둔 세 가지 말고는 전부 점수 순으로 본다 */
+		if ("star".equals(sort))     order = " order by c.avg_rating desc, r.score desc";
+		else if ("pay".equals(sort)) order = " order by c.pay asc, r.score desc";
+		else                         order = " order by r.score desc";
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rec_no, r.caregiver_id, r.score, r.reason,"
+			    + "       m.name, m.gu, m.match_grade,"
+			    + "       c.gender, c.age_range, c.career_year,"
+			    + "       c.avg_rating, c.review_count, c.pay, c.pay_nego, c.response_rate"
+			    + "  from recommend r, member m, caregiver c"
+			    + " where r.caregiver_id = m.member_id"
+			    + "   and r.caregiver_id = c.member_id"
+			    + "   and r.direction = 'TO_CAREGIVER'"
+			    + "   and r.request_no = ?"
+			    + order;
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				RecommendBean bean = new RecommendBean();
+				bean.setRecNo(rs.getInt("rec_no"));
+				bean.setCaregiverId(rs.getString("caregiver_id"));
+				bean.setScore(rs.getInt("score"));
+				bean.setReason(rs.getString("reason"));
+				/* 매칭이 확정되기 전에는 실명을 보여 주지 않는다.
+				   화면에서 실수로 내보내는 일이 없도록 여기서 미리 가린다. */
+				bean.setMaskName(maskName(rs.getString("name")));
+				bean.setGu(rs.getString("gu"));
+				bean.setMatchGrade(rs.getString("match_grade"));
+				bean.setGender(rs.getString("gender"));
+				bean.setAgeRange(rs.getString("age_range"));
+				bean.setCareerYear(rs.getInt("career_year"));
+				bean.setAvgRating(rs.getDouble("avg_rating"));
+				bean.setReviewCount(rs.getInt("review_count"));
+				bean.setPay(rs.getInt("pay"));
+				bean.setPayNego(rs.getString("pay_nego"));
+				bean.setResponseRate(rs.getInt("response_rate"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 이 요청서로 지금 문의 중인 돌보미 수. 한 요청서에 다섯 명까지 걸 수 있다.
+	 * 끝난 대화(CLOSED · REJECTED)는 세지 않는다.
+	 */
+	public int countLink(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from care_link"
+			    + " where request_no = ?"
+			    + "   and status in ('CHAT', 'OFFERED', 'ACCEPTED')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/**
+	 * 이름 가운데를 가린다. 김철수 → 김○○ / 남궁민수 → 남○○○ / 이하 → 이○
+	 */
+	private String maskName(String name) {
+		if (name == null || name.length() == 0) return "";
+		StringBuffer sb = new StringBuffer();
+		sb.append(name.charAt(0));
+		for (int i = 1; i < name.length(); i++) sb.append("○");
+		return sb.toString();
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   추천 결과 조회 (MAT-05)
+	   ───────────────────────────────────────────────────────────── */
+	public Vector<RecommendBean> getRecommend(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<RecommendBean> list = new Vector<RecommendBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select rec_no, caregiver_id, score, reason from recommend "
+			    + "where direction='TO_CAREGIVER' and request_no=? order by 3 desc";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				RecommendBean bean = new RecommendBean();
+				bean.setRecNo(rs.getInt("rec_no"));
+				bean.setCaregiverId(rs.getString("caregiver_id"));
+				bean.setScore(rs.getInt("score"));
+				bean.setReason(rs.getString("reason"));
+				list.add(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return list;
+	}
+}
