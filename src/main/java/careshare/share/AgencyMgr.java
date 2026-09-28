@@ -1,0 +1,561 @@
+package careshare.share;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.Vector;
+
+import careshare.common.DBConnectionMgr;
+
+public class AgencyMgr {
+	private DBConnectionMgr pool;
+	
+	public AgencyMgr() {
+		
+		
+		try {
+			pool = DBConnectionMgr.getInstance();
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+	
+	public AgencyBean getAgency(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency where agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+			
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+	
+	public void applyAgency(int agencyNo, String memberId, AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int updateCount = 0;
+		try {
+			con = pool.getConnection();
+			sql = "update agency "
+					+ "set member_id = ?, zipcode = ?, addr1 = ?, addr2 = ?, gu = ?, "
+					+ "phone = ?, open_time = ?, intro = ?, approve_status = ? "
+					+ "where agency_no = ? "
+					+ "and agency_type in (?, ?) "
+					+ "and member_id is null "
+					+ "and exists (select 1 from member "
+					+ "where member_id = ? and member_type = ? and status = ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.setString(2, bean.getZipcode());
+			pstmt.setString(3, bean.getAddr1());
+			pstmt.setString(4, bean.getAddr2());
+			pstmt.setString(5, bean.getGu());
+			pstmt.setString(6, bean.getPhone());
+			pstmt.setString(7, bean.getOpenTime());
+			pstmt.setString(8, bean.getIntro());
+			pstmt.setString(9, "PENDING");
+			pstmt.setInt(10, agencyNo);
+			pstmt.setString(11, "PUBLIC");
+			pstmt.setString(12, "BRANCH");
+			pstmt.setString(13, memberId);
+			pstmt.setString(14, "AGENCY");
+			pstmt.setString(15, "ACTIVE");
+			updateCount = pstmt.executeUpdate();
+
+			if(updateCount == 0) {
+				throw new IllegalStateException("이미 신청되었거나 선택할 수 없는 기관입니다.");
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("기관 신청을 처리하지 못했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/**
+	 * 화면에서 선택한 기관이 실제로 해당 유형이며 아직 다른 회원에게 배정되지 않았는지
+	 * 서버에서 다시 확인한다. option 값은 브라우저에서 바꿀 수 있으므로 화면 필터만 믿지 않는다.
+	 */
+	public AgencyBean getAvailableAgency(int agencyNo, String agencyType) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		if(!"PUBLIC".equals(agencyType) && !"BRANCH".equals(agencyType)) {
+			return null;
+		}
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency "
+					+ "where agency_no = ? "
+					+ "and agency_type = ? "
+					+ "and member_id is null";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, agencyType);
+			rs = pstmt.executeQuery();
+
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/** 일반 렌탈 업체는 사전 등록 행을 연결하지 않고 승인 대기 기관을 새로 만든다. */
+	public void insertRentalAgency(AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String normalizedBizNo = null;
+		int insertCount = 0;
+		try {
+			normalizedBizNo = bean.getBizNo() == null
+					? "" : bean.getBizNo().replaceAll("[^0-9]", "");
+			if(!normalizedBizNo.matches("[0-9]{10}")) {
+				throw new IllegalArgumentException("사업자등록번호는 숫자 10자리여야 합니다.");
+			}
+
+			con = pool.getConnection();
+			sql = "insert into agency "
+					+ "(member_id, agency_name, agency_type, biz_no, zipcode, addr1, addr2, "
+					+ "gu, phone, open_time, intro, approve_status) "
+					+ "select ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? "
+					+ "where not exists (select 1 from agency "
+					+ "where agency_type = ? and regexp_replace(biz_no, '[^0-9]', '') = ?) "
+					+ "and not exists (select 1 from agency where member_id = ?) "
+					+ "and exists (select 1 from member "
+					+ "where member_id = ? and member_type = ? and status = ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getMemberId());
+			pstmt.setString(2, bean.getAgencyName());
+			pstmt.setString(3, "RENTAL");
+			pstmt.setString(4, normalizedBizNo);
+			pstmt.setString(5, bean.getZipcode());
+			pstmt.setString(6, bean.getAddr1());
+			pstmt.setString(7, bean.getAddr2());
+			pstmt.setString(8, bean.getGu());
+			pstmt.setString(9, bean.getPhone());
+			pstmt.setString(10, bean.getOpenTime());
+			pstmt.setString(11, bean.getIntro());
+			pstmt.setString(12, "PENDING");
+			pstmt.setString(13, "RENTAL");
+			pstmt.setString(14, normalizedBizNo);
+			pstmt.setString(15, bean.getMemberId());
+			pstmt.setString(16, bean.getMemberId());
+			pstmt.setString(17, "AGENCY");
+			pstmt.setString(18, "ACTIVE");
+			insertCount = pstmt.executeUpdate();
+
+			if(insertCount == 0) {
+				throw new IllegalStateException("이미 신청된 회원이거나 사업자등록번호입니다.");
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("일반 렌탈 업체 신청을 저장하지 못했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/** 회원당 기관은 하나이므로 신청 성공 여부와 중복 신청을 이 조회로 확인한다. */
+	public AgencyBean getAgencyByMemberId(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency where member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("회원의 기관 신청 정보를 조회하지 못했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+	
+	public AgencyBean verifyBranch(int agencyNo, String agencyCode, String agencyName, String addr1) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		if(agencyCode == null || agencyName == null || addr1 == null) {
+			return null;
+		}
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency "
+					+ "where agency_no = ? "
+					+ "and agency_type = ? "
+					+ "and agency_code = ? "
+					+ "and agency_name = ? "
+					+ "and addr1 = ? "
+					+ "and member_id is null";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "BRANCH");
+			pstmt.setString(3, agencyCode.trim());
+			pstmt.setString(4, agencyName.trim());
+			pstmt.setString(5, addr1.trim());
+			rs = pstmt.executeQuery();
+			
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+	
+	public AgencyBean verifyPublic(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency "
+					+ "where agency_no = ? "
+					+ "and agency_type = ? "
+					+ "and member_id is null";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "PUBLIC");
+			rs = pstmt.executeQuery();
+			
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+	
+	public AgencyBean verifyRental(String bizNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		AgencyBean bean = null;
+		String normalizedBizNo = null;
+		normalizedBizNo = bizNo == null ? "" : bizNo.replaceAll("[^0-9]", "");
+		if(!normalizedBizNo.matches("[0-9]{10}")) {
+			return null;
+		}
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency "
+					+ "where regexp_replace(biz_no, '[^0-9]', '') = ? "
+					+ "and agency_type = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, normalizedBizNo);
+			pstmt.setString(2, "RENTAL");
+			rs = pstmt.executeQuery();
+			
+			if(rs.next()) {
+				bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+	
+	public Vector<AgencyBean> getPublicAgencyList() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+		try {
+			con = pool.getConnection();
+			/* 신청/승인/반려 이력이 있으면 member_id가 있으므로 선택 목록에서 제외한다. */
+			sql = "select * from agency where agency_type = ? and member_id is null order by 3";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "PUBLIC");
+			rs = pstmt.executeQuery();
+			
+			while(rs.next()) {
+				AgencyBean bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.add(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	public Vector<AgencyBean> getBranchAgencyList() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+		try {
+			con = pool.getConnection();
+			/* 신청/승인/반려 이력이 있으면 member_id가 있으므로 선택 목록에서 제외한다. */
+			sql = "select * from agency where agency_type = ? and member_id is null order by 3";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "BRANCH");
+			rs = pstmt.executeQuery();
+			
+			while(rs.next()) {
+				AgencyBean bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.add(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	public Vector<AgencyBean> getRentalAgencyList() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency where agency_type = ? and member_id is null order by 3";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "RENTAL");
+			rs = pstmt.executeQuery();
+			
+			while(rs.next()) {
+				AgencyBean bean = new AgencyBean();
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.add(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
