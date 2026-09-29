@@ -16,7 +16,29 @@ String readYn = request.getParameter("read");
 String loginId = (String) session.getAttribute("idKey");
 
 AlarmMgr amgr = new AlarmMgr();
-Vector<AlarmBean> alist = amgr.getAlarmList(loginId, type, readYn);
+
+int pageSize = 10;
+int nowPage = 1;
+
+String nowPageStr = request.getParameter("nowPage");
+
+if (nowPageStr != null && !nowPageStr.trim().isEmpty()) {
+    try {
+        nowPage = Integer.parseInt(nowPageStr);
+    } catch (NumberFormatException e) {
+        nowPage = 1;
+    }
+}
+
+int totalRecord = amgr.getAlarmCount(loginId, type, readYn);
+int totalPage = (int) Math.ceil((double) totalRecord / pageSize);
+
+if (nowPage < 1) nowPage = 1;
+if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
+
+int start = (nowPage - 1) * pageSize;
+
+Vector<AlarmBean> alist = amgr.getAlarmList(loginId, type, readYn, start, pageSize);
 int unreadCount = amgr.getUnreadCount(loginId);
 
 %>
@@ -117,7 +139,24 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 		%>
 	</div>
 
-	<div class="pager"><a class="on" href="#">1</a><a href="#">2</a><a href="#">다음</a></div>
+	<%if (totalPage > 0) {%>
+		<div class="pager">
+	    	<% if (nowPage > 1) { %>
+	        	<a href="?nowPage=<%=nowPage - 1%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">‹</a>
+	    	<% } %>
+	
+	    	<%for (int i = 1; i <= totalPage; i++) {%>
+	        	<a class="<%=nowPage == i ? "on" : ""%>"
+	           		href="?nowPage=<%=i%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">
+	            	<%=i%>
+	        	</a>
+	    	<%}%>
+	
+	    	<% if (nowPage < totalPage) { %>
+	        	<a href="?nowPage=<%=nowPage + 1%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">›</a>
+	    	<%}%>
+		</div>
+	<%}%>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
     반납 알림은 반납일 3일 전, 당일, 그리고 연체된 날에 자동으로 옵니다.

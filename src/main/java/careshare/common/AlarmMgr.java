@@ -38,13 +38,13 @@ public class AlarmMgr {
 	}
 	
 	/**
-	 * 회원의 알림 목록을 유형 및 읽음 여부에 따라 조회
+	 * 회원의 알림 목록을 페이징하여 조회
+	 * 알림 종류와 읽음 여부에 따라 조회
 	 */
-	public Vector<AlarmBean> getAlarmList(String memberId, String type, String readYn) {
+	public Vector<AlarmBean> getAlarmList(String memberId, String type, String readYn, int start, int pageSize) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
-
 		Vector<AlarmBean> vlist = new Vector<AlarmBean>();
 
 		try {
@@ -70,7 +70,8 @@ public class AlarmMgr {
 				sql.append("and read_yn = ? ");
 			}
 
-			sql.append("order by read_yn asc");
+			sql.append("order by read_yn asc, reg_date desc ");
+			sql.append("limit ?, ?");
 
 			pstmt = con.prepareStatement(sql.toString());
 
@@ -85,6 +86,9 @@ public class AlarmMgr {
 			if ("N".equals(readYn)) {
 				pstmt.setString(idx++, readYn);
 			}
+			
+			pstmt.setInt(idx++, start);
+			pstmt.setInt(idx, pageSize);
 
 			rs = pstmt.executeQuery();
 
@@ -218,4 +222,66 @@ public class AlarmMgr {
 		return bean;
 	}
 	
+	/**
+	 *  회원의 알림 개수 조회
+	 *  알림 종류와 읽음 여부에 따라 조회
+	 */
+	public int getAlarmCount(String memberId, String type, String readYn) {
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+
+	        String alarmKind = null;
+
+	        if ("CARE".equals(type)) {
+	            alarmKind = "MATCH";
+	        } else if ("SHARE".equals(type)) {
+	            alarmKind = "RENTAL";
+	        } else if ("COMM".equals(type)) {
+	            alarmKind = "BOARD";
+	        }
+
+	        StringBuilder sb = new StringBuilder();
+	        sb.append("select count(*) from alarm where member_id = ? ");
+
+	        if (alarmKind != null) {
+	            sb.append("and alarm_kind = ? ");
+	        }
+
+	        if ("N".equals(readYn)) {
+	            sb.append("and read_yn = ? ");
+	        }
+
+	        sql = sb.toString();
+	        pstmt = con.prepareStatement(sql);
+
+	        int idx = 1;
+
+	        pstmt.setString(idx++, memberId);
+
+	        if (alarmKind != null) {
+	            pstmt.setString(idx++, alarmKind);
+	        }
+
+	        if ("N".equals(readYn)) {
+	            pstmt.setString(idx, readYn);
+	        }
+
+	        rs = pstmt.executeQuery();
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
 }
