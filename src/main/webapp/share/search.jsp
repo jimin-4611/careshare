@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="java.util.Vector" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 10 · 물품 검색 결과      담당 : 쉐어 ①
@@ -11,10 +12,27 @@
 String keyword  = request.getParameter("keyword");
 String category = request.getParameter("category");
 String gu       = request.getParameter("gu");
+String[] agencyType = request.getParameterValues("agency_type");
+boolean benefitOnly = request.getParameter("benefit_only") != null;
+boolean availableOnly = request.getParameter("available_only") != null;
+String sort = request.getParameter("sort");
 if (keyword == null)  keyword = "";
 if (category == null) category = "";
 if (gu == null)       gu = (String)session.getAttribute("guKey");   // 활동 지역이 기본값
 if (gu == null)       gu = "";
+if (sort == null) sort = "";
+
+SearchMgr mgr = new SearchMgr();
+
+Vector<SearchBean> vlist = mgr.searchAgency(
+        keyword,
+        category,
+        gu,
+        agencyType,
+        benefitOnly,
+        availableOnly,
+        sort
+);
 
 /* TODO (쉐어 ①)
    SearchMgr mgr = new SearchMgr();
@@ -93,9 +111,11 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
       </svg>
-      <input type="text" name="keyword" value="휠체어" placeholder="품목명을 입력해주세요">
+      <input type="text" name="keyword" value="<%=keyword%>" placeholder="품목명을 입력해주세요">
       <button type="submit">검색</button>
     </form>
+    
+    <a href="<%=request.getContextPath()%>/member/agencyJoin.jsp">기관 등록</a>
   </div>
 </section>
 
@@ -103,7 +123,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
   <!-- ── 필터 ── -->
   <form class="filter-col" method="get" action="<%=request.getContextPath()%>/share/search.jsp" id="filterForm">
-    <input type="hidden" name="keyword" value="휠체어">
+    <input type="hidden" name="keyword" value="<%=keyword%>">
     <div class="card">
       <div class="filter-head">
         <h2>검색 조건</h2>
@@ -114,9 +134,18 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>분류</h3>
         <select name="category">
           <option value="">전체</option>
-          <option selected>어르신 복지용구</option>
-          <option>장애인 보조기기</option>
-          <option>영유아 용품</option>
+          <option value="어르신 복지용구"
+          	<%="어르신 복지용구".equals(category) ? "selected" : ""  %>>
+          	어르신 복지용구
+          </option>
+          <option value="장애인 보조기기"
+          	<%="장애인 보조기기".equals(category) ? "selected" : ""  %>>
+          	장애인 보조기기
+          </option>
+          <option value="영유아 용품"
+          <%="영유아 용품".equals(category) ? "selected" : ""  %>>
+          영유아 용품
+          </option>
         </select>
       </div>
 
@@ -124,11 +153,22 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>지역</h3>
         <select name="gu">
           <option value="">부산 전체</option>
-          <option selected>해운대구</option><option>수영구</option><option>남구</option>
-          <option>동래구</option><option>부산진구</option><option>연제구</option>
-          <option>금정구</option><option>북구</option><option>사상구</option>
-          <option>사하구</option><option>강서구</option><option>영도구</option>
-          <option>중구</option><option>동구</option><option>서구</option><option>기장군</option>
+          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> <!-- 이거 수정  -->
+          <option value="수영구"<%="수영구".equals(gu) ? "selected" : "" %>>수영구</option>
+          <option value="남구"<%="남구".equals(gu) ? "selected" : "" %>>남구</option>
+          <option value="동래구"<%="동래구".equals(gu) ? "selected" : "" %>>동래구</option>
+          <option value="부산진구"<%="부산진구".equals(gu) ? "selected" : "" %>>부산진구</option>
+          <option value="연제구"<%="연제구".equals(gu) ? "selected" : "" %>>연제구</option>
+          <option value="금정구"<%="금정구".equals(gu) ? "selected" : "" %>>금정구</option>
+          <option value="북구"<%="북구".equals(gu) ? "selected" : "" %>>북구</option>
+          <option value="사상구"<%="사상구".equals(gu) ? "selected" : "" %>>사상구</option>
+          <option value="사하구"<%="사하구".equals(gu) ? "selected" : "" %>>사하구</option>
+          <option value="강서구"<%="강서구".equals(gu) ? "selected" : "" %>>강서구</option>
+          <option value="영도구"<%="영도구".equals(gu) ? "selected" : "" %>>영도구</option>
+          <option value="중구"<%="중구".equals(gu) ? "selected" : "" %>>중구</option>
+          <option value="동구"<%="동구".equals(gu) ? "selected" : "" %>>동구</option>
+          <option value="서구"<%="서구".equals(gu) ? "selected" : "" %>>서구</option>
+          <option value="기장군"<%="기장군".equals(gu) ? "selected" : "" %>>기장군</option>
         </select>
       </div>
 
