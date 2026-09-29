@@ -695,13 +695,13 @@ JOIN LATERAL (SELECT concat(
             if(mod(crc32(concat('글쓴이유형',seq.i)),10) < 7, 300, 500))+1, 3,'0')) writer) w
 JOIN member m ON m.member_id = w.writer
 JOIN LATERAL (SELECT * FROM (
-  SELECT 'QUESTION' cat,'치매 초기 어머니, 낮에 혼자 두어도 될까요' title,
+  SELECT 'QNA' cat,'치매 초기 어머니, 낮에 혼자 두어도 될까요' title,
          '두 달 전에 치매 초기 진단을 받으셨습니다. 아직 일상생활은 하시는데 가스불을 깜빡하신 적이 있어 걱정입니다.' body, 1 n UNION ALL
-  SELECT 'QUESTION','전동 침대 대여 기간은 보통 얼마로 하나요',
+  SELECT 'QNA','전동 침대 대여 기간은 보통 얼마로 하나요',
          '어머니가 거동이 불편해지셔서 전동 침대를 알아보고 있습니다. 처음이라 기간을 어떻게 잡아야 할지 모르겠습니다.', 2 UNION ALL
-  SELECT 'QUESTION','장기요양등급 신청은 어디서 하나요',
+  SELECT 'QNA','장기요양등급 신청은 어디서 하나요',
          '아버지가 최근에 많이 약해지셔서 등급 신청을 해 보려고 합니다. 절차를 아시는 분 계실까요.', 3 UNION ALL
-  SELECT 'QUESTION','돌보미 분께 식사를 차려 드려야 하나요',
+  SELECT 'QNA','돌보미 분께 식사를 차려 드려야 하나요',
          '처음 돌봄을 맡기게 되었는데 이런 것도 여쭤봐야 하나 싶어 글 올립니다.', 4 UNION ALL
   SELECT 'INFO','휠체어 고를 때 확인하면 좋은 것 세 가지',
          '여러 번 빌려 보면서 알게 된 점을 적습니다. 첫째 좌석 폭, 둘째 무게, 셋째 접었을 때 크기입니다.', 5 UNION ALL
@@ -736,7 +736,7 @@ SELECT board_no, tag_code FROM (
   WHERE mod(crc32(concat('글태그',g.tag_code,'_',b.board_no)),100) < 14
 ) t WHERE rn <= 3;
 
--- 답변 (QUESTION 글에 주로 달린다)
+-- 답변 (QNA 글에 주로 달린다)
 INSERT INTO answer (board_no, member_id, content, reg_date)
 SELECT b.board_no,
        concat(elt(mod(crc32(concat('답변자유형',n.k,'_',b.board_no)),10)+1,'usr','usr','usr','usr','cgv','cgv','cgv','cgv','cgv','cgv'),
@@ -755,7 +755,7 @@ SELECT b.board_no,
 FROM board b
 JOIN (SELECT 1 k UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) n
 WHERE mod(crc32(concat('답변여부',n.k,'_',b.board_no)),100)
-      < if(b.category='QUESTION', 55, 22);
+      < if(b.category='QNA', 55, 22);
 
 -- 채택된 답변 : 질문 글의 절반 정도가 채택한다
 UPDATE board b
@@ -763,7 +763,7 @@ JOIN (SELECT board_no, answer_no,
              row_number() OVER (PARTITION BY board_no ORDER BY answer_no) rn
       FROM answer) a ON a.board_no = b.board_no AND a.rn = 1
 SET b.pick_answer_no = a.answer_no
-WHERE b.category='QUESTION' AND mod(crc32(concat('채택여부',b.board_no)),10) < 5;
+WHERE b.category='QNA' AND mod(crc32(concat('채택여부',b.board_no)),10) < 5;
 
 UPDATE answer a JOIN board b ON b.pick_answer_no = a.answer_no SET a.pick_yn = 'Y';
 
@@ -824,14 +824,66 @@ FROM caregiver c
 WHERE c.approve_status='APPROVED' AND c.active_yn='Y'
   AND mod(crc32(concat('공고여부',c.member_id)),10) < 4;
 
--- 알림 설정 (회원이 어떤 알림을 받을지)
-INSERT INTO member_option (member_id, kind, code_value, alarm_yn)
-SELECT m.member_id, 'ALARM', a.code,
-       if(mod(crc32(concat('알림설정',a.n,'_',m.member_id)),10) < 8,'Y','N')
+-- ════════ 회원 선택 항목 ════════
+--   설계서(table.sql)에 적힌 종류는 두 가지뿐이다.
+--     TARGET        돌봄이 필요한 분 (code_value 에 SENIOR/DISABLED/INFANT/ETC)
+--     INTEREST_TAG  관심 태그 (tag_code, 태그별 알림은 alarm_yn)
+--   종류별 알림 켜고 끄기(MATCH/CHAT/RENTAL/BOARD)는 설계에 없다. 넣지 않는다.
+
+-- ── TARGET : 보호자가 가입할 때 고른 돌봄 대상 (MEM-01 · MEM-06)
+--   커뮤니티 홈의 맞춤 글(CMU-01)과 돌봄 찾기 홈의 맞춤 돌보미(MAT-15)가 이 값을 읽는다.
+--   한 사람이 여러 분을 돌볼 수 있으므로 여러 줄이 될 수 있다.
+INSERT INTO member_option (member_id, kind, code_value)
+SELECT m.member_id, 'TARGET', t.code
+FROM (SELECT member_id, cast(substring(member_id,4) AS unsigned) i
+      FROM member WHERE member_type = 'USER' AND member_id LIKE 'usr%') m
+CROSS JOIN (SELECT 1 n,'SENIOR' code, 70 rate UNION ALL
+            SELECT 2,'DISABLED', 18 UNION ALL
+            SELECT 3,'INFANT',   16 UNION ALL
+            SELECT 4,'ETC',       6) t
+WHERE mod(crc32(concat('내대상',t.n,'_',m.i)),100) < t.rate;
+
+-- 하나도 안 걸린 사람은 어르신으로 채운다. 대상이 비면 맞춤 글이 안 나온다.
+INSERT INTO member_option (member_id, kind, code_value)
+SELECT m.member_id, 'TARGET', 'SENIOR'
 FROM member m
-CROSS JOIN (SELECT 1 n,'MATCH' code UNION ALL SELECT 2,'CHAT' UNION ALL
-            SELECT 3,'RENTAL' UNION ALL SELECT 4,'BOARD') a
-WHERE m.member_type IN ('USER','CAREGIVER');
+WHERE m.member_type = 'USER' AND m.member_id LIKE 'usr%'
+  AND NOT EXISTS (SELECT 1 FROM member_option o
+                  WHERE o.member_id = m.member_id AND o.kind = 'TARGET');
+
+-- '그 밖' 을 고른 사람은 직접 적은 말을 함께 둔다 (점수 계산에는 쓰지 않는다)
+UPDATE member_option
+   SET etc_text = elt(mod(crc32(concat('기타대상',member_id)),4)+1,
+         '몸이 편찮으신 시어머니', '수술 뒤 회복 중인 남편',
+         '혼자 계시는 이웃 어르신', '거동이 불편한 형')
+ WHERE kind = 'TARGET' AND code_value = 'ETC';
+
+-- 발표용 aaa — 요청서가 어르신 돌봄이므로 대상도 어르신으로 둔다
+INSERT INTO member_option (member_id, kind, code_value) VALUES
+('aaa', 'TARGET', 'SENIOR');
+
+-- ── INTEREST_TAG : 관심 태그. 새 글이 올라오면 알림을 받는다 (MYP-08)
+--   마이페이지에서 최대 세 개까지 고를 수 있으므로 여기서도 세 개를 넘기지 않는다.
+--   알림은 열에 일곱만 켜 둔다. 모두 켜 두면 화면이 한쪽으로 치우쳐 보인다.
+INSERT INTO member_option (member_id, kind, tag_code, alarm_yn)
+SELECT member_id, 'INTEREST_TAG', tag_code, alarm_yn FROM (
+  SELECT m.member_id, g.tag_code,
+         if(mod(crc32(concat('태그알림',g.tag_code,'_',m.member_id)),10) < 7,'Y','N') alarm_yn,
+         row_number() OVER (PARTITION BY m.member_id
+                            ORDER BY mod(crc32(concat('관심순',g.tag_code,'_',m.member_id)),1000)) rn
+  FROM member m
+  JOIN tag g ON g.tag_kind = 'SITUATION' AND g.use_yn = 'Y'
+  WHERE m.member_type IN ('USER','CAREGIVER')
+    AND m.member_id NOT IN ('aaa','bbb')
+    AND mod(crc32(concat('관심여부',g.tag_code,'_',m.member_id)),100) < 16
+) t WHERE rn <= 3;
+
+-- 발표용 두 계정은 요청서·경험과 맞물리게 직접 둔다
+INSERT INTO member_option (member_id, kind, tag_code, alarm_yn) VALUES
+('aaa','INTEREST_TAG','S01','Y'),   -- 치매 초기
+('aaa','INTEREST_TAG','S03','Y'),   -- 퇴원 후 회복기
+('bbb','INTEREST_TAG','S01','Y'),
+('bbb','INTEREST_TAG','S02','N');   -- 거동 불편
 
 -- 알림
 INSERT INTO alarm (member_id, alarm_kind, content, link_url, read_yn, reg_date)

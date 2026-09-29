@@ -153,7 +153,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>지역</h3>
         <select name="gu">
           <option value="">부산 전체</option>
-          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> 
+          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> <!-- 이거 수정  -->
           <option value="수영구"<%="수영구".equals(gu) ? "selected" : "" %>>수영구</option>
           <option value="남구"<%="남구".equals(gu) ? "selected" : "" %>>남구</option>
           <option value="동래구"<%="동래구".equals(gu) ? "selected" : "" %>>동래구</option>
@@ -174,9 +174,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
       <div class="fgroup">
         <h3>기관 유형</h3>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="PUBLIC" checked>공공기관<span class="cnt">3</span></label>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="BRANCH" checked>공단 지정 사업소<span class="cnt">4</span></label>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="RENTAL" checked>일반 렌탈 업체<span class="cnt">1</span></label>
+        <label class="fcheck"><input type="checkbox" name="agency_type" value="PUBLIC" checked>공공기관</label>
+        <label class="fcheck"><input type="checkbox" name="agency_type" value="BRANCH" checked>공단 지정 사업소</label>
+        <label class="fcheck"><input type="checkbox" name="agency_type" value="RENTAL" checked>일반 렌탈 업체</label>
       </div>
 
       <div class="fgroup">
@@ -191,11 +191,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
   <div class="result-col">
 
     <div class="result-head">
-      <h2>해운대구 · 휠체어 <b>8곳</b></h2>
-      <select class="sort" name="sort" onchange="this.form && this.form.submit()">
-        <option>대여 가능 수량순</option>
-        <option>최저 대여료순</option>
-        <option>후기 많은순</option>
+      <h2><%= "".equals(gu) ? "부산 전체" : gu %><%= "".equals(keyword) ? "" : " · " + keyword %> <b><%= vlist.size() %>곳</b></h2>
+      <select class="sort" name="sort" form="filterForm" onchange="document.getElementById('filterForm').submit()">
+        <option value="available" <%= "available".equals(sort) ? "selected" : "" %>>대여 가능 수량순</option>
+        <option value="fee"       <%= "fee".equals(sort)       ? "selected" : "" %>>최저 대여료순</option>
       </select>
     </div>
 
@@ -206,126 +205,70 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </svg>
       장기요양등급 보유로 등록되어 있어 <b>급여 적용 기관</b>을 먼저 보여드리고 있어요.
     </div>
+	
+	<%
+	for(int i = 0; i < vlist.size(); i++){
+		SearchBean bean = vlist.get(i);
+	%>
+	
+	<a class = "agency" 
+		  href ="agencyDetail.jsp?agency_no=<%=bean.getAgencyNo()%>">
+	 <div class="body">
+	
+	        <div class="line1">
+	            <h3><%=bean.getAgencyName()%></h3>
+	            <%
+	            if("PUBLIC".equals(bean.getAgencyType())){
+	            %>
+	            	<span class = "tagmini t-public">공공기관</span>
+	            <% 
+	            } else if ("BRANCH".equals(bean.getAgencyType())){
+	            %>
+	            	<span class = "tagmini t- branch">공단 지정</span>
+	            <%} else if ("RENTAL".equals(bean.getAgencyType())){%>
+	            	<span class = "tagmini t-rental">일반 업체</span>
+	            <%}%>
+	            
+	            <%
+	            if("Y".equals(bean.getBenefitYn())) {
+	            %>
+					<span class = "tagmini t-benefit">급여 적용</span>
+				<%} %>	            
+	            
+	        </div>
+	
+	        <div class="addr">
+	            <%=bean.getAddress()%>
+	        </div>
+	
+	        <div class="stat">
+	            <span>
+	                대여 가능
+	                <b><%=bean.getAvailableCnt()%>대</b>
+	                / 보유 <%=bean.getTotalCnt()%>대
+	            </span>
+	        </div>
+	
+	    </div>
+	
+	    <div class="right">
+	        <div class="fee">
+	            <small>최저 대여료</small>
+	            월 <%=String.format("%,d", bean.getMinFee())%>원
+	        </div>
+	
+	        <span class="go">상세 보기 ›</span>
+	    </div>
+	</a>
+	<% } %>
 
-    <!-- 결과 1 -->
-    <a class="agency" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?no=1">
-      <div class="thumb">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="8" cy="18" r="3.6"/><circle cx="18.6" cy="18" r="2.2"/>
-          <path d="M8 18V6h2.7l3.2 8.4h4.7"/><path d="M5.8 6h4.2"/>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="line1">
-          <h3>해운대구 노인복지용구 지원센터</h3>
-          <span class="tagmini t-branch">공단 지정</span>
-          <span class="tagmini t-benefit">급여 적용</span>
-        </div>
-        <div class="addr">부산 해운대구 좌동순환로 · 평일 09:00~18:00</div>
-        <div class="stat">
-          <span>대여 가능 <b>5대</b> / 보유 7대</span>
-          <span>후기 24</span>
-          <span>평균 만족도 4.7</span>
-        </div>
-      </div>
-      <div class="right">
-        <div class="fee"><small>최저 대여료</small>월 22,000원</div>
-        <span class="go">상세 보기 ›</span>
-      </div>
-    </a>
-
-    <!-- 결과 2 -->
-    <a class="agency" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?no=2">
-      <div class="thumb">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="8" cy="18" r="3.6"/><circle cx="18.6" cy="18" r="2.2"/>
-          <path d="M8 18V6h2.7l3.2 8.4h4.7"/><path d="M5.8 6h4.2"/>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="line1">
-          <h3>해운대구보건소 복지용구 대여소</h3>
-          <span class="tagmini t-public">공공기관</span>
-          <span class="tagmini t-benefit">급여 적용</span>
-        </div>
-        <div class="addr">부산 해운대구 세실로 · 평일 09:00~17:00</div>
-        <div class="stat">
-          <span>대여 가능 <b>3대</b> / 보유 6대</span>
-          <span>후기 18</span>
-          <span>평균 만족도 4.5</span>
-        </div>
-      </div>
-      <div class="right">
-        <div class="fee"><small>최저 대여료</small>무료</div>
-        <span class="go">상세 보기 ›</span>
-      </div>
-    </a>
-
-    <!-- 결과 3 -->
-    <a class="agency" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?no=3">
-      <div class="thumb">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="8" cy="18" r="3.6"/><circle cx="18.6" cy="18" r="2.2"/>
-          <path d="M8 18V6h2.7l3.2 8.4h4.7"/><path d="M5.8 6h4.2"/>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="line1">
-          <h3>우동 실버케어 복지용구</h3>
-          <span class="tagmini t-branch">공단 지정</span>
-        </div>
-        <div class="addr">부산 해운대구 우동1로 · 평일 10:00~19:00, 토 10:00~14:00</div>
-        <div class="stat">
-          <span>대여 가능 <b>2대</b> / 보유 4대</span>
-          <span>후기 11</span>
-          <span>평균 만족도 4.2</span>
-        </div>
-      </div>
-      <div class="right">
-        <div class="fee"><small>최저 대여료</small>월 28,000원</div>
-        <span class="go">상세 보기 ›</span>
-      </div>
-    </a>
-
-    <!-- 결과 4 -->
-    <a class="agency" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?no=4">
-      <div class="thumb">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="8" cy="18" r="3.6"/><circle cx="18.6" cy="18" r="2.2"/>
-          <path d="M8 18V6h2.7l3.2 8.4h4.7"/><path d="M5.8 6h4.2"/>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="line1">
-          <h3>메디케어 렌탈 해운대점</h3>
-          <span class="tagmini t-rental">일반 업체</span>
-        </div>
-        <div class="addr">부산 해운대구 반송로 · 연중무휴 09:00~20:00</div>
-        <div class="stat">
-          <span>대여 가능 <b>4대</b> / 보유 9대</span>
-          <span>후기 7</span>
-          <span>평균 만족도 4.0</span>
-        </div>
-      </div>
-      <div class="right">
-        <div class="fee"><small>최저 대여료</small>월 35,000원</div>
-        <span class="go">상세 보기 ›</span>
-      </div>
-    </a>
-
-    <div class="pager">
-      <a href="#">이전</a>
-      <a class="on" href="#">1</a>
-      <a href="#">2</a>
-      <a href="#">다음</a>
-    </div>
-
-    <!-- 결과가 없을 때 (SCH-01 조건 완화 안내) — JSP에서 분기
+<%  if (vlist.size() == 0) { %>
+    <%-- 결과가 없을 때 무엇을 풀면 되는지 알려 준다 (SCH-01) --%>
     <div class="empty">
       <p>조건에 맞는 기관이 없어요.</p>
       <span>지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.</span>
     </div>
-    -->
+<%  } %>
   </div>
 </main>
 

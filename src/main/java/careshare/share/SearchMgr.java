@@ -43,7 +43,7 @@ public class SearchMgr {
 					+ "a.agency_name, "
 					+ "a.agency_type, "
 					+ "CONCAT(IFNULL(a.addr1, ''), ' ', IFNULL(a.addr2, '')) AS address, "
-					+ "a.benefit_Yn, "
+					+ "p.benefit_yn, "                 // benefit_yn 은 product 컬럼이다
 					+ "COUNT(CASE WHEN i.status = 'AVAILABLE' THEN 1 END) AS available_cnt, " 
 					+ "COUNT(i.item_no) AS total_cnt, " 
 					+ "MIN(p.rent_fee) AS min_fee  " 
@@ -51,8 +51,8 @@ public class SearchMgr {
 					+ "JOIN product p ON a.agency_no = p.agency_no " 
 					+ "JOIN item i ON p.product_no = i.product_no " 
 					+ "WHERE p.item_name LIKE ? "
-					+ "AND (? = ' ' OR p.category = ?) "
-					+ "AND (? = ' ' OR a.gu = ?) "
+					+ "AND (? = '' OR p.category = ?) "          // 고르지 않으면 전체
+					+ "AND (? = '' OR a.gu = ?) "                // 고르지 않으면 전체
 					+ "AND("
 					+ "? = 0 "
 					+ "OR a.agency_type = ? "
@@ -60,9 +60,13 @@ public class SearchMgr {
 					+ "OR a.agency_type = ?"
 					+ ")"
 					+ "AND (? = 0 OR p.benefit_yn = 'Y') "
-					+ "GROUP BY a.agency_no, a.agency_name, a.agency_type, " 
-					+ ",a.address, p.benefit_yn "
-					+ "HAVING COUNT(CASE WHEN i.status = 'AVAILABLE' THEN 1 END) > 0";
+					+ "GROUP BY a.agency_no, a.agency_name, a.agency_type, "
+					+ "address, p.benefit_yn "
+					;
+			/* "지금 대여 가능한 곳만" 을 껐을 때도 늘 걸려 있어서 조건을 켜고 끌 수 없었다 */
+			if (availablOnly) {
+				sql += "HAVING COUNT(CASE WHEN i.status = 'AVAILABLE' THEN 1 END) > 0 ";
+			}
 					if ("fee".equals(sort)) {
 					    sql += "ORDER BY min_fee ASC";
 					} else if ("available".equals(sort)) {
@@ -93,6 +97,9 @@ public class SearchMgr {
 			pstmt.setString(7, type1);
 			pstmt.setString(8, type2);
 			pstmt.setString(9, type3);
+			/* 열 번째 물음표(급여 적용만 보기)를 채우지 않아
+			   "No value specified for parameter 10" 이 나고 목록이 늘 비어 있었다. */
+			pstmt.setInt(10, benefitOnly ? 1 : 0);
 			
 			rs = pstmt.executeQuery();
 

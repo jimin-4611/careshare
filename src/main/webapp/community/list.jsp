@@ -53,7 +53,7 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">커뮤니티 &nbsp;›&nbsp;
-      <b><%= "QUESTION".equals(cat) ? "질문"
+      <b><%= "QNA".equals(cat) ? "질문"
            : "STORY".equals(cat)    ? "겪은 이야기"
            : "INFO".equals(cat)     ? "정보"
            : "REVIEW".equals(cat)   ? "물품 후기" : "전체 글" %></b></div>

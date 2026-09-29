@@ -12,7 +12,7 @@ if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getCo
 String boardNo = request.getParameter("board_no");
 boolean isEdit = (boardNo != null && !"".equals(boardNo));
 String cat = request.getParameter("cat");
-if (cat == null) cat = "QUESTION";
+if (cat == null) cat = "QNA";
 /* TODO (쉐어 ②)
    if (isEdit) { BoardBean b = mgr.getBoard(...); 값 채우기 }
    TagMgr tMgr = new TagMgr();
@@ -49,7 +49,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2>어떤 글인가요<span class="req">*</span></h2>
     <div class="seg">
-      <label><input type="radio" name="category" value="QUESTION" <%= "QUESTION".equals(cat)?"checked":"" %>><span>질문</span></label>
+      <label><input type="radio" name="category" value="QNA" <%= "QNA".equals(cat)?"checked":"" %>><span>질문</span></label>
       <label><input type="radio" name="category" value="STORY"    <%= "STORY".equals(cat)?"checked":"" %>><span>겪은 이야기</span></label>
       <label><input type="radio" name="category" value="INFO"     <%= "INFO".equals(cat)?"checked":"" %>><span>정보</span></label>
       <label><input type="radio" name="category" value="REVIEW"   <%= "REVIEW".equals(cat)?"checked":"" %>><span>물품 후기</span></label>
