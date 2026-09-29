@@ -52,12 +52,23 @@ bean.setGu(gu);
 
 mgr.insertMember(bean);
 
-/* 알림 받을 항목처럼 여러 줄짜리 값은 member_option 에 따로 넣는다 */
-mgr.insertOption(memberId, "ALARM", request.getParameterValues("alarm"));
-
 /* 보호자가 고른 돌봄 대상 (MEM-06) */
 if ("USER".equals(type)) {
 	mgr.saveTarget(memberId, request.getParameterValues("target"), request.getParameter("target_etc"));
+}
+
+/* 돌보미·기관은 가입하자마자 등록 화면(3 · 13)으로 이어진다.
+   두 화면 모두 로그인이 필요하므로 여기서 바로 로그인시켜 둔다.
+   (로그인시키지 않으면 등록 화면이 로그인 화면으로 되돌려 보낸다)
+   세션 이름은 loginProc.jsp 와 똑같이 맞춘다. */
+if ("CAREGIVER".equals(type) || "AGENCY".equals(type)) {
+	MemberBean me = mgr.getMember(memberId);
+	if (me != null) {
+		session.setAttribute("idKey",   me.getMemberId());
+		session.setAttribute("typeKey", me.getMemberType());
+		session.setAttribute("nameKey", me.getName());
+		session.setAttribute("guKey",   me.getGu());
+	}
 }
 
 /* 유형에 따라 다음 화면이 다르다 */

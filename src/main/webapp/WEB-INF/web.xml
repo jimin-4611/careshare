@@ -17,4 +17,20 @@
 	  붙어 있어서 여기에 따로 적지 않아도 된다.
 	-->
 
+	<!--
+	  JSP 파일을 읽을 때 쓸 문자셋.
+
+	  <%@ include file="..." %> 로 붙는 조각(.jspf)은 붙이는 쪽의
+	  pageEncoding 을 따라가지 않는다. 톰캣이 그 파일을 따로 읽는데,
+	  조각에는 page 선언이 없으므로 여기에 적어 두지 않으면
+	  ISO-8859-1 로 읽어 한글이 깨진다.
+	-->
+	<jsp-config>
+		<jsp-property-group>
+			<url-pattern>*.jsp</url-pattern>
+			<url-pattern>*.jspf</url-pattern>
+			<page-encoding>UTF-8</page-encoding>
+		</jsp-property-group>
+	</jsp-config>
+
 </web-app>
