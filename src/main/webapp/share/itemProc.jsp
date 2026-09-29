@@ -143,9 +143,7 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
 /* ═══════════════════════════════════════
    신규 등록
    ═══════════════════════════════════════ */
-
 } else {
-
     int quantity = 0;
 
     try {
@@ -170,13 +168,11 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     }
 
     for (int i = 0; i < quantity; i++) {
-
         ItemBean bean = new ItemBean();
-
         bean.setProductNo(productNo);
 
         /* 관리번호 자동 부여 */
-        // bean.setMgmtNo(imgr.getNextMgmtNo());
+        bean.setMgmtNo(imgr.getNextMgmtNo(productNo));
 
         bean.setGrade(grade);
 
@@ -188,7 +184,6 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
         imgr.insertItem(bean);
     }
 }
-
 
 /* 처리 완료 후 해당 제품의 실물 목록으로 이동 */
 response.sendRedirect(

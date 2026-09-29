@@ -234,7 +234,7 @@ function previewImage(input) {
 						class="photo-file"
 						accept="image/*" 
 						onchange="previewImage(this)"
-						<%=isEdit ? "" : "required"%>>
+						<%-- <%=isEdit ? "" : "required"%> --%>>
 				</div>
 
 				<!-- 실물 정보 -->

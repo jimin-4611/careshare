@@ -50,7 +50,7 @@
 	    if (productNoStr != null && !productNoStr.trim().equals("")) {
 	        productNo = Integer.parseInt(productNoStr);
 	    }
-	
+
 	    rentFee = Integer.parseInt(rentFeeStr);
 	
 	    if (maxDaysStr != null && !maxDaysStr.trim().equals("")) {
@@ -87,7 +87,6 @@
 	
 	/* 등록 / 수정 */
 	if (productNo > 0) {
-	
 	    ProductBean pBean = pmgr.getProduct(productNo);
 	
 	    /* 존재하지 않거나 다른 기관의 제품이면 수정 불가 */
@@ -95,13 +94,9 @@
 	        response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 	        return;
 	    }
-	
 	    pmgr.updateProduct(bean);
-	
 	} else {
-	
 	    pmgr.insertProduct(bean);
 	}
-	
 	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 %>

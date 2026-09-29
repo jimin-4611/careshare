@@ -282,13 +282,17 @@ if(selProductNo != 0){
 						String status = "";
 						if ("AVAILABLE".equals(item.getStatus())) {
 							status = "대여 가능";
-						} else if ("RENTED".equals(item.getStatus())) {
+						} else if ("RESERVED".equals(item.getStatus())) {
+							status = "예약 중";
+						}else if ("RENTED".equals(item.getStatus())) {
 							status = "대여 중";
-						} else if ("CHECKING".equals(item.getStatus())) {
+						}else if ("CHECKING".equals(item.getStatus())) {
 							status = "점검 중";
 						} else if ("REPAIR".equals(item.getStatus())) {
 							status = "수리 중";
-						} else {
+						}else if ("DISCARDED".equals(item.getStatus())) {
+							status = "폐기"; 
+						}else {
 							status = item.getStatus();
 						}
 						
