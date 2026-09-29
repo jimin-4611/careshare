@@ -1,3 +1,6 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- 이 줄이 없으면 톰캣이 이 조각을 ISO-8859-1 로 읽어 한글이 깨진다.
+     include 되는 조각은 붙이는 쪽의 인코딩을 따라가지 않는다. --%>
 <%--
   게시글 목록 줄 — 커뮤니티 홈(화면 17)이 세 번 쓴다.   담당 : 케어 ① (팀장)
 
@@ -26,10 +29,10 @@
 		for (int r = 0; r < rowList.size(); r++) {
 			BoardBean bb = rowList.get(r);
 			String cat = bb.getCategory();
-			String catName = "QUESTION".equals(cat) ? "ì§ë¬¸"
-			               : "STORY".equals(cat)    ? "ê²ªì ì´ì¼ê¸°"
-			               : "INFO".equals(cat)     ? "ì ë³´"
-			               : "REVIEW".equals(cat)   ? "ë¬¼í íê¸°" : cat;
+			String catName = "QNA".equals(cat) ? "질문"
+			               : "STORY".equals(cat)    ? "겪은 이야기"
+			               : "INFO".equals(cat)     ? "정보"
+			               : "REVIEW".equals(cat)   ? "물품 후기" : cat;
 			String day = bb.getRegDate() == null ? "" : bb.getRegDate().substring(0, 10);
 %>
           <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= bb.getBoardNo() %>">

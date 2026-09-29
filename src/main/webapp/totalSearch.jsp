@@ -171,7 +171,7 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
      for (int i = 0; i < boards.size(); i++) {
          BoardBean b = boards.get(i);
          String c = b.getCategory();
-         String cName = "QUESTION".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
+         String cName = "QNA".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
                       : "INFO".equals(c) ? "정보" : "REVIEW".equals(c) ? "물품 후기" : c; %>
       <a class="row" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= b.getBoardNo() %>">
         <span class="t">

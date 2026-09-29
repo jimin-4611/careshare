@@ -40,6 +40,23 @@ MemberMgr  mMgr = new MemberMgr();
 MemberBean me   = mMgr.getMember((String) session.getAttribute("idKey"));
 String myGu = (me == null || me.getGu() == null) ? "" : me.getGu();
 
+/* 마이페이지의 돌봄 프로필에 적어 둔 대상을 기본으로 골라 둔다 (MEM-06).
+   여러 분을 돌보는 사람은 대상을 여러 개 골라 두었을 수 있는데, 요청서는 한 분씩
+   내는 것이므로 첫 번째만 쓴다. 다른 대상이면 화면에서 눌러 바꾸면 된다. */
+String myTarget    = "";
+String myTargetEtc = "";
+Vector<MemberOptionBean> myTargets =
+        mMgr.getOption((String) session.getAttribute("idKey"), "TARGET");
+if (myTargets.size() > 0) {
+	myTarget    = myTargets.get(0).getCodeValue() == null ? "" : myTargets.get(0).getCodeValue();
+	myTargetEtc = myTargets.get(0).getEtcText()   == null ? "" : myTargets.get(0).getEtcText();
+}
+/* 화면의 data-value 는 사람이 읽는 말이라 코드에서 되돌려 준다 */
+String myTargetName = "SENIOR".equals(myTarget)   ? "어르신"
+                    : "DISABLED".equals(myTarget) ? "장애 가족"
+                    : "INFANT".equals(myTarget)   ? "영유아·아동"
+                    : "ETC".equals(myTarget)      ? "기타" : "";
+
 /* ── 고치기 ── 본인의 모집 중 요청서만 고칠 수 있다 */
 RequestMgr      rMgr    = new RequestMgr();
 CareRequestBean edit    = null;
@@ -338,17 +355,13 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
           </div>
         </div>
 
-        <label class="title" style="margin-top:18px">확정된 상황 태그</label>
-        <select id="manualTag" style="margin-bottom:12px">
-          <option value="">목록에서 직접 추가하기</option>
-          <% for (int i = 0; i < tagList.size(); i++) {
-                 TagBean tg = tagList.get(i); %>
-          <option value="<%= tg.getTagCode() %>"><%= tg.getTagName() %></option>
-          <% } %>
-        </select>
-        <div class="confirmed-tags" id="confirmedTags" style="margin-top:0">
-          <span class="empty">아직 확정된 태그가 없어요.</span>
+        <label class="title" style="margin-top:18px">목록에서 고르기</label>
+        <p class="hint" style="margin:-4px 0 10px">고르신 대상에 맞는 태그만 보여드립니다. 눌러서 넣고 빼실 수 있어요. 넣은 태그에는 <b>✓</b> 가 붙습니다.</p>
+        <div class="tag-suggest-list" id="manualTagList" style="margin-bottom:18px">
+          <span class="sb-empty">먼저 위에서 돌봄 대상을 골라 주세요.</span>
         </div>
+
+
       </div>
     </div>
 
@@ -462,7 +475,8 @@ const AGE_OPTIONS = {
 
 /* ---------- 상황 설명 → 상황 태그 자동 제안용 단어 사전 ----------
    tag 테이블의 keywords 를 그대로 내려받은 것이다 (ADM-06 에서 관리자가 고친다).
-   code 가 DB 에 저장할 값이고, tag 는 화면에 보이는 이름이다. */
+   code 가 DB 에 저장할 값이고, tag 는 화면에 보이는 이름이다.
+   target 은 그 태그가 어느 대상의 것인지다. 비어 있으면 대상을 가리지 않는다. */
 const TAG_DICTIONARY = [
 <%
   for (int i = 0; i < tagList.size(); i++) {
@@ -476,7 +490,8 @@ const TAG_DICTIONARY = [
           sbw.append("'").append(ws[k].trim()).append("'");
       }
 %>
-  { code:'<%= tg.getTagCode() %>', tag:'<%= tg.getTagName() %>', words:[<%= sbw.toString() %>] },
+  { code:'<%= tg.getTagCode() %>', tag:'<%= tg.getTagName() %>',
+    target:'<%= tg.getTargetType() == null ? "" : tg.getTargetType() %>',    words:[<%= sbw.toString() %>] },
 <% } %>
 ];
 
@@ -508,6 +523,7 @@ targetGroup.addEventListener('click', e=>{
 
   // 필요한 도움 옵션 갱신
   renderHelpOptions(state.target);
+  renderManualTags();          // 상황 태그도 그 대상에 맞는 것만 다시 그린다
   updateSummary();
 });
 
@@ -612,7 +628,6 @@ document.getElementById('amountInput').addEventListener('input', updateSummary);
 /* ---------- 5. 상황 설명 + 자동 태그 제안 (MAT-02) ---------- */
 const situationText = document.getElementById('situationText');
 const suggestList = document.getElementById('suggestList');
-const confirmedTagsEl = document.getElementById('confirmedTags');
 
 situationText.addEventListener('input', ()=>{
   const text = situationText.value;
@@ -646,23 +661,13 @@ suggestList.addEventListener('click', e=>{
   situationText.dispatchEvent(new Event('input'));
 });
 
+/* 고른 태그가 바뀌면 화면을 맞춘다.
+   따로 "확정된 태그" 상자를 두지 않는다. 목록 칩에 ✓ 가 붙고 오른쪽 요약에도 나오므로
+   자리만 차지하고, 태그가 없을 때와 있을 때 높이가 달라져 화면이 흔들렸다. */
 function renderConfirmedTags(){
-  if(state.confirmedTags.size === 0){
-    confirmedTagsEl.innerHTML = '<span class="empty">아직 확정된 태그가 없어요.</span>';
-  }else{
-    confirmedTagsEl.innerHTML = [...state.confirmedTags].map(([code, name])=>
-      `<span class="ctag">${name}<button data-code="${code}" aria-label="태그 삭제">×</button></span>`
-    ).join('');
-  }
+  renderManualTags();
   updateSummary();
 }
-confirmedTagsEl.addEventListener('click', e=>{
-  const btn = e.target.closest('button'); if(!btn) return;
-  state.confirmedTags.delete(btn.dataset.code);
-  renderConfirmedTags();
-  situationText.dispatchEvent(new Event('input'));
-});
-
 /* ---------- 6. 제안 받기 토글 (MAT-14) ---------- */
 const offerToggle = document.getElementById('offerToggle');
 let offerOn = true;
@@ -720,16 +725,38 @@ function syncEndDate(){
   if(one) document.getElementById('endDate').value = '';
 }
 
-/* 목록에서 상황 태그 직접 추가 (MAT-02) */
-document.getElementById('manualTag').addEventListener('change', e=>{
-  const v = e.target.value;                                   // 태그 코드
-  const name = e.target.options[e.target.selectedIndex].text;  // 화면에 보일 이름
-  if(v && !state.confirmedTags.has(v)){
-    state.confirmedTags.set(v, name);
-    renderConfirmedTags();
-    situationText.dispatchEvent(new Event('input'));
+/* 목록에서 상황 태그 직접 고르기 (MAT-02)
+   상황 태그가 열아홉 개나 되어 드롭다운에서 하나하나 찾기 번거로웠다.
+   고른 대상의 태그만 남기면 어르신 열한 개, 아이 일곱 개로 줄어든다.
+   target 이 비어 있는 태그(야간 돌봄 · 주말 돌봄 · 응급 상황 대비)는 늘 함께 나온다. */
+const manualTagList = document.getElementById('manualTagList');
+
+function renderManualTags(){
+  const code = TARGET_CODE[state.target] || '';
+  if(!code){
+    manualTagList.innerHTML = '<span class="sb-empty">먼저 위에서 돌봄 대상을 골라 주세요.</span>';
+    return;
   }
-  e.target.value = '';
+  const list = TAG_DICTIONARY.filter(d => !d.target || d.target === code);
+  if(list.length === 0){
+    manualTagList.innerHTML = '<span class="sb-empty">이 대상에 등록된 상황 태그가 없어요.</span>';
+    return;
+  }
+  manualTagList.innerHTML = list.map(d=>{
+    const added = state.confirmedTags.has(d.code);
+    return `<span class="tag-pill ${added?'added':''}" data-code="${d.code}" data-tag="${d.tag}">
+      <span class="plus">${added?'✓':'+'}</span>${d.tag}
+    </span>`;
+  }).join('');
+}
+
+manualTagList.addEventListener('click', e=>{
+  const el = e.target.closest('.tag-pill'); if(!el) return;
+  const code = el.dataset.code;
+  if(state.confirmedTags.has(code)) state.confirmedTags.delete(code);
+  else                              state.confirmedTags.set(code, el.dataset.tag);
+  renderConfirmedTags();
+  situationText.dispatchEvent(new Event('input'));
 });
 
 /* 필수 항목 확인 후 전송 */
@@ -824,7 +851,21 @@ state.gu = document.getElementById('guSel').value;
 
   if (E.offer === 'N') offerToggle.click();
 })();
+
+<% } else if (!"".equals(myTargetName)) { %>
+/* ---------- 새 요청서 : 돌봄 프로필의 대상을 미리 골라 둔다 (MEM-06) ---------- */
+/* 클래스만 붙이지 않고 실제로 눌러야 연령대·필요한 도움·상황 태그 목록이
+   그 대상에 맞게 함께 만들어진다. 고치기(fillEdit)와 같은 방식이다. */
+(function fillMyTarget(){
+  const el = [...targetGroup.children].find(c => c.dataset.value === '<%= js(myTargetName) %>');
+  if (!el) return;
+  el.click();
+  const etc = '<%= js(myTargetEtc) %>';
+  if (etc) { document.getElementById('targetEtc').value = etc; state.targetEtc = etc; }
+})();
+
 <% } %>
+renderManualTags();
 updateSummary();
 </script>
 

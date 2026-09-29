@@ -327,7 +327,7 @@ CREATE TABLE `rental` (
   `user_phone` VARCHAR(20) NULL  COMMENT '실제 사용자 연락처',
   `grade_agree_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양등급 정보 전달 동의 Y/N',
   `request_memo` VARCHAR(300) NULL  COMMENT '요청사항',
-  `status` VARCHAR(10) NOT NULL DEFAULT 'REQUESTED'  COMMENT 'REQUESTED / APPROVED / REJECTED / CANCELED / RENTED / OVERDU',
+  `status` VARCHAR(10) NOT NULL DEFAULT 'REQUESTED'  COMMENT 'REQUESTED / APPROVED / REJECTED / CANCELED / RENTED / RETURNED / OVERDUE',
   `reject_reason` VARCHAR(200) NULL  COMMENT '거절 사유 (RNT-03)',
   `rent_date` DATETIME NULL  COMMENT '수령 처리 일시',
   `return_date` DATETIME NULL  COMMENT '반납 처리 일시',
