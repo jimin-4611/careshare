@@ -52,9 +52,6 @@ bean.setGu(gu);
 
 mgr.insertMember(bean);
 
-/* 알림 받을 항목처럼 여러 줄짜리 값은 member_option 에 따로 넣는다 */
-mgr.insertOption(memberId, "ALARM", request.getParameterValues("alarm"));
-
 /* 보호자가 고른 돌봄 대상 (MEM-06) */
 if ("USER".equals(type)) {
 	mgr.saveTarget(memberId, request.getParameterValues("target"), request.getParameter("target_etc"));

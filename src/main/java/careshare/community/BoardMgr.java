@@ -15,7 +15,7 @@ import careshare.common.DBConnectionMgr;
  * 이 클래스에 이어 붙인다. 같은 board 테이블을 쓰므로 클래스를 따로 만들지 않는다.
  *
  * 게시판 분류는 시연 데이터(sql/data.sql)와 같은 값을 쓴다.
- *   QUESTION 질문 / STORY 겪은 이야기 / INFO 정보 / REVIEW 물품 후기
+ *   QNA 질문 / STORY 겪은 이야기 / INFO 정보 / REVIEW 물품 후기
  * 신고로 가려진 글(status = HIDDEN)은 남의 목록에는 나오지 않는다.
  */
 public class BoardMgr {
@@ -115,7 +115,7 @@ public class BoardMgr {
 			con = pool.getConnection();
 			sql = LIST_SQL
 			    + " where b.status != 'HIDDEN'"
-			    + "   and b.category = 'QUESTION'"
+			    + "   and b.category = 'QNA'"
 			    + "   and b.pick_answer_no is null"
 			    + " order by 12, 9 desc"
 			    + " limit ?";
