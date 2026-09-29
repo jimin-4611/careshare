@@ -3,6 +3,8 @@ package careshare.share;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
@@ -13,8 +15,41 @@ public class ProductMgr {
 	public ProductMgr() {
 		pool = DBConnectionMgr.getInstance();
 	}
+	
+	/**
+	 * 기간 회원의 member_id를 이용하여 agency_no를 조회
+	 * 제품 등록 및 기간별 제품 조회 시 사용
+	 */
+	public int getAgencyNo(String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int agencyNo = 0;
 
-	// 기관별 제품 목록 조회
+	    try {
+	        con = pool.getConnection();
+	        sql = "select agency_no from agency where member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, memberId);
+
+	        rs = pstmt.executeQuery();
+	        if (rs.next()) {
+	            agencyNo = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return agencyNo;
+	}
+	
+	/**
+	 * 해당 기관에 등록된 전체 제품 목록을 조회
+	 * 최신 등록 제품부터 조회
+	 */
 	public Vector<ProductBean> getProductList(int agencyNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -57,7 +92,70 @@ public class ProductMgr {
 		return vlist;
 	}
 
-	// 제품 상세 보기
+	/**
+	 * 해당 기관의 제품을 카테고리별로 조회
+	 * category가 비어 있으면 전체 제품을 조회
+	 */
+	public Vector<ProductBean> getProductList(int agencyNo, String category){
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    Vector<ProductBean> vlist = new Vector<ProductBean>();
+
+	    try {
+	        con = pool.getConnection();
+
+	        sql = "select * from product where agency_no = ? ";
+
+	        if (category != null && !category.equals("")) {
+	            sql += "and category = ? ";
+	        }
+
+	        sql += "order by 1 desc";
+
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+
+	        if (category != null && !category.equals("")) {
+	            pstmt.setString(2, category);
+	        }
+
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            ProductBean bean = new ProductBean();
+
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setAgencyNo(rs.getInt("agency_no"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setItemName(rs.getString("item_name"));
+	            bean.setMaker(rs.getString("maker"));
+	            bean.setModelName(rs.getString("model_name"));
+	            bean.setSpec(rs.getString("spec"));
+	            bean.setRentFee(rs.getInt("rent_fee"));
+	            bean.setMaxDays(rs.getInt("max_days"));
+	            bean.setBenefitYn(rs.getString("benefit_yn"));
+	            bean.setAvgSatisfaction(rs.getDouble("avg_satisfaction"));
+	            bean.setRentalCount(rs.getInt("rental_count"));
+	            bean.setRegDate(rs.getString("reg_date"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * product_no를 이용하여 제품 상세 정보를 조회
+	 * 제품 수정 화면에서 기존 정보를 불러올 때 사용
+	 */
 	public ProductBean getProduct(int productNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -98,36 +196,61 @@ public class ProductMgr {
 		return bean;
 	}
 
-	// 제품 입력
-	public void insertProduct(ProductBean bean) {
+	/**
+	 * 새로운 제품 정보를 product 테이블에 등록
+	 * 등록 후 생성된 product_no는 제품 사진을 upload_file과 연결할 때 사용
+	 */
+	public int insertProduct(ProductBean bean) {
 		Connection con = null;
-		PreparedStatement pstmt = null;
-		String sql = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int productNo = 0;
 
-		try {
-			con = pool.getConnection();
-			sql = "insert into product (agency_no, category, item_name, maker, model_name, spec, rent_fee, max_days, benefit_yn) "
-					+ "values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setInt(1, bean.getAgencyNo());
-			pstmt.setString(2, bean.getCategory());
-			pstmt.setString(3, bean.getItemName());
-			pstmt.setString(4, bean.getMaker());
-			pstmt.setString(5, bean.getModelName());
-			pstmt.setString(6, bean.getSpec());
-			pstmt.setInt(7, bean.getRentFee());
-			pstmt.setInt(8, bean.getMaxDays());
-			pstmt.setString(9, bean.getBenefitYn());
-			pstmt.executeUpdate();
+	    try {
+	        con = pool.getConnection();
 
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt);
-		}
+	        sql = "insert into product "
+	            + "(agency_no, category, item_name, maker, model_name, spec, "
+	            + "rent_fee, max_days, benefit_yn) "
+	            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+	        pstmt = con.prepareStatement(
+	            sql,
+	            PreparedStatement.RETURN_GENERATED_KEYS
+	        );
+
+	        pstmt.setInt(1, bean.getAgencyNo());
+	        pstmt.setString(2, bean.getCategory());
+	        pstmt.setString(3, bean.getItemName());
+	        pstmt.setString(4, bean.getMaker());
+	        pstmt.setString(5, bean.getModelName());
+	        pstmt.setString(6, bean.getSpec());
+	        pstmt.setInt(7, bean.getRentFee());
+	        pstmt.setInt(8, bean.getMaxDays());
+	        pstmt.setString(9, bean.getBenefitYn());
+
+	        pstmt.executeUpdate();
+
+	        rs = pstmt.getGeneratedKeys();
+
+	        if (rs.next()) {
+	            productNo = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+
+	    return productNo;
 	}
 
-	// 제품 수정
+	/**
+	 * 등록된 제품 정보를 수정
+	 * product_no와 agency_no가 모두 일치하는 제품을 수정
+	 */
 	public void updateProduct(ProductBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -157,7 +280,16 @@ public class ProductMgr {
 		}
 	}
 	
-	// 요약
+	/**
+	 * 기관의 제품 및 실물 현황을 조회
+	 * 
+	 * 반환 배열 구성
+	 * [0]: 등록 제품 수
+	 * [1]: 전체 실물 수
+	 * [2]: 대여 가능 수
+	 * [3]: 대여 중 수
+	 * [4]: 점검, 수리 중 수
+	 */
 	public int[] getSummary(int agencyNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -193,5 +325,157 @@ public class ProductMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return sum;
+	}
+
+	/**
+	 * 기관이 등록한 제품의 카테고리별 개수를 조회한다.
+	 * DB에 저장된 카테고리를 기준으로 동적으로 집계한다.
+	 */
+	public Map<String, Integer> getCategoryCount(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Map<String, Integer> categoryCount = new HashMap<String, Integer>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select category, count(*) from product where agency_no = ? group by category order by category";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            categoryCount.put(
+	                rs.getString("category"),
+	                rs.getInt(2)
+	            );
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return categoryCount;
+	}
+
+	/**
+	 * 기관의 제품 개수를 조회
+	 * category가 비어 있으면 전체 제품 개수를 조회
+	 */
+	public int getProductCount(int agencyNo, String category) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from product where agency_no = ? ";
+	        if (category != null && !category.equals("")) {
+	            sql += "and category = ?";
+	        }
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        if (category != null && !category.equals("")) {
+	            pstmt.setString(2, category);
+	        }
+
+	        rs = pstmt.executeQuery();
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * product 테이블에 등록된 카테고리 목록을 조회
+	 * 중복된 카테고리는 제외하고 카테고리명 순으로 반환
+	 * 제품 등록 화면의 카테고리 선택 목록에서 사용
+	 */
+	public Vector<String> getCategoryList() {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    Vector<String> vlist = new Vector<String>();
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select distinct category from product order by category";
+	        pstmt = con.prepareStatement(sql);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            vlist.add(rs.getString("category"));
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 기관의 제품 목록을 페이징하여 조회
+	 * category가 비어 있으면 전체 제품을 대상으로 조회
+	 */
+	public Vector<ProductBean> getProductList(int agencyNo, String category, int start, int pageSize) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<ProductBean> vlist = new Vector<ProductBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select * from product where agency_no = ? ";
+	        if (category != null && !category.equals("")) {
+	            sql += "and category = ? ";
+	        }
+	        sql += "order by 1 desc limit ?, ?";
+	        pstmt = con.prepareStatement(sql);
+
+	        int idx = 1;
+	        pstmt.setInt(idx++, agencyNo);
+	        if (category != null && !category.equals("")) {
+	            pstmt.setString(idx++, category);
+	        }
+	        pstmt.setInt(idx++, start);
+	        pstmt.setInt(idx, pageSize);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            ProductBean bean = new ProductBean();
+
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setAgencyNo(rs.getInt("agency_no"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setItemName(rs.getString("item_name"));
+	            bean.setMaker(rs.getString("maker"));
+	            bean.setModelName(rs.getString("model_name"));
+	            bean.setSpec(rs.getString("spec"));
+	            bean.setRentFee(rs.getInt("rent_fee"));
+	            bean.setMaxDays(rs.getInt("max_days"));
+	            bean.setBenefitYn(rs.getString("benefit_yn"));
+	            bean.setAvgSatisfaction(rs.getDouble("avg_satisfaction"));
+	            bean.setRentalCount(rs.getInt("rental_count"));
+	            bean.setRegDate(rs.getString("reg_date"));
+
+	            vlist.add(bean);
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
 	}
 }

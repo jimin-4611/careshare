@@ -14,7 +14,45 @@ public class ItemMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
-	// 개별 실물 목록 조회
+	/**
+	 * 실물 번호로 개별 실물 정보를 조회한다.
+	 */
+	public ItemBean getItem(int itemNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    ItemBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select * from item where item_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, itemNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new ItemBean();
+
+	            bean.setItemNo(rs.getInt("item_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setMgmtNo(rs.getString("mgmt_no"));
+	            bean.setGrade(rs.getString("grade"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setLastCleanDate(rs.getString("last_clean_date"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 제품 번호에 해당하는 개별 실물 목록을 조회
+	 */
 	public Vector<ItemBean> getItemList(int productNo){
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -51,7 +89,39 @@ public class ItemMgr {
 		return vlist;
 	}
 	
-	// 실물 추가
+	/**
+	 * 제품의 전체 보유 수량과 대여 가능한 수량을 조회
+	 */
+	public int[] getItemCount(int productNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int[] count = new int[2];
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*), sum(case when status = 'AVAILABLE' then 1 else 0 end) from item where product_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+	        
+	        if (rs.next()) {
+	            count[0] = rs.getInt(1);
+	            count[1] = rs.getInt(2);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 새로운 개별 실물 정보를 등록
+	 */
 	public void insertItem(ItemBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -76,7 +146,9 @@ public class ItemMgr {
 		}
 	}
 	
-	// 실물 수정
+	/**
+	 * 등록된 개별 실물 정보를 수정
+	 */
 	public void updateItem(ItemBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -98,5 +170,36 @@ public class ItemMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+
+	/**
+	 * 대여 중인 실물의 대여자, 반납 예정일, 대여 번호를 조회
+	 */
+	public String[] getRentalInfo(int itemNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    String[] info = new String[3];
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select user_name, due_date, rental_no from rental where item_no = ? "
+	            + "and status in ('RENTED', 'OVERDUE') order by 3 desc";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, itemNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            info[0] = rs.getString(1);
+	            info[1] = rs.getString(2);
+	            info[2] = rs.getString(3);
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return info;
 	}
 }

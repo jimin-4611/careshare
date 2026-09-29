@@ -1,0 +1,371 @@
+<%@ page contentType="text/html; charset=UTF-8"%>
+<%@ page import="careshare.share.*"%>
+
+<%
+/* ════════════════════════════════════════════════════════════════
+실물 등록 / 수정
+신규 등록 : itemForm.jsp?product_no=제품번호
+실물 수정 : itemForm.jsp?no=실물번호
+════════════════════════════════════════════════════════════════ */
+
+request.setCharacterEncoding("UTF-8");
+
+request.setAttribute("menu", "share");
+request.setAttribute("title", "실물 등록");
+
+if (session.getAttribute("idKey") == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	return;
+}
+
+ItemMgr imgr = new ItemMgr();
+ProductMgr pmgr = new ProductMgr();
+
+int itemNo = 0;
+
+try {
+	itemNo = Integer.parseInt(request.getParameter("no"));
+} catch (Exception e) {
+	itemNo = 0;
+}
+
+ItemBean item = null;
+
+if (itemNo > 0) {
+	item = imgr.getItem(itemNo);
+}
+
+boolean isEdit = (item != null);
+
+int productNo = 0;
+
+if (isEdit) {
+	productNo = item.getProductNo();
+} else {
+	try {
+		productNo = Integer.parseInt(request.getParameter("product_no"));
+	} catch (Exception e) {
+		productNo = 0;
+	}
+}
+
+ProductBean product = null;
+
+if (productNo > 0) {
+	product = pmgr.getProduct(productNo);
+}
+%>
+
+<%@ include file="/inc/top.jsp"%>
+
+<script>
+/* 선택한 실물 사진 미리보기 */
+function previewImage(input) {
+	const preview = document.getElementById("photoPreview");
+
+	if (input.files && input.files[0]) {
+		const reader = new FileReader();
+
+		reader.onload = function(e) {
+			preview.innerHTML =
+				'<img src="' + e.target.result + '" alt="실물 사진">';
+		};
+
+		reader.readAsDataURL(input.files[0]);
+	} else {
+		preview.innerHTML = "실물 사진";
+	}
+}
+</script>
+
+<style>
+.product-form {
+	max-width: 900px;
+	margin: 35px auto 60px;
+}
+
+.form-box {
+	border: 1px solid #dfe7e5;
+	border-radius: 16px;
+	background: #fff;
+	padding: 35px 40px;
+	display: flex;
+	gap: 45px;
+	align-items: flex-start;
+}
+
+/* 왼쪽 사진 영역 */
+.photo-area {
+	width: 230px;
+	flex: none;
+}
+
+.photo-box {
+	width: 230px;
+	height: 230px;
+	border: 1px solid #ccd8d5;
+	border-radius: 14px;
+	background: #f7faf9;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #8a9694;
+	font-size: 14px;
+	overflow: hidden;
+}
+
+.photo-box img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.photo-file {
+	margin-top: 12px;
+	width: 100%;
+	font-size: 13px;
+}
+
+/* 오른쪽 입력 영역 */
+.form-area {
+	flex: 1;
+}
+
+.form-row {
+	margin-bottom: 18px;
+}
+
+.form-row label {
+	display: block;
+	margin-bottom: 7px;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.form-row input[type="text"], .form-row input[type="number"], .form-row input[type="date"],
+	.form-row select {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 11px 12px;
+	border: 1px solid #d5dfdd;
+	border-radius: 9px;
+	font-size: 14px;
+	background: #fff;
+}
+
+.form-row input:focus, .form-row select:focus {
+	outline: none;
+	border-color: var(--mint-dark);
+}
+
+.form-row input[readonly] {
+	background: #f7faf9;
+}
+
+.radio-box {
+	display: flex;
+	gap: 22px;
+	align-items: center;
+}
+
+.radio-box label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0;
+	font-weight: 400;
+}
+
+/* 도움말 */
+.form-help {
+	margin-top: 7px;
+	font-size: 12px;
+	color: var(--sub);
+}
+
+/* 버튼 */
+.form-action {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 30px;
+}
+</style>
+
+<section class="page-head">
+	<div class="page-head-inner">
+		<div style="flex: 1">
+			<div class="crumb">
+				물품 관리 &nbsp;›&nbsp; <b><%=isEdit ? "실물 수정" : "실물 등록"%></b>
+			</div>
+			<h1><%=isEdit ? "실물 수정" : "실물 등록"%></h1>
+			<p>
+				<%=isEdit
+					? "등록된 실물의 상태와 정보를 수정합니다."
+					: "제품에 속한 실물을 등록합니다. 같은 상태의 실물은 한 번에 여러 대 등록할 수 있습니다."
+				%>
+			</p>
+		</div>
+	</div>
+</section>
+
+<main class="wrap">
+	<div class="product-form">
+		<form method="post" enctype="multipart/form-data">
+			<input type="hidden" name="product_no" value="<%=productNo%>">
+			<% if (isEdit) { %>
+				<input type="hidden" name="item_no" value="<%=item.getItemNo()%>">
+			<% } else { %>
+				<input type="hidden" name="status" value="AVAILABLE">
+			<% } %>
+
+			<div class="form-box">
+
+				<!-- 실물 사진 -->
+				<div class="photo-area">
+					<div class="photo-box" id="photoPreview">실물 사진</div>
+					<input type="file" 
+						name="photo" 
+						id="photo" 
+						class="photo-file"
+						accept="image/*" 
+						onchange="previewImage(this)"
+						<%=isEdit ? "" : "required"%>>
+				</div>
+
+				<!-- 실물 정보 -->
+				<div class="form-area">
+					<!-- 제품 -->
+					<div class="form-row">
+						<label for="productName">제품</label>
+						<% if (product != null) { %>
+						<input type="text" id="productName"
+							value="<%=product.getItemName()%><%
+									   if (product.getModelName() != null && !product.getModelName().equals("")) {
+										   out.print(" · " + product.getModelName());
+									   }
+								   %>"
+							readonly>
+						<% } else { %>
+						<input type="text" 
+							id="productName" 
+							value="제품 정보를 확인할 수 없습니다."
+							readonly>
+						<% } %>
+					</div>
+
+					<% if (isEdit) { %>
+						<!-- 관리번호 -->
+						<div class="form-row">
+							<label for="mgmtNo">관리번호</label> 
+							<input type="text" id="mgmtNo"
+								name="mgmt_no" 
+								value="<%=item.getMgmtNo()%>"  
+								readonly>
+							<div class="form-help">관리번호는 변경할 수 없습니다.</div>
+						</div>
+					<% } else { %>
+						<!-- 등록 수량 -->
+						<div class="form-row">
+							<label for="quantity">등록 수량</label> 
+							<input type="number"
+								id="quantity" 
+								name="quantity" 
+								value="1" 
+								min="1" 
+								required>
+							<div class="form-help">같은 상태 등급의 실물을 한 번에 등록합니다.</div>
+						</div>
+					<% } %>
+
+					<!-- 상태 등급 -->
+					<div class="form-row">
+						<label>상태 등급</label>
+						<div class="radio-box">
+							<label> 
+							<input type="radio" name="grade" value="H"
+								<%=isEdit && "H".equals(item.getGrade()) ? "checked" : ""%> required> 
+								상
+							</label> 
+							<label> 
+							<input type="radio" name="grade" value="M"
+								<%=isEdit && "M".equals(item.getGrade()) ? "checked" : ""%>>
+								중
+							</label> 
+							<label> 
+							<input type="radio" name="grade" value="L"
+								<%=isEdit && "L".equals(item.getGrade()) ? "checked" : ""%>>
+								하
+							</label>
+						</div>
+					</div>
+
+					<% if (isEdit) { %>
+						<!-- 현재 상태 -->
+						<div class="form-row">
+							<label for="status">현재 상태</label> 
+							<select id="status" name="status" required>
+								<option value="AVAILABLE"
+									<%="AVAILABLE".equals(item.getStatus()) ? "selected" : ""%>>
+									대여 가능
+								</option>
+	
+								<option value="RESERVED"
+									<%="RESERVED".equals(item.getStatus()) ? "selected" : ""%>>
+									예약됨
+								</option>
+	
+								<option value="RENTED"
+									<%="RENTED".equals(item.getStatus()) ? "selected" : ""%>>
+									대여 중
+								</option>
+	
+								<option value="CHECKING"
+									<%="CHECKING".equals(item.getStatus()) ? "selected" : ""%>>
+									점검·소독 중
+								</option>
+	
+								<option value="REPAIR"
+									<%="REPAIR".equals(item.getStatus()) ? "selected" : ""%>>
+									수리 중
+								</option>
+	
+								<option value="DISCARDED"
+									<%="DISCARDED".equals(item.getStatus()) ? "selected" : ""%>>
+									폐기
+								</option>
+							</select>
+						</div>
+					<% } %>
+
+					<!-- 최근 소독일 -->
+					<div class="form-row">
+						<label for="lastCleanDate">최근 소독일</label> 
+						<input type="date"
+							id="lastCleanDate" 
+							name="last_clean_date"
+							value="<%=isEdit && item.getLastCleanDate() != null ? item.getLastCleanDate() : ""%>">
+					</div>
+
+					<% if (!isEdit) { %>
+						<div class="notice-line">
+							관리번호는 등록 시 자동으로 부여되며, 등록된 실물은 대여 가능 상태로 시작합니다.
+						</div>
+					<% } %>
+
+					<!-- 버튼 -->
+					<div class="form-action">
+						<a class="btn btn-ghost"
+							href="<%=request.getContextPath()%>/share/itemList.jsp?sel=<%=productNo%>">
+							취소 </a>
+						<button type="submit" class="btn btn-primary">
+							<%=isEdit ? "수정" : "실물 등록"%>
+						</button>
+					</div>
+				</div>
+			</div>
+		</form>
+	</div>
+</main>
+
+<%@ include file="/inc/bottom.jsp"%>
