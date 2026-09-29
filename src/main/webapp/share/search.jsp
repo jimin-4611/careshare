@@ -153,7 +153,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>지역</h3>
         <select name="gu">
           <option value="">부산 전체</option>
-          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> <!-- 이거 수정  -->
+          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> 
           <option value="수영구"<%="수영구".equals(gu) ? "selected" : "" %>>수영구</option>
           <option value="남구"<%="남구".equals(gu) ? "selected" : "" %>>남구</option>
           <option value="동래구"<%="동래구".equals(gu) ? "selected" : "" %>>동래구</option>
