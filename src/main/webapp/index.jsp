@@ -405,7 +405,7 @@ body.as-caregiver nav a.for-caregiver,
       <div class="community-col">
         <h3>질문과 답변</h3>
         <p>궁금한 내용을 질문하고 다른 이용자의 답변을 받아보세요.</p>
-        <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION">질문 보기 ›</a>
+        <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=QNA">질문 보기 ›</a>
       </div>
     </div>
   </section>

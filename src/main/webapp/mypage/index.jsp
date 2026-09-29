@@ -497,7 +497,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
      for (int i = 0; i < posts.size(); i++) {
          BoardBean b = posts.get(i);
          String c = b.getCategory();
-         String cName = "QUESTION".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
+         String cName = "QNA".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
                       : "INFO".equals(c) ? "정보" : "REVIEW".equals(c) ? "물품 후기" : c;
          boolean hidden = "HIDDEN".equals(b.getStatus());
 %>

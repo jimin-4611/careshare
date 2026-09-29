@@ -1,3 +1,7 @@
+<%@page import="careshare.common.MemberBean"%>
+<%@page import="careshare.common.MemberMgr"%>
+<%@page import="careshare.common.TagBean"%>
+<%@page import="careshare.common.TagMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
@@ -18,10 +22,16 @@ if (session.getAttribute("idKey") == null) {
 	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
 	return;
 }
-/* TODO (케어 ②)
-   TagMgr tMgr = new TagMgr();
-   Vector<TagBean> sitTags = tMgr.listTag("SITUATION");   // 상황 태그 (관리자가 등록한 것만)
-*/
+// TODO (케어 ②)
+TagMgr tMgr = new TagMgr();
+Vector<TagBean> sitTags = tMgr.listTag("SITUATION");   // 상황 태그 (관리자가 등록한 것만)
+
+MemberMgr mMgr = new MemberMgr(); 
+MemberBean mBean = mMgr.getMember((String)session.getAttribute("idKey"));  
+if (mBean == null) {
+    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+    return;
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -53,11 +63,11 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <div class="row">
       <div class="field">
         <label>이름</label>
-        <input type="text" value="김○○" readonly style="background:#f6f9f8">
+        <input type="text" value="<%=mBean.getName()%>" readonly style="background:#f6f9f8">
       </div>
       <div class="field">
         <label>연락처</label>
-        <input type="text" value="010-****-1234" readonly style="background:#f6f9f8">
+        <input type="text" value="<%=mBean.getPhone()%>" readonly style="background:#f6f9f8">
       </div>
     </div>
   </div>
@@ -77,14 +87,14 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <h2>할 수 있는 일<span class="req">*</span></h2>
     <p class="sh">보호자가 필요하다고 적은 항목과 비교해서 추천 점수가 매겨집니다.</p>
     <div class="choice-grid">
-      <label><input type="checkbox" name="task" value="MEAL"><span>식사 보조</span></label>
-      <label><input type="checkbox" name="task" value="HOSPITAL"><span>병원 동행</span></label>
-      <label><input type="checkbox" name="task" value="MED"><span>투약 확인</span></label>
-      <label><input type="checkbox" name="task" value="MOVE"><span>이동·외출 보조</span></label>
-      <label><input type="checkbox" name="task" value="BATH"><span>목욕·위생</span></label>
-      <label><input type="checkbox" name="task" value="CLEAN"><span>집안 정리</span></label>
-      <label><input type="checkbox" name="task" value="TALK"><span>말벗·산책</span></label>
-      <label><input type="checkbox" name="task" value="NIGHT"><span>야간 돌봄</span></label>
+      <label><input type="checkbox" name="task" value="식사 보조"><span>식사 보조</span></label>
+      <label><input type="checkbox" name="task" value="병원 동행"><span>병원 동행</span></label>
+      <label><input type="checkbox" name="task" value="투약 확인"><span>투약 확인</span></label>
+      <label><input type="checkbox" name="task" value="이동·외출 보조"><span>이동·외출 보조</span></label>
+      <label><input type="checkbox" name="task" value="목욕·위생"><span>목욕·위생</span></label>
+      <label><input type="checkbox" name="task" value="집안 정리"><span>집안 정리</span></label>
+      <label><input type="checkbox" name="task" value="말벗·산책"><span>말벗·산책</span></label>
+      <label><input type="checkbox" name="task" value="야간 돌봄"><span>야간 돌봄</span></label>
     </div>
   </div>
 
@@ -147,12 +157,19 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
        매칭이 끝날 때마다 자동으로도 쌓입니다.</p>
     <%-- TODO : for (TagBean t : sitTags) { ... } --%>
     <div class="choice-grid">
-      <label><input type="checkbox" name="exp" value="1"><span>치매 초기</span></label>
+    <% 
+    	for (TagBean t : sitTags) {
+    %>		
+      <label><input type="checkbox" name="exp" value="<%=t.getTagCode()%>"><span><%=t.getTagName()%></span></label>
+    
+    <%}%>
+<!--  <label><input type="checkbox" name="exp" value="1"><span>치매 초기</span></label>
       <label><input type="checkbox" name="exp" value="2"><span>거동 불편</span></label>
       <label><input type="checkbox" name="exp" value="3"><span>퇴원 후 회복기</span></label>
       <label><input type="checkbox" name="exp" value="4"><span>재활 중</span></label>
       <label><input type="checkbox" name="exp" value="5"><span>와상 상태</span></label>
       <label><input type="checkbox" name="exp" value="6"><span>혼자 계심</span></label>
+-->      
     </div>
   </div>
 
@@ -166,7 +183,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       </div>
       <div class="field">
         <label>시간당 희망 금액 (원)<span class="req">*</span></label>
-        <input type="number" name="hope_pay" min="0" step="1000" placeholder="예 : 15000">
+        <input type="number" name="pay" min="0" step="1000" placeholder="예 : 15000">
+        <label><input type="checkbox" name="pay_nego" value="Y">협의 가능</label>
       </div>
     </div>
     <div class="field" style="margin-top:14px">
@@ -188,7 +206,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     </div>
     <div class="field" style="margin-top:14px">
       <label>주요 경력</label>
-      <input type="text" name="career" placeholder="예 : ○○요양원 요양보호사 3년, 가정 방문 요양 2년">
+      <input type="text" name="career_text" placeholder="예 : ○○요양원 요양보호사 3년, 가정 방문 요양 2년">
     </div>
   </div>
 
@@ -209,7 +227,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg">등록하시면 바로 추천 대상이 됩니다. 언제든 쉬어가기로 바꿀 수 있습니다.</span>
+      <span class="msg">등록 후 관리자 승인이 완료되면 추천 대상이 됩니다. 언제든 쉬어가기로 바꿀 수 있습니다.</span>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/index.jsp">취소</a>
       <button type="submit" class="btn btn-primary">등록하기</button>
     </div>

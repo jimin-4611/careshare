@@ -7,7 +7,7 @@
    기능 : CMU-01, CMU-09 / 테이블 : board, board_tag, tag, answer
    ── 커뮤니티가 케어와 쉐어를 잇는 자리다. 상황 태그를 누르면 같은 태그의
       열린 요청서(케어)와 관련 물품(쉐어)으로 넘어갈 수 있다.
-   ── 게시판 분류는 시연 데이터와 같은 QUESTION / STORY / INFO / REVIEW 를 쓴다. */
+   ── 게시판 분류는 시연 데이터와 같은 QNA / STORY / INFO / REVIEW 를 쓴다. */
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "커뮤니티");
 
@@ -26,7 +26,7 @@ if (loginId != null) mine = mgr.listForMember(loginId, 5);
 boolean custom = (mine.size() > 0);
 if (!custom) mine = mgr.listRecent(5);
 
-String[] CAT      = { "QUESTION", "STORY", "INFO", "REVIEW" };
+String[] CAT      = { "QNA", "STORY", "INFO", "REVIEW" };
 String[] CAT_NAME = { "질문", "겪은 이야기", "정보", "물품 후기" };
 String[] CAT_DESC = { "돌봄이나 복지용구에 대해<br>궁금한 것을 물어보세요",
                       "돌봄을 하면서 알게 된 것을<br>나눠 주세요",
@@ -133,7 +133,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
       <div class="sec">
         <div class="sec-h">
           <h2>답변을 기다리는 질문</h2>
-          <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QUESTION&sort=noans">더 보기</a>
+          <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QNA&sort=noans">더 보기</a>
         </div>
         <div class="plist">
 <%   request.setAttribute("rows", noAns); request.setAttribute("num", "answer"); %>
