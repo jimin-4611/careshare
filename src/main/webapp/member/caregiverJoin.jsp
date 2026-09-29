@@ -70,6 +70,25 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
         <input type="text" value="<%=mBean.getPhone()%>" readonly style="background:#f6f9f8">
       </div>
     </div>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label>성별<span class="req">*</span></label>
+        <div class="choice-grid" style="grid-template-columns: 1fr 1fr;">
+          <label><input type="radio" name="gender" value="F" checked><span>여성</span></label>
+          <label><input type="radio" name="gender" value="M"><span>남성</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <label>연령대<span class="req">*</span></label>
+        <select name="age_range" style="width:100%; height:42px; border:1px solid var(--line); border-radius:var(--r-sm); padding:0 12px;">
+          <option value="20대">20대</option>
+          <option value="30대">30대</option>
+          <option value="40대">40대</option>
+          <option value="50대" selected>50대</option>
+          <option value="60대 이상">60대 이상</option>
+        </select>
+      </div>
+    </div>
   </div>
 
   <div class="form-sec">
