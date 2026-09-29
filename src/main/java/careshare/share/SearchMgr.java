@@ -14,6 +14,7 @@ public class SearchMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 
+	// 검색 조건에 맞는 기관을 조회하고, 화면에 표시할 기관 목록을 페이지 단위로 반환한다.
 	public Vector<AgencyBean> searchAgency(
 			String keyword,
 			String category,
@@ -35,12 +36,14 @@ public class SearchMgr {
 		int typeCount = 0;
 		int start = 0;
 
+		// 검색어, 분류, 지역을 입력하지 않은 경우 빈 문자열로 바꿔 해당 조건을 생략할 수 있게 한다.
 		if (keyword == null) keyword = "";
 		if (category == null) category = "";
 		if (gu == null) gu = "";
 		if (nowPage < 1) nowPage = 1;
 		if (pageSize < 1) pageSize = 5;
 
+		// 화면에서 사용하는 한글 분류명을 DB에 저장된 분류 코드값으로 변환한다.
 		if ("어르신 복지용구".equals(category)) {
 			categoryCode = "SENIOR";
 		} else if ("장애인 보조기기".equals(category)) {
@@ -51,6 +54,7 @@ public class SearchMgr {
 			categoryCode = category;
 		}
 
+		// 선택된 기관 유형을 SQL의 PUBLIC, BRANCH, RENTAL 조건에 사용할 세 칸으로 정리한다.
 		if (agencyType != null && agencyType.length > 0) {
 			typeCount = agencyType.length;
 			for (int i = 0; i < agencyType.length; i++) {
@@ -79,10 +83,12 @@ public class SearchMgr {
 			}
 		}
 
+		// 현재 페이지에서 건너뛸 데이터 수를 계산한다. 첫 페이지는 0번 데이터부터 시작한다.
 		start = (nowPage - 1) * pageSize;
 
 		try {
 			con = pool.getConnection();
+			// agency를 기준으로 검색하되, product와 item을 통해 조건에 맞는 물품을 보유한 기관만 조회한다.
 			sql = "SELECT "
 					+ "a.agency_no, a.member_id, a.agency_name, a.agency_type, "
 					+ "a.agency_code, a.biz_no, a.zipcode, a.addr1, a.addr2, "
@@ -92,18 +98,22 @@ public class SearchMgr {
 					+ "WHERE a.member_id IS NOT NULL "
 					+ "AND a.approve_status = 'APPROVED' "
 					+ "AND a.agency_type IN ('PUBLIC', 'BRANCH', 'RENTAL') "
+					// EXISTS는 기관 자체의 중복 행을 만들지 않고, 조건에 맞는 물품이 하나라도 있는 기관만 확인하기 위해 사용한다.
 					+ "AND EXISTS ("
 					+ "SELECT 1 FROM product p "
 					+ "JOIN item i ON p.product_no = i.product_no "
 					+ "WHERE p.agency_no = a.agency_no "
 					+ "AND p.item_name LIKE ? "
 					+ "AND (? = '' OR p.category = ?) "
+					// 대여 가능 여부를 선택한 경우에만 실제 item의 상태가 AVAILABLE인 물품을 대상으로 한다.
 					+ "AND (? = 0 OR i.status = 'AVAILABLE')"
 					+ ") "
+					// 지역을 선택하지 않으면 전체 지역, 선택하면 해당 구의 기관만 조회한다.
 					+ "AND (? = '' OR a.gu = ?) "
 					+ "AND (? = 0 OR a.agency_type IN (?, ?, ?)) "
 					+ "ORDER BY 3 ASC "
 					+ "LIMIT ?, ?";
+			// 검색 조건을 PreparedStatement에 순서대로 넣어 SQL Injection을 막고 조건값을 안전하게 전달한다.
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "%" + keyword + "%");
 			pstmt.setString(2, categoryCode);
@@ -119,6 +129,7 @@ public class SearchMgr {
 			pstmt.setInt(12, pageSize);
 			rs = pstmt.executeQuery();
 
+			// 조회된 각 기관의 컬럼을 AgencyBean에 담아 화면에 전달할 목록에 추가한다.
 			while (rs.next()) {
 				bean = new AgencyBean();
 				bean.setAgencyNo(rs.getInt("agency_no"));
@@ -148,6 +159,7 @@ public class SearchMgr {
 		return vlist;
 	}
 
+	// 같은 검색 조건에 해당하는 전체 기관 수를 구해 페이지 수 계산에 사용한다.
 	public int getSearchCount(
 			String keyword,
 			String category,
@@ -165,10 +177,12 @@ public class SearchMgr {
 		int typeCount = 0;
 		int totalCount = 0;
 
+		// 목록 조회와 같은 방식으로 검색어, 분류, 지역의 미입력 상태를 빈 문자열로 처리한다.
 		if (keyword == null) keyword = "";
 		if (category == null) category = "";
 		if (gu == null) gu = "";
 
+		// 검색 목록 조회와 동일하게 화면용 한글 분류명을 DB 코드값으로 변환한다.
 		if ("어르신 복지용구".equals(category)) {
 			categoryCode = "SENIOR";
 		} else if ("장애인 보조기기".equals(category)) {
@@ -179,6 +193,7 @@ public class SearchMgr {
 			categoryCode = category;
 		}
 
+		// 선택된 기관 유형을 SQL 조건에 넣을 수 있도록 PUBLIC, BRANCH, RENTAL 값으로 정리한다.
 		if (agencyType != null && agencyType.length > 0) {
 			typeCount = agencyType.length;
 			for (int i = 0; i < agencyType.length; i++) {
@@ -209,6 +224,7 @@ public class SearchMgr {
 
 		try {
 			con = pool.getConnection();
+			// 목록 조회와 같은 조건으로 COUNT(*)를 실행해 페이징에 필요한 전체 결과 수만 계산한다.
 			sql = "SELECT COUNT(*) "
 					+ "FROM agency a "
 					+ "WHERE a.member_id IS NOT NULL "
@@ -224,6 +240,7 @@ public class SearchMgr {
 					+ ") "
 					+ "AND (? = '' OR a.gu = ?) "
 					+ "AND (? = 0 OR a.agency_type IN (?, ?, ?))";
+			// 목록 조회와 같은 순서로 검색 조건을 PreparedStatement에 설정한다.
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "%" + keyword + "%");
 			pstmt.setString(2, categoryCode);
@@ -258,6 +275,7 @@ public class SearchMgr {
 
 		try {
 			con = pool.getConnection();
+			// 특정 기관이 현재 대여할 수 있는 실물 물품의 개수를 집계한다.
 			sql = "SELECT COUNT(*) "
 					+ "FROM item i "
 					+ "JOIN product p ON i.product_no = p.product_no "
@@ -288,6 +306,7 @@ public class SearchMgr {
 
 		try {
 			con = pool.getConnection();
+			// 특정 기관이 보유한 대여 가능 여부와 관계없는 전체 실물 물품 수를 집계한다.
 			sql = "SELECT COUNT(*) "
 					+ "FROM item i "
 					+ "JOIN product p ON i.product_no = p.product_no "
@@ -317,6 +336,7 @@ public class SearchMgr {
 
 		try {
 			con = pool.getConnection();
+			// 특정 기관의 물품 중 가장 낮은 대여료를 조회하며, 값이 없으면 0으로 처리한다.
 			sql = "SELECT IFNULL(MIN(p.rent_fee), 0) "
 					+ "FROM product p "
 					+ "WHERE p.agency_no = ?";

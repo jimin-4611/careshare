@@ -15,14 +15,18 @@ String gu = request.getParameter("gu");
 String[] agencyType = request.getParameterValues("agency_type");
 String availableOnlyParam = request.getParameter("available_only");
 
+// 검색 조건 파라미터가 없을 때 사용할 기본값을 설정한다.
 if (keyword == null) keyword = "";
 if (category == null) category = "";
+// 지역이 전달되지 않으면 로그인 세션에 저장된 기본 활동 지역을 사용한다.
 if (gu == null) gu = (String)session.getAttribute("guKey");
 if (gu == null) gu = "";
 
+// available_only가 없거나 Y이면 대여 가능한 실물만 조회하도록 기본값을 true로 둔다.
 boolean availableOnly =
 		availableOnlyParam == null || "Y".equals(availableOnlyParam);
 
+// 페이지 번호를 숫자로 변환하고, 값이 없거나 잘못된 경우 첫 페이지로 처리한다.
 int nowPage = 1;
 String nowPageParam = request.getParameter("nowPage");
 if (nowPageParam != null) {
@@ -38,6 +42,7 @@ boolean publicChecked = agencyType == null;
 boolean branchChecked = agencyType == null;
 boolean rentalChecked = agencyType == null;
 
+// 요청으로 전달된 기관 유형을 확인해 필터 체크박스의 선택 상태를 유지한다.
 if (agencyType != null) {
 	for (int i = 0; i < agencyType.length; i++) {
 		if ("PUBLIC".equals(agencyType[i])) publicChecked = true;
@@ -47,8 +52,10 @@ if (agencyType != null) {
 }
 
 int pageSize = 5;
+// 검색 조건을 전달해 DB 조회를 수행할 SearchMgr 객체를 생성한다.
 SearchMgr mgr = new SearchMgr();
 
+// 전체 검색 결과 수를 먼저 조회해 화면에 표시할 개수와 페이지 수를 계산한다.
 int totalCount = mgr.getSearchCount(
 		keyword,
 		category,
@@ -57,9 +64,11 @@ int totalCount = mgr.getSearchCount(
 		availableOnly);
 
 int totalPage = (int)Math.ceil((double)totalCount / pageSize);
+// 결과가 없거나 현재 페이지가 전체 페이지 수를 벗어나면 유효한 페이지로 보정한다.
 if (totalPage == 0) nowPage = 1;
 if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
 
+// 현재 페이지에 표시할 기관 목록만 조회한다.
 Vector<AgencyBean> vlist = mgr.searchAgency(
 		keyword,
 		category,
@@ -69,6 +78,7 @@ Vector<AgencyBean> vlist = mgr.searchAgency(
 		nowPage,
 		pageSize);
 
+// 공통 레이아웃이 메뉴와 페이지 제목을 표시할 수 있도록 요청 속성을 설정한다.
 request.setAttribute("menu", "share");
 request.setAttribute("title", "물품 검색 결과");
 %>
@@ -136,6 +146,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       활동 지역이 기본 조건으로 적용돼요.
     </p>
 
+    <!-- 검색어만 다시 입력해도 기존 분류·지역·기관 유형·대여 조건을 유지한다. -->
     <form class="search" method="get" action="<%=request.getContextPath()%>/share/search.jsp">
       <input type="hidden" name="category" value="<%=category%>">
       <input type="hidden" name="gu" value="<%=gu%>">
@@ -163,6 +174,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <main>
 
   <!-- ── 필터 ── -->
+  <!-- 분류, 지역, 기관 유형, 대여 가능 여부를 선택해 검색 조건을 좁힌다. -->
   <form class="filter-col" method="get"
         action="<%=request.getContextPath()%>/share/search.jsp" id="filterForm">
     <input type="hidden" name="keyword" value="<%=keyword%>">
@@ -173,6 +185,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </div>
 
       <div class="fgroup">
+        <!-- 물품 분류 조건을 선택하면 해당 분류의 물품을 보유한 기관만 조회한다. -->
         <h3>분류</h3>
         <select name="category">
           <option value="">전체</option>
@@ -192,6 +205,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </div>
 
       <div class="fgroup">
+        <!-- 활동 지역 조건을 선택하면 해당 구에 있는 기관만 조회한다. -->
         <h3>지역</h3>
         <select name="gu">
           <option value="">부산 전체</option>
@@ -215,6 +229,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </div>
 
       <div class="fgroup">
+        <!-- 기관 유형별 체크 상태는 위에서 계산한 값을 사용해 검색 후에도 유지한다. -->
         <h3>기관 유형</h3>
         <label class="fcheck">
           <input type="checkbox" name="agency_type" value="PUBLIC"
@@ -234,6 +249,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </div>
 
       <div class="fgroup">
+        <!-- 체크하면 대여 가능한 실물이 있는 기관만, 해제하면 전체 기관을 조회한다. -->
         <h3>대여 조건</h3>
         <label class="fcheck">
           <input type="checkbox" name="available_only" value="Y"
@@ -246,9 +262,11 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
   </form>
 
   <!-- ── 결과 ── -->
+  <!-- 검색 조건에 해당하는 기관 결과와 페이지 이동 영역 -->
   <div class="result-col">
 
     <div class="result-head">
+      <!-- 현재 적용된 지역·검색어와 전체 검색 결과 개수를 표시한다. -->
       <h2><%="".equals(gu) ? "부산 전체" : gu%><%="".equals(keyword) ? "" : " · " + keyword%>
         <b><%=totalCount%>곳</b>
       </h2>
@@ -264,6 +282,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.4"/>
       </svg>
       <%
+      // availableOnly 값에 따라 사용자에게 현재 검색 범위를 안내한다.
       if (availableOnly) {
       %>
         지금 대여 가능한 실물을 보유한 기관을 보여드리고 있어요.
@@ -277,13 +296,16 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <%
+    // 조회된 기관 목록을 하나씩 출력하고, 기관별 물품 집계 정보를 함께 표시한다.
     for (int i = 0; i < vlist.size(); i++) {
       AgencyBean agency = vlist.get(i);
+      // 기관의 대여 가능 수량, 전체 보유 수량, 최저 대여료를 각각 조회한다.
       int availableCount = mgr.getAvailableCount(agency.getAgencyNo());
       int totalItemCount = mgr.getTotalItemCount(agency.getAgencyNo());
       int minRentFee = mgr.getMinRentFee(agency.getAgencyNo());
     %>
 
+    <!-- 기관 상세 페이지로 이동할 수 있도록 agency_no를 링크 파라미터로 전달한다. -->
     <a class="agency"
        href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%=agency.getAgencyNo()%>">
       <div class="body">
@@ -291,6 +313,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <div class="line1">
           <h3><%=agency.getAgencyName()%></h3>
           <%
+          // DB에 저장된 agency_type 코드값을 사용자가 이해할 수 있는 한글 유형명으로 바꿔 표시한다.
           if ("PUBLIC".equals(agency.getAgencyType())) {
           %>
             <span class="tagmini t-public">공공기관</span>
@@ -335,6 +358,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     %>
 
     <%
+    // 전체 페이지 수에 따라 현재 페이지, 이전·다음 페이지와 검색 조건을 유지한 링크를 만든다.
     if (totalPage > 1) {
       String pageParam =
           "&keyword=" + java.net.URLEncoder.encode(keyword, "UTF-8")
