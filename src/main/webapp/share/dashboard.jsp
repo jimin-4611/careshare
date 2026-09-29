@@ -11,6 +11,20 @@ if (!"AGENCY".equals(session.getAttribute("typeKey"))) {
 	response.sendRedirect(request.getContextPath() + "/index.jsp");
 	return;
 }
+
+String loginId = (String) session.getAttribute("idKey");
+
+ProductMgr pmgr = new ProductMgr();
+ItemMgr imgr = new ItemMgr();
+RentalMgr rmgr = new RentalMgr();
+
+int agencyNo = pmgr.getAgencyNo(loginId);
+int[] summary = pmgr.getSummary(agencyNo);
+Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
+
+Vector<ProductBean> plist = pmgr.getProductList(agencyNo);
+Vector<RentalBean> rlist = rmgr.getReturnSchedule(agencyNo);
+
 /* TODO (쉐어 ②)
    AgencyMgr mgr = new AgencyMgr();
    int waitCnt   = mgr.countRental(agencyNo, "WAIT");     // 승인 기다리는 신청
@@ -96,7 +110,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
   </div>
 
   <div class="two">
-    <div class="panel">
+  	 <div class="panel">
       <h2>최근 신청 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp">모두 보기</a></h2>
       <%-- TODO : for (RentalBean r : recent) { ... } --%>
       <div class="r">
@@ -120,55 +134,66 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
         <span class="d">2일 전</span>
       </div>
     </div>
-
-    <div class="panel">
-      <h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURN">모두 보기</a></h2>
-      <div class="r">
-        <span class="badge b-danger">연체 3일</span>
-        <span class="t"><b>전동 침대 · 김○○</b><small>010-****-1111 · 반납일 9월 20일</small></span>
-        <span class="d">9월 20일</span>
-      </div>
-      <div class="r">
-        <span class="badge b-yellow">오늘</span>
-        <span class="t"><b>수동 휠체어 · 이○○</b><small>010-****-2222</small></span>
-        <span class="d">오늘</span>
-      </div>
-      <div class="r">
-        <span class="badge b-yellow">오늘</span>
-        <span class="t"><b>보행 보조기 · 한○○</b><small>010-****-3333</small></span>
-        <span class="d">오늘</span>
-      </div>
-      <div class="r">
-        <span class="badge b-gray">3일 뒤</span>
-        <span class="t"><b>욕창 예방 매트 · 조○○</b><small>010-****-4444</small></span>
-        <span class="d">9월 26일</span>
-      </div>
-    </div>
-  </div>
+    
+	<div class="panel">
+		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURN">모두 보기</a></h2>
+			<%if (rlist.isEmpty()) {%>
+					<div class="empty2">반납 예정인 대여가 없습니다.</div>
+			<%} else {
+					for (RentalBean rbean : rlist) {
+			%>
+			<div class="r">
+				<%if ("OVERDUE".equals(rbean.getStatus())) {%>
+					<span class="badge b-danger">연체</span>
+				<%} else {%>
+					<span class="badge b-yellow">반납 예정</span>
+				<%}%>
+				<span class="t"> 
+					<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
+					<small> <%=rbean.getUserPhone()%> · 반납일 <%=rbean.getDueDate()%></small>
+				</span> 
+				<span class="d"><%=rbean.getDueDate()%></span>
+			</div>
+			<%
+					}
+				}
+			%>
+		</div>
+	</div>
 
   <div class="bar">
     <h2>물품 현황</h2>
-    <%-- TODO : for (ProductBean p : plist) { able/rent/fix 대수로 너비를 계산 } --%>
-    <div class="brow">
-      <span class="nm2">수동 휠체어</span>
-      <span class="track"><i class="able" style="width:50%"></i><i class="rent" style="width:33.3%"></i><i class="fix" style="width:16.7%"></i></span>
-      <span class="vv">3 / 2 / 1 (6대)</span>
-    </div>
-    <div class="brow">
-      <span class="nm2">전동 침대</span>
-      <span class="track"><i class="able" style="width:25%"></i><i class="rent" style="width:75%"></i></span>
-      <span class="vv">1 / 3 / 0 (4대)</span>
-    </div>
-    <div class="brow">
-      <span class="nm2">보행 보조기</span>
-      <span class="track"><i class="rent" style="width:100%"></i></span>
-      <span class="vv">0 / 5 / 0 (5대)</span>
-    </div>
-    <div class="brow">
-      <span class="nm2">욕창 예방 매트</span>
-      <span class="track"><i class="able" style="width:66.7%"></i><i class="rent" style="width:33.3%"></i></span>
-      <span class="vv">2 / 1 / 0 (3대)</span>
-    </div>
+    <%
+    for (ProductBean pbean : plist) {
+    	int[] itemCount = imgr.getItemCount(pbean.getProductNo());
+
+    	int total = itemCount[0];
+    	int available = itemCount[1];
+    	int rented = itemCount[2];
+    	int fixing = itemCount[3];
+
+    	double availableWidth = 0;
+    	double rentedWidth = 0;
+    	double fixingWidth = 0;
+
+    	if (total > 0) {
+    		availableWidth = (available * 100.0) / total;
+    		rentedWidth = (rented * 100.0) / total;
+    		fixingWidth = (fixing * 100.0) / total;
+    	}
+    %>
+			<div class="brow">
+				<span class="nm2"><%=pbean.getItemName()%></span> 
+				<span class="track"> 
+				<i class="able" style="width:<%=availableWidth%>%"></i> 
+				<i class="rent" style="width:<%=rentedWidth%>%"></i> 
+				<i class="fix" style="width:<%=fixingWidth%>%"></i>
+				</span> 
+				<span class="vv"> <%=available%> / <%=rented%> / <%=fixing%>
+					(<%=total%>대)
+				</span>
+			</div>
+		<%}%>
     <div class="leg">
       <span><i style="background:var(--mint)"></i>빌릴 수 있음</span>
       <span><i style="background:#f0b429"></i>대여 중</span>

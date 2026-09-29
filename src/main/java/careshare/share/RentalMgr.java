@@ -257,4 +257,64 @@ public class RentalMgr {
 		}
 		return flag;
 	}
+	
+	/**
+	 * 기관의 반납 예정 대여 목록을 조회
+	 * 대여 중 또는 연체 상태인 대여 건을 반납 예정일이 가까운 순서로 조회
+	 */
+	public Vector<RentalBean> getReturnSchedule(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+
+	        sql = "select r.*, p.item_name from rental r "
+	                + "join item i on r.item_no = i.item_no "
+	                + "join product p on i.product_no = p.product_no "
+	                + "where p.agency_no = ? "
+	                + "and r.status in ('RENTED', 'OVERDUE') "
+	                + "and r.due_date is not null "
+	                + "order by r.due_date asc";
+
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setItemNo(rs.getInt("item_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setStartDate(rs.getString("start_date"));
+	            bean.setPeriodDays(rs.getInt("period_days"));
+	            bean.setDueDate(rs.getString("due_date"));
+	            bean.setVisitDatetime(rs.getString("visit_datetime"));
+	            bean.setUserName(rs.getString("user_name"));
+	            bean.setUserRelation(rs.getString("user_relation"));
+	            bean.setUserPhone(rs.getString("user_phone"));
+	            bean.setGradeAgreeYn(rs.getString("grade_agree_yn"));
+	            bean.setRequestMemo(rs.getString("request_memo"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRejectReason(rs.getString("reject_reason"));
+	            bean.setRentDate(rs.getString("rent_date"));
+	            bean.setReturnDate(rs.getString("return_date"));
+	            bean.setCheckResult(rs.getString("check_result"));
+	            bean.setCheckMemo(rs.getString("check_memo"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
 }

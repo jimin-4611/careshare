@@ -216,7 +216,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
 <main class="wrap">
     <div class="product-form">
-        <form method="post" action="<%=request.getContextPath()%>/share/productProc.jsp">
+        <form method="post" action="<%=request.getContextPath()%>/share/productProc.jsp" enctype="multipart/form-data">
         <%if(isEdit) {%>
         	<input type="hidden" name="product_no" value="<%=pbean.getProductNo()%>">
         <%}%>
@@ -224,7 +224,11 @@ document.addEventListener("DOMContentLoaded", function() {
                 <!-- 제품 사진 -->
                 <div class="photo-area">
                     <div class="photo-box" id="photoPreview">
-                        제품 사진
+                    	<%if(isEdit){ %>
+                    		<img src="<%=request.getContextPath()%>/share/productImage.jsp?product_no=<%=pbean.getProductNo()%>">
+                        <%}else { %>
+                        	제품 사진
+                        <%} %>
                     </div>
                     <input type="file"
                            name="photo"
