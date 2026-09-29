@@ -42,37 +42,40 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 
 <%@ include file="/inc/top.jsp" %>
 <script>
-	/* 선택한 제품 사진 미리보기 */
-	function previewImage(input) {
-		const preview = document.getElementById("photoPreview");
-		if (input.files && input.files[0]) {
-			const reader = new FileReader();
-			reader.onload = function(e) {
-				preview.innerHTML = '<img src="' + e.target.result + '" alt="제품 사진">';
-			};
-			reader.readAsDataURL(input.files[0]);
-		} else {
-			preview.innerHTML = "제품 사진";
-		}
+/* 선택한 실물 사진 미리보기 */
+function previewImage(input) {
+	const preview = document.getElementById("photoPreview");
+	if (input.files && input.files[0]) {
+		const reader = new FileReader();
+		reader.onload = function(e) {
+			preview.innerHTML = '<img src="' + e.target.result + '" alt="실물 사진">';
+		};
+		reader.readAsDataURL(input.files[0]);
+	} else {
+		preview.innerHTML = "실물 사진";
+	}
+}
 
-	/* 월 대여료 천 단위 콤마 표시 */
-	const rentFeeDisplay = document.getElementById("rentFeeDisplay");
-	const rentFee = document.getElementById("rentFee");
+/* 월 대여료 천 단위 콤마 표시 */
+document.addEventListener("DOMContentLoaded", function() {
+    const rentFeeDisplay = document.getElementById("rentFeeDisplay");
+    const rentFee = document.getElementById("rentFee");
+    rentFeeDisplay.addEventListener("input", function() {
+        // 숫자가 아닌 문자 제거
+        let value = this.value.replace(/[^0-9]/g, "");
+        
+        // 앞쪽 불필요한 0 제거
+        value = value.replace(/^0+(?=\d)/, "");
 
-	rentFeeDisplay.addEventListener("input", function() {
+        // 서버로 전송할 값
+        rentFee.value = value;
 
-		// 숫자가 아닌 문자 제거
-		let value = this.value.replace(/[^0-9]/g, "");
-
-		// 앞쪽 불필요한 0 제거
-		value = value.replace(/^0+(?=\d)/, "");
-
-		// 서버로 전송할 값은 콤마 없는 숫자로 저장
-		rentFee.value = value;
-
-		// 화면에는 천 단위 콤마 표시
-		this.value = value ? Number(value).toLocaleString("ko-KR") : "";
-	});
+        // 화면에는 천 단위 콤마 표시
+        this.value = value
+            ? Number(value).toLocaleString("ko-KR")
+            : "";
+    });
+});
 </script>
 
 <style>
@@ -213,7 +216,10 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 
 <main class="wrap">
     <div class="product-form">
-        <form method="post" action="<%=request.getContextPath()%>/share/productProc.jsp" enctype="multipart/form-data">
+        <form method="post" action="<%=request.getContextPath()%>/share/productProc.jsp">
+        <%if(isEdit) {%>
+        	<input type="hidden" name="product_no" value="<%=pbean.getProductNo()%>">
+        <%}%>
             <div class="form-box">
                 <!-- 제품 사진 -->
                 <div class="photo-area">

@@ -1,5 +1,8 @@
+<%@page import="careshare.share.ProductBean"%>
+<%@page import="careshare.share.ItemBean"%>
+<%@page import="careshare.share.ProductMgr"%>
+<%@page import="careshare.share.ItemMgr"%>
 <%@ page contentType="text/html; charset=UTF-8"%>
-<%@ page import="careshare.share.*"%>
 
 <%
 /* ════════════════════════════════════════════════════════════════
@@ -8,39 +11,39 @@
 실물 수정 : itemForm.jsp?no=실물번호
 ════════════════════════════════════════════════════════════════ */
 
-request.setCharacterEncoding("UTF-8");
-
 request.setAttribute("menu", "share");
 request.setAttribute("title", "실물 등록");
 
-if (session.getAttribute("idKey") == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
-	return;
+/* 로그인 확인 — 기관 회원만 접근 가능 */
+if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribute("typeKey"))) {
+    response.sendRedirect(
+        request.getContextPath() + "/member/login.jsp"
+    );
+    return;
 }
-
+%>
+<%
 ItemMgr imgr = new ItemMgr();
 ProductMgr pmgr = new ProductMgr();
 
 int itemNo = 0;
-
 try {
 	itemNo = Integer.parseInt(request.getParameter("no"));
 } catch (Exception e) {
 	itemNo = 0;
 }
 
-ItemBean item = null;
-
+ItemBean ibean = null;
 if (itemNo > 0) {
-	item = imgr.getItem(itemNo);
+	ibean = imgr.getItem(itemNo);
 }
 
-boolean isEdit = (item != null);
+boolean isEdit = (ibean != null);
 
 int productNo = 0;
 
 if (isEdit) {
-	productNo = item.getProductNo();
+	productNo = ibean.getProductNo();
 } else {
 	try {
 		productNo = Integer.parseInt(request.getParameter("product_no"));
@@ -67,8 +70,7 @@ function previewImage(input) {
 		const reader = new FileReader();
 
 		reader.onload = function(e) {
-			preview.innerHTML =
-				'<img src="' + e.target.result + '" alt="실물 사진">';
+			preview.innerHTML = '<img src="' + e.target.result + '" alt="실물 사진">';
 		};
 
 		reader.readAsDataURL(input.files[0]);
@@ -202,7 +204,7 @@ function previewImage(input) {
 			<p>
 				<%=isEdit
 					? "등록된 실물의 상태와 정보를 수정합니다."
-					: "제품에 속한 실물을 등록합니다. 같은 상태의 실물은 한 번에 여러 대 등록할 수 있습니다."
+					: "제품에 속한 실물을 등록합니다. <br> 같은 상태의 실물은 한 번에 여러 대 등록할 수 있습니다."
 				%>
 			</p>
 		</div>
@@ -211,14 +213,16 @@ function previewImage(input) {
 
 <main class="wrap">
 	<div class="product-form">
-		<form method="post" enctype="multipart/form-data">
+		<form method="post" action="<%=request.getContextPath()%>/share/itemProc.jsp">
 			<input type="hidden" name="product_no" value="<%=productNo%>">
 			<% if (isEdit) { %>
-				<input type="hidden" name="item_no" value="<%=item.getItemNo()%>">
+				<input type="hidden" name="item_no" value="<%=ibean.getItemNo()%>">
 			<% } else { %>
 				<input type="hidden" name="status" value="AVAILABLE">
 			<% } %>
-
+			
+			<input type="hidden" name="product_no" value="<%=productNo%>">
+			
 			<div class="form-box">
 
 				<!-- 실물 사진 -->
@@ -260,7 +264,7 @@ function previewImage(input) {
 							<label for="mgmtNo">관리번호</label> 
 							<input type="text" id="mgmtNo"
 								name="mgmt_no" 
-								value="<%=item.getMgmtNo()%>"  
+								value="<%=ibean.getMgmtNo()%>"  
 								readonly>
 							<div class="form-help">관리번호는 변경할 수 없습니다.</div>
 						</div>
@@ -284,17 +288,17 @@ function previewImage(input) {
 						<div class="radio-box">
 							<label> 
 							<input type="radio" name="grade" value="H"
-								<%=isEdit && "H".equals(item.getGrade()) ? "checked" : ""%> required> 
+								<%=isEdit && "H".equals(ibean.getGrade()) ? "checked" : ""%> required> 
 								상
 							</label> 
 							<label> 
 							<input type="radio" name="grade" value="M"
-								<%=isEdit && "M".equals(item.getGrade()) ? "checked" : ""%>>
+								<%=isEdit && "M".equals(ibean.getGrade()) ? "checked" : ""%>>
 								중
 							</label> 
 							<label> 
 							<input type="radio" name="grade" value="L"
-								<%=isEdit && "L".equals(item.getGrade()) ? "checked" : ""%>>
+								<%=isEdit && "L".equals(ibean.getGrade()) ? "checked" : ""%>>
 								하
 							</label>
 						</div>
@@ -306,32 +310,32 @@ function previewImage(input) {
 							<label for="status">현재 상태</label> 
 							<select id="status" name="status" required>
 								<option value="AVAILABLE"
-									<%="AVAILABLE".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="AVAILABLE".equals(ibean.getStatus()) ? "selected" : ""%>>
 									대여 가능
 								</option>
 	
 								<option value="RESERVED"
-									<%="RESERVED".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="RESERVED".equals(ibean.getStatus()) ? "selected" : ""%>>
 									예약됨
 								</option>
 	
 								<option value="RENTED"
-									<%="RENTED".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="RENTED".equals(ibean.getStatus()) ? "selected" : ""%>>
 									대여 중
 								</option>
 	
 								<option value="CHECKING"
-									<%="CHECKING".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="CHECKING".equals(ibean.getStatus()) ? "selected" : ""%>>
 									점검·소독 중
 								</option>
 	
 								<option value="REPAIR"
-									<%="REPAIR".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="REPAIR".equals(ibean.getStatus()) ? "selected" : ""%>>
 									수리 중
 								</option>
 	
 								<option value="DISCARDED"
-									<%="DISCARDED".equals(item.getStatus()) ? "selected" : ""%>>
+									<%="DISCARDED".equals(ibean.getStatus()) ? "selected" : ""%>>
 									폐기
 								</option>
 							</select>
@@ -344,7 +348,7 @@ function previewImage(input) {
 						<input type="date"
 							id="lastCleanDate" 
 							name="last_clean_date"
-							value="<%=isEdit && item.getLastCleanDate() != null ? item.getLastCleanDate() : ""%>">
+							value="<%=isEdit && ibean.getLastCleanDate() != null ? ibean.getLastCleanDate() : ""%>">
 					</div>
 
 					<% if (!isEdit) { %>
