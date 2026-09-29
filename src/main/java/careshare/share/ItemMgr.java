@@ -129,8 +129,7 @@ public class ItemMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) "
-					+ "values (?, ?, ?, ?, ?)";
+			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) values (?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, bean.getProductNo());
 			pstmt.setString(2, bean.getMgmtNo());

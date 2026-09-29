@@ -6,6 +6,7 @@
    기능 : RNT-02 ~ RNT-09, MYP-06 / 테이블 : rental, item, return_alert
    ── 승인할 때 item 1대를 고른다. 이때 item.status 가 ABLE → RENT 로 바뀐다.
    ── 반납 처리하면 RENT → CHECK(점검) 또는 ABLE 로 돌아간다. */
+   
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "신청·반납 처리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }

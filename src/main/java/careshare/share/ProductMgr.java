@@ -399,6 +399,7 @@ public class ProductMgr {
 	 * product 테이블에 등록된 카테고리 목록을 조회
 	 * 중복된 카테고리는 제외하고 카테고리명 순으로 반환
 	 * 제품 등록 화면의 카테고리 선택 목록에서 사용
+	 * (참고) 기타 카테고리가 없을 경우 추가
 	 */
 	public Vector<String> getCategoryList() {
 	    Connection con = null;
@@ -415,6 +416,11 @@ public class ProductMgr {
 	        while (rs.next()) {
 	            vlist.add(rs.getString("category"));
 	        }
+
+	        if (!vlist.contains("기타")) {
+	            vlist.add("기타");
+	        }
+
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {
