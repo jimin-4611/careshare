@@ -1,0 +1,116 @@
+<%@page import="careshare.share.RentalMgr"%>
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%
+	/* 기관 회원만 처리 */
+	if (!"AGENCY".equals(session.getAttribute("typeKey"))) {
+	    response.sendRedirect(request.getContextPath() + "/index.jsp");
+	    return;
+	}
+
+	String act = request.getParameter("act");
+	
+	if ("approve".equals(act)) {
+	
+	    String rentalNoStr = request.getParameter("rental_no");
+	    String itemNoStr = request.getParameter("item_no");
+	
+	    /* 필수값 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+	
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	        );
+	        return;
+	    }
+	
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+	
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.approveRental(rentalNo, itemNo);
+	
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	}else if("reject".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String reason = request.getParameter("reason");
+		
+		/* 대여 번호와 거절 사유 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || reason == null || reason.trim().equals("")) {
+
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	        );
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.rejectRental(rentalNo, reason.trim());
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	} else if("receive".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String itemNoStr = request.getParameter("item_no");
+		
+		/* 대여 번호와 배정된 실물 번호 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED"
+	        );
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.receiveRental(rentalNo, itemNo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
+	    return;
+	}else if("return".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String itemNoStr = request.getParameter("item_no");
+		
+		/* 대여 번호와 실물 번호 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("")
+	            || itemNoStr == null || itemNoStr.equals("")) {
+
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+	        );
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.returnRental(rentalNo, itemNo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+	    );
+	    return;
+	}
+	
+	response.sendRedirect(
+	    request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	);
+%>
