@@ -35,6 +35,7 @@ CREATE TABLE `member` (
   `rent_grade` VARCHAR(10) NOT NULL DEFAULT 'NORMAL'  COMMENT '대여 신뢰 등급 (TRS-01)',
   `match_grade` VARCHAR(10) NOT NULL DEFAULT 'NORMAL'  COMMENT '매칭 신뢰 등급 (TRS-02)',
   `status` VARCHAR(10) NOT NULL DEFAULT 'ACTIVE'  COMMENT '이용 상태 — ACTIVE / SUSPENDED / WITHDRAWN',
+  `profile_img` VARCHAR(255) NULL  COMMENT '프로필 사진 파일명. webapp/img/profile 아래에 둔다',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '가입일시',
   PRIMARY KEY (`member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='회원';
@@ -350,6 +351,26 @@ CREATE TABLE `return_alert` (
   UNIQUE KEY `uq_return_alert_product_no_member_id` (`product_no`, `member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='반납 알림 신청';
 
+-- board_category : 게시글 분류 (마스터 데이터)
+--  ★ 화면에 글자를 박아 두지 않는다. 분류를 바꾸거나 이름을 고칠 때
+--    표 한 줄만 고치면 모든 화면이 따라 바뀐다.
+--  ★ 이 표가 비면 커뮤니티가 통째로 안 돌아가므로 기본 네 줄을 여기서 같이 넣는다.
+DROP TABLE IF EXISTS `board_category`;
+CREATE TABLE `board_category` (
+  `category` VARCHAR(10) NOT NULL  COMMENT '분류 코드',
+  `cat_name` VARCHAR(20) NOT NULL  COMMENT '화면에 보일 이름',
+  `cat_desc` VARCHAR(100) NULL  COMMENT '커뮤니티 홈 카드에 적을 설명',
+  `use_yn` CHAR(1) NOT NULL DEFAULT 'Y'  COMMENT '사용 여부 Y/N. N 이면 화면에서 감춘다',
+  `sort_no` INT NOT NULL  COMMENT '화면에 보일 순서',
+  PRIMARY KEY (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='게시글 분류';
+
+INSERT INTO `board_category` (`category`, `cat_name`, `cat_desc`, `use_yn`, `sort_no`) VALUES
+('QNA',    '질문',        '돌봄이나 복지용구에 대해<br>궁금한 것을 물어보세요', 'Y', 1),
+('STORY',  '겪은 이야기', '돌봄을 하면서 알게 된 것을<br>나눠 주세요',          'Y', 2),
+('INFO',   '정보',        '제도, 지원금, 기관 정보를<br>모아 둡니다',           'Y', 3),
+('REVIEW', '물품 후기',   '복지용구를 실제로 써 보신<br>이야기입니다',          'Y', 4);
+
 -- board : 게시글 (커뮤니티)
 DROP TABLE IF EXISTS `board`;
 CREATE TABLE `board` (
@@ -455,6 +476,7 @@ ALTER TABLE `rental` ADD CONSTRAINT `fk_rental_member_id` FOREIGN KEY (`member_i
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_product_no` FOREIGN KEY (`product_no`) REFERENCES `product`(`product_no`);
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
+ALTER TABLE `board` ADD CONSTRAINT `fk_board_category` FOREIGN KEY (`category`) REFERENCES `board_category`(`category`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_rental_no` FOREIGN KEY (`rental_no`) REFERENCES `rental`(`rental_no`);
 ALTER TABLE `answer` ADD CONSTRAINT `fk_answer_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
 ALTER TABLE `answer` ADD CONSTRAINT `fk_answer_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);

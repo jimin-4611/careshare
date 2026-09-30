@@ -21,6 +21,7 @@ public class MemberBean {
 	private String rentGrade;		// 대여 신뢰 등급 (TRS-01)
 	private String matchGrade;		// 매칭 신뢰 등급 (TRS-02)
 	private String status;		// 이용 상태 — ACTIVE / SUSPENDED / WITHDRAWN
+	private String profileImg;		// 프로필 사진 파일명. webapp/img/profile 아래에 둔다
 	private String regDate;		// 가입일시
 
 	public String getMemberId() { return memberId; }
@@ -51,6 +52,12 @@ public class MemberBean {
 	public void setMatchGrade(String matchGrade) { this.matchGrade = matchGrade; }
 	public String getStatus() { return status; }
 	public void setStatus(String status) { this.status = status; }
+	public String getProfileImg() {
+		return profileImg;
+	}
+	public void setProfileImg(String profileImg) {
+		this.profileImg = profileImg;
+	}
 	public String getRegDate() { return regDate; }
 	public void setRegDate(String regDate) { this.regDate = regDate; }
 }

@@ -3,6 +3,7 @@ package careshare.community;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.HashMap;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
@@ -14,8 +15,8 @@ import careshare.common.DBConnectionMgr;
  * 글 쓰기·고치기·지우기(화면 20)와 상세 보기(화면 19)는 쉐어 ①·② 가
  * 이 클래스에 이어 붙인다. 같은 board 테이블을 쓰므로 클래스를 따로 만들지 않는다.
  *
- * 게시판 분류는 시연 데이터(sql/data.sql)와 같은 값을 쓴다.
- *   QNA 질문 / STORY 겪은 이야기 / INFO 정보 / REVIEW 물품 후기
+ * 게시판 분류는 board_category 표에서 읽는다. 화면에 글자를 박아 두지 않는다.
+ *   getCategoryList() 는 화면에 보일 목록, getCategoryMap() 은 코드→이름 표를 준다.
  * 신고로 가려진 글(status = HIDDEN)은 남의 목록에는 나오지 않는다.
  */
 public class BoardMgr {
@@ -276,6 +277,72 @@ public class BoardMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return count;
+	}
+
+	/* ─────────────────────────────────────────────────────────────
+	   게시글 분류 — board_category 표에서 읽는다.
+	   화면에 "질문" 같은 글자를 박아 두면 이름 하나 고치는 데 파일을 여럿 고쳐야 한다.
+	   ───────────────────────────────────────────────────────────── */
+
+	/** 화면에 보일 분류 목록. 감춘 것(use_yn = 'N')은 뺀다 */
+	public Vector<BoardCategoryBean> getCategoryList() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<BoardCategoryBean> vlist = new Vector<BoardCategoryBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select category, cat_name, cat_desc, use_yn, sort_no "
+			    + "from board_category where use_yn = 'Y' order by sort_no";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				BoardCategoryBean bean = new BoardCategoryBean();
+				bean.setCategory(rs.getString("category"));
+				bean.setCatName(rs.getString("cat_name"));
+				bean.setCatDesc(rs.getString("cat_desc"));
+				bean.setUseYn(rs.getString("use_yn"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				vlist.add(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 코드로 이름을 찾는 표.
+	 * 목록 화면에서 줄마다 조회하지 않으려고 한 번에 담아 온다.
+	 * 감춘 분류도 담는다. 옛 글이 그 분류에 남아 있을 수 있기 때문이다.
+	 */
+	public HashMap<String, String> getCategoryMap() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		HashMap<String, String> map = new HashMap<String, String>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select category, cat_name from board_category";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				map.put(rs.getString("category"), rs.getString("cat_name"));
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return map;
 	}
 
 	/**
