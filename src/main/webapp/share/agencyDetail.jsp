@@ -141,7 +141,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>></span></h2>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개</span></h2>
 
 	<div class="pgrid">
 		<%
