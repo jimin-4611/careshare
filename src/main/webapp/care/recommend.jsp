@@ -5,7 +5,7 @@
 /* ════════════════════════════════════════════════════════════════
    화면 5 · 추천 목록      담당 : 케어 ① (팀장)
    기능 : MAT-04, MAT-05, STA-02 / 테이블 : recommend, caregiver, care_request
-   ── 100점 배점 : 일정 30 · 업무 25 · 상황경험 15 · 평점 15 · 신뢰와 응답 15
+   ── 100점 배점 : 일정 28 · 업무 24 · 상황경험 14 · 평점 14 · 신뢰와 응답 15 · 선호 성별 5
    ── 점수는 RecommendMgr 가 계산해 recommend 테이블에 저장해 둔 값을 읽는다.
       화면을 열 때마다 다시 계산하지 않는다(요청서가 바뀔 때만 다시 계산).
    ════════════════════════════════════════════════════════════════ */
@@ -67,6 +67,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 .cg .rank.top{color:var(--mint)}
 .cg .av{width:64px;height:64px;border-radius:18px;flex:none;background:#dcf2ed;color:#237f72;
   display:grid;place-items:center;font-size:21px;font-weight:800}
+/* 사진이 있는 돌보미는 같은 자리에 사진을 넣는다. 비율이 틀어지지 않게 잘라서 채운다 */
+.cg img.av{object-fit:cover;background:#eef6f4}
 .cg .info{flex:1;min-width:0}
 .cg .info h4{margin:0 0 5px;font-size:16px;display:flex;align-items:center;gap:7px}
 .cg .info .m{font-size:13px;color:var(--sub);margin-bottom:10px}
@@ -155,7 +157,14 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 %>
     <div class="cg">
       <div class="rank<%= i < 3 ? " top" : "" %>"><%= i + 1 %></div>
-      <div class="av"><%= r.getMaskName().length() > 0 ? r.getMaskName().substring(0, 1) : "?" %></div>
+      <%-- 사진을 올린 돌보미는 사진, 아니면 성 한 글자 아바타.
+           매칭 전이라 이름과 마찬가지로 사진도 올린 사람만 보여 준다. --%>
+      <% String pimg = r.getProfileImg(); %>
+      <% if (pimg != null && pimg.length() > 0) { %>
+        <img class="av" src="<%=request.getContextPath()%>/img/profile/<%= pimg %>" alt="">
+      <% } else { %>
+        <div class="av"><%= r.getMaskName().length() > 0 ? r.getMaskName().substring(0, 1) : "?" %></div>
+      <% } %>
       <div class="info">
         <h4><%= r.getMaskName() %> 돌보미
           <% if ("EXCELLENT".equals(r.getMatchGrade())) { %>
@@ -271,11 +280,12 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
     <div class="bars">
       <h3>점수는 이렇게 매깁니다</h3>
       <p>요청서를 고치시면 점수가 다시 계산됩니다.</p>
-      <div class="b"><span>일정</span><i><b style="width:100%"></b></i><em>30</em></div>
-      <div class="b"><span>업무</span><i><b style="width:100%"></b></i><em>25</em></div>
-      <div class="b"><span>상황 경험</span><i><b style="width:100%"></b></i><em>15</em></div>
-      <div class="b"><span>평점</span><i><b style="width:100%"></b></i><em>15</em></div>
-      <div class="b"><span>신뢰·응답</span><i><b style="width:100%"></b></i><em>15</em></div>
+      <div class="b"><span>일정</span><i><b style="width:100%"></b></i><em>28</em></div>
+      <div class="b"><span>업무</span><i><b style="width:86%"></b></i><em>24</em></div>
+      <div class="b"><span>상황 경험</span><i><b style="width:50%"></b></i><em>14</em></div>
+      <div class="b"><span>평점</span><i><b style="width:50%"></b></i><em>14</em></div>
+      <div class="b"><span>신뢰·응답</span><i><b style="width:54%"></b></i><em>15</em></div>
+      <div class="b"><span>선호 성별</span><i><b style="width:18%"></b></i><em>5</em></div>
       <p style="margin:12px 0 0">
         일정은 요청 시간 중 돌보미가 가능한 시간이 차지하는 비율로 계산합니다.
         자정을 넘는 야간 돌봄도 맞게 계산됩니다.</p>

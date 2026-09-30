@@ -1,6 +1,7 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="java.util.Vector" %>
+<%@ page import="java.util.HashMap" %>
 <%-- 이 줄이 없으면 톰캣이 이 조각을 ISO-8859-1 로 읽어 한글이 깨진다.
      include 되는 조각은 붙이는 쪽의 인코딩을 따라가지 않는다. --%>
 <%--
@@ -23,6 +24,10 @@
 	Vector<BoardBean> rowList = (Vector<BoardBean>) request.getAttribute("rows");
 	boolean byHelpful = "helpful".equals(request.getAttribute("num"));
 
+	/* 분류 이름표. 붙이는 쪽에서 request.setAttribute("catMap", mgr.getCategoryMap()) 로 넘긴다.
+	   안 넘어오면 코드를 그대로 보여 준다 (화면이 깨지지는 않는다). */
+	HashMap<String, String> catMap = (HashMap<String, String>) request.getAttribute("catMap");
+
 	if (rowList == null || rowList.size() == 0) {
 %>
           <div class="p" style="color:#9ba7a4;font-size:14px">아직 글이 없습니다.</div>
@@ -31,10 +36,7 @@
 		for (int r = 0; r < rowList.size(); r++) {
 			BoardBean bb = rowList.get(r);
 			String cat = bb.getCategory();
-			String catName = "QNA".equals(cat) ? "질문"
-			               : "STORY".equals(cat)    ? "겪은 이야기"
-			               : "INFO".equals(cat)     ? "정보"
-			               : "REVIEW".equals(cat)   ? "물품 후기" : cat;
+			String catName = (catMap != null && catMap.get(cat) != null) ? catMap.get(cat) : cat;
 			String day = bb.getRegDate() == null ? "" : bb.getRegDate().substring(0, 10);
 %>
           <a class="p" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= bb.getBoardNo() %>">
