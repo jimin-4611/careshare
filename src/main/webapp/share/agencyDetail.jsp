@@ -141,7 +141,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size() %>></span></h2>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>></span></h2>
 
 	<div class="pgrid">
 		<%
@@ -155,7 +155,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 			for (int i = 0; i < productList.size(); i++) {
 				ProductBean product = productList.get(i);
 			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
-			Vector<ItemBean> itemList = itemMgr.getItemList(product.getProductNo());
 		%>
 		
 			
@@ -223,8 +222,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 		%>
 	</div>
 
-      <a class="btn btn-ghost btn-sm" style="margin-top:14px"
-         href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">이 기관 물품 모두 보기</a>
     </div>
 
     <div class="blk">
@@ -271,7 +268,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     </div>
     <div class="act">
       <h3>바로 하기</h3>
-      <a class="btn btn-primary" href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">물품 보고 신청하기</a>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문 남기기</a>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
          style="color:var(--danger)">신고하기</a>
