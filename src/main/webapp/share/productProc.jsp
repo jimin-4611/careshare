@@ -28,15 +28,9 @@
 	}
 
 	/* 파일 업로드 폴더 */
-	String tempDir = UploadPath.ROOT + "/temp";
 	String productDir = UploadPath.PRODUCT;
 
-	File tempFolder = new File(tempDir);
 	File productFolder = new File(productDir);
-
-	if (!tempFolder.exists()) {
-	    tempFolder.mkdirs();
-	}
 
 	if (!productFolder.exists()) {
 	    productFolder.mkdirs();
@@ -48,7 +42,7 @@
 	try {
 	    multi = new MultipartRequest(
 	        request,
-	        tempDir,
+	        productDir,
 	        UploadPath.MAX_SIZE,
 	        "UTF-8",
 	        new DefaultFileRenamePolicy()
@@ -148,21 +142,18 @@
 
 	if (photoSaved != null && productNo > 0) {
 
-	    File src = new File(tempDir, photoSaved);
+	    /* PRODUCT 폴더에 MultipartRequest가 직접 저장한 파일 */
+	    File savedFile = new File(productDir, photoSaved);
 
-	    String savedName = UploadPath.savedName(photoSaved);
-	    File dest = new File(productDir, savedName);
+	    /* 기존 대표 사진 조회 */
+	    UploadFileBean oldFile = pmgr.getProductFile(productNo);
 
-	    boolean moved = src.renameTo(dest);
-
-	    if (moved) {
-
-	        /* 기존 대표 사진 조회 */
-	        UploadFileBean oldFile = pmgr.getProductFile(productNo);
-
-	        if (oldFile != null) {
-
-	            /* 기존 실제 파일 삭제 */
+	    if (oldFile != null) {
+	        /*
+	         * 같은 파일을 삭제하지 않도록 확인
+	         * 새 파일은 이미 PRODUCT 폴더에 저장된 상태
+	         */
+	        if (!oldFile.getSavedName().equals(photoSaved)) {
 	            File oldPhoto = new File(
 	                UploadPath.PRODUCT,
 	                oldFile.getSavedName()
@@ -171,21 +162,22 @@
 	            if (oldPhoto.exists()) {
 	                oldPhoto.delete();
 	            }
-
-	            /* 기존 DB 파일 정보 삭제 */
-	            pmgr.deleteProductFile(productNo);
 	        }
 
-	        /* 새 대표 사진 정보 등록 */
-	        UploadFileBean fileBean = new UploadFileBean();
-
-	        fileBean.setTargetNo(productNo);
-	        fileBean.setOriginName(photoOrigin);
-	        fileBean.setSavedName(savedName);
-	        fileBean.setFileSize((int) dest.length());
-
-	        pmgr.insertProductFile(fileBean);
+	        /* 기존 DB 파일 정보 삭제 */
+	        pmgr.deleteProductFile(productNo);
 	    }
+
+	    /* 새 대표 사진 정보 등록 */
+	    UploadFileBean fileBean = new UploadFileBean();
+
+	    fileBean.setTargetNo(productNo);
+	    fileBean.setOriginName(photoOrigin);
+	    fileBean.setSavedName(photoSaved);
+	    fileBean.setFileSize((int) savedFile.length());
+
+	    pmgr.insertProductFile(fileBean);
 	}
+
 	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 %>

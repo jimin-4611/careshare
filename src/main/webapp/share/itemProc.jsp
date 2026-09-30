@@ -6,120 +6,114 @@
 <%@page import="java.io.File"%>
 <%@page import="careshare.common.UploadPath"%>
 <%@ page contentType="text/html; charset=UTF-8"%>
-<%@ page import="careshare.share.ItemBean" %>
-<%@ page import="careshare.share.ItemMgr" %>
-<%@ page import="careshare.share.ProductBean" %>
-<%@ page import="careshare.share.ProductMgr" %>
+<%@ page import="careshare.share.ItemBean"%>
+<%@ page import="careshare.share.ItemMgr"%>
+<%@ page import="careshare.share.ProductBean"%>
+<%@ page import="careshare.share.ProductMgr"%>
 
 <%
-/* 로그인 및 기관 회원 확인 */
-String memberId = (String) session.getAttribute("idKey");
-String memberType = (String) session.getAttribute("typeKey");
+	/* 로그인 및 기관 회원 확인 */
+	String memberId = (String) session.getAttribute("idKey");
+	String memberType = (String) session.getAttribute("typeKey");
+	
+	if (memberId == null || !"AGENCY".equals(memberType)) {
+	    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	    return;
+	}
+	
+	ItemMgr imgr = new ItemMgr();
+	ProductMgr pmgr = new ProductMgr();
+	
+	int agencyNo = pmgr.getAgencyNo(memberId);
 
-if (memberId == null || !"AGENCY".equals(memberType)) {
-    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
-    return;
-}
+	/* 파일 업로드 폴더 */
+	String itemDir = UploadPath.ITEM;
+	
+	File itemFolder = new File(itemDir);
+	
+	if (!itemFolder.exists()) {
+	    itemFolder.mkdirs();
+	}
+	
+	/* multipart 요청 처리 */
+	MultipartRequest multi = null;
 
-ItemMgr imgr = new ItemMgr();
-ProductMgr pmgr = new ProductMgr();
+	try {
+	    multi = new MultipartRequest(
+	        request,
+	        itemDir,
+	        UploadPath.MAX_SIZE,
+	        "UTF-8",
+	        new DefaultFileRenamePolicy()
+	    );
+	} catch (Exception e) {
+	    e.printStackTrace();
+	
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/itemList.jsp"
+	    );
+	    return;
+	}
 
-int agencyNo = pmgr.getAgencyNo(memberId);
+	if (agencyNo <= 0) {
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/itemList.jsp"
+	    );
+	    return;
+	}
 
-/* 파일 업로드 폴더 */
-String tempDir = UploadPath.ROOT + "/temp";
-String itemDir = UploadPath.ITEM;
+	/* 전달값 */
+	String itemNoStr = multi.getParameter("item_no");
+	String productNoStr = multi.getParameter("product_no");
+	String quantityStr = multi.getParameter("quantity");
+	String grade = multi.getParameter("grade");
+	String status = multi.getParameter("status");
+	String lastCleanDate = multi.getParameter("last_clean_date");
 
-File tempFolder = new File(tempDir);
-File itemFolder = new File(itemDir);
+	/* 업로드한 실물 사진 */
+	String photoOrigin = multi.getOriginalFileName("photo");
+	String photoSaved = multi.getFilesystemName("photo");
+	
+	/* 제품 번호 확인 */
+	int productNo = 0;
 
-if (!tempFolder.exists()) {
-    tempFolder.mkdirs();
-}
+	try {
+	    productNo = Integer.parseInt(productNoStr);
+	} catch (Exception e) {
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/itemList.jsp"
+	    );
+	    return;
+	}
 
-if (!itemFolder.exists()) {
-    itemFolder.mkdirs();
-}
+	/* 실제 존재하는 제품인지 확인 */
+	ProductBean product = pmgr.getProduct(productNo);
+	
+	if (product == null || product.getAgencyNo() != agencyNo) {
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/itemList.jsp"
+	    );
+	    return;
+	}
 
-/* multipart 요청 처리 */
-MultipartRequest multi = null;
+	/* 상태 등급 검사 */
+	if (!"H".equals(grade)
+	        && !"M".equals(grade)
+	        && !"L".equals(grade)) {
+	
+	    response.sendRedirect(
+	        request.getContextPath()
+	        + "/share/itemForm.jsp?product_no="
+	        + productNo
+	    );
+	    return;
+	}
 
-try {
-    multi = new MultipartRequest(
-        request,
-        tempDir,
-        UploadPath.MAX_SIZE,
-        "UTF-8",
-        new DefaultFileRenamePolicy()
-    );
-} catch (Exception e) {
-    e.printStackTrace();
-
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
-if (agencyNo <= 0) {
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
-/* 전달값 */
-String itemNoStr = multi.getParameter("item_no");
-String productNoStr = multi.getParameter("product_no");
-String quantityStr = multi.getParameter("quantity");
-String grade = multi.getParameter("grade");
-String status = multi.getParameter("status");
-String lastCleanDate = multi.getParameter("last_clean_date");
-
-/* 업로드한 실물 사진 */
-String photoOrigin = multi.getOriginalFileName("photo");
-String photoSaved = multi.getFilesystemName("photo");
-
-/* 제품 번호 확인 */
-int productNo = 0;
-
-try {
-    productNo = Integer.parseInt(productNoStr);
-} catch (Exception e) {
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
-/* 실제 존재하는 제품인지 확인 */
-ProductBean product = pmgr.getProduct(productNo);
-
-if (product == null || product.getAgencyNo() != agencyNo) {
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
-/* 상태 등급 검사 */
-if (!"H".equals(grade)
-        && !"M".equals(grade)
-        && !"L".equals(grade)) {
-
-    response.sendRedirect(
-        request.getContextPath()
-        + "/share/itemForm.jsp?product_no="
-        + productNo
-    );
-    return;
-}
-
-/* 빈 소독일은 null 처리 */
-if (lastCleanDate != null
-        && lastCleanDate.trim().equals("")) {
-    lastCleanDate = null;
-}
+	/* 빈 소독일은 null 처리 */
+	if (lastCleanDate != null
+	        && lastCleanDate.trim().equals("")) {
+	    lastCleanDate = null;
+	}
 
 
 /* ═══════════════════════════════════════
@@ -188,19 +182,15 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     /* 새 사진을 선택한 경우 기존 사진 교체 */
     if (photoSaved != null) {
 
-        File src = new File(tempDir, photoSaved);
+        /* ITEM 폴더에 직접 저장된 새 사진 */
+        File savedFile = new File(itemDir, photoSaved);
 
-        String savedName = UploadPath.savedName(photoSaved);
-        File dest = new File(itemDir, savedName);
+        /* 기존 실물 사진 조회 */
+        UploadFileBean oldFile = imgr.getItemFile(itemNo);
 
-        boolean moved = src.renameTo(dest);
+        if (oldFile != null) {
 
-        if (moved) {
-
-            /* 기존 실물 사진 조회 */
-            UploadFileBean oldFile = imgr.getItemFile(itemNo);
-
-            if (oldFile != null) {
+            if (!oldFile.getSavedName().equals(photoSaved)) {
 
                 File oldPhoto = new File(
                     UploadPath.ITEM,
@@ -210,20 +200,20 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
                 if (oldPhoto.exists()) {
                     oldPhoto.delete();
                 }
-
-                imgr.deleteItemFile(itemNo);
             }
 
-            /* 새 사진 정보 등록 */
-            UploadFileBean fileBean = new UploadFileBean();
-
-            fileBean.setTargetNo(itemNo);
-            fileBean.setOriginName(photoOrigin);
-            fileBean.setSavedName(savedName);
-            fileBean.setFileSize((int) dest.length());
-
-            imgr.insertItemFile(fileBean);
+            imgr.deleteItemFile(itemNo);
         }
+
+        /* 새 사진 정보 등록 */
+        UploadFileBean fileBean = new UploadFileBean();
+
+        fileBean.setTargetNo(itemNo);
+        fileBean.setOriginName(photoOrigin);
+        fileBean.setSavedName(photoSaved);
+        fileBean.setFileSize((int) savedFile.length());
+
+        imgr.insertItemFile(fileBean);
     }
     
     /* ═══════════════════════════════════════
@@ -253,6 +243,13 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
          );
          return;
      }
+     
+     /* 업로드된 원본 실물 사진 */
+     File originalPhoto = null;
+
+     if (photoSaved != null) {
+         originalPhoto = new File(itemDir, photoSaved);
+     }
 
      for (int i = 0; i < quantity; i++) {
 
@@ -276,32 +273,40 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
          /* 사진이 있는 경우 각 실물에 사진 저장 */
          if (photoSaved != null && newItemNo > 0) {
 
-             File src = new File(tempDir, photoSaved);
+             String savedName = photoSaved;
+             File savedFile = originalPhoto;
 
-             String savedName = UploadPath.savedName(photoOrigin);
-             File dest = new File(itemDir, savedName);
+             /*
+              * 첫 번째 실물은 MultipartRequest가 저장한 사진을 그대로 사용하고,
+              * 두 번째 실물부터 별도 파일로 복사한다.
+              */
+             if (i > 0) {
 
-             FileInputStream fis = null;
-             FileOutputStream fos = null;
+                 savedName = UploadPath.savedName(photoOrigin);
+                 savedFile = new File(itemDir, savedName);
 
-             try {
-                 fis = new FileInputStream(src);
-                 fos = new FileOutputStream(dest);
+                 FileInputStream fis = null;
+                 FileOutputStream fos = null;
 
-                 byte[] buffer = new byte[8192];
-                 int length;
+                 try {
+                     fis = new FileInputStream(originalPhoto);
+                     fos = new FileOutputStream(savedFile);
 
-                 while ((length = fis.read(buffer)) != -1) {
-                     fos.write(buffer, 0, length);
-                 }
+                     byte[] buffer = new byte[8192];
+                     int length;
 
-             } finally {
-                 if (fis != null) {
-                     fis.close();
-                 }
+                     while ((length = fis.read(buffer)) != -1) {
+                         fos.write(buffer, 0, length);
+                     }
 
-                 if (fos != null) {
-                     fos.close();
+                 } finally {
+                     if (fis != null) {
+                         fis.close();
+                     }
+
+                     if (fos != null) {
+                         fos.close();
+                     }
                  }
              }
 
@@ -310,7 +315,7 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
              fileBean.setTargetNo(newItemNo);
              fileBean.setOriginName(photoOrigin);
              fileBean.setSavedName(savedName);
-             fileBean.setFileSize((int) dest.length());
+             fileBean.setFileSize((int) savedFile.length());
 
              imgr.insertItemFile(fileBean);
          }

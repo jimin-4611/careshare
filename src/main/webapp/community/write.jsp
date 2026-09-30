@@ -1,3 +1,5 @@
+<%@page import="careshare.common.TagBean"%>
+<%@page import="careshare.common.TagMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.community.*" %>
@@ -6,6 +8,7 @@
    기능 : CMU-04, CMU-13, CMU-16 / 테이블 : board, board_tag, upload_file
    ── board_no 가 오면 고치기, 없으면 새 글.
    ── enctype multipart 라 파라미터는 multi.getParameter() 로 받는다. */
+   
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "글 쓰기");
 if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
@@ -13,10 +16,10 @@ String boardNo = request.getParameter("board_no");
 boolean isEdit = (boardNo != null && !"".equals(boardNo));
 String cat = request.getParameter("cat");
 if (cat == null) cat = "QNA";
-/* TODO (쉐어 ②)
-   if (isEdit) { BoardBean b = mgr.getBoard(...); 값 채우기 }
-   TagMgr tMgr = new TagMgr();
-   Vector<TagBean> sitTags = tMgr.listTag("SITUATION"); */
+   // if (isEdit) { BoardBean b = mgr.getBoard(...); 값 채우기 }
+   
+TagMgr tMgr = new TagMgr();
+Vector<TagBean> sitTags = tMgr.listTag("SITUATION");
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -60,7 +63,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <h2>제목<span class="req">*</span></h2>
     <div class="field">
       <input type="text" name="title" maxlength="100" id="ti"
-             placeholder="예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들">
+             placeholder="예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" required>
       <div class="cnt2"><span id="tc">0</span> / 100</div>
     </div>
   </div>
@@ -69,31 +72,36 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <h2>상황 태그</h2>
     <p class="sh">최대 3개까지 고르실 수 있습니다. 관리자가 등록한 태그만 쓸 수 있습니다.</p>
     <div class="choice-grid" id="tags">
-      <%-- TODO : for (TagBean t : sitTags) { ... } --%>
-      <label><input type="checkbox" name="tag" value="1"><span>치매 초기</span></label>
-      <label><input type="checkbox" name="tag" value="2"><span>거동 불편</span></label>
-      <label><input type="checkbox" name="tag" value="3"><span>퇴원 후 회복기</span></label>
-      <label><input type="checkbox" name="tag" value="4"><span>재활 중</span></label>
-      <label><input type="checkbox" name="tag" value="5"><span>와상 상태</span></label>
-      <label><input type="checkbox" name="tag" value="6"><span>혼자 계심</span></label>
+      <%for(int i = 0; i < sitTags.size(); i++) {
+      		TagBean tag = sitTags.get(i);
+      %>
+      		<label>
+      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>">
+      			<span><%=tag.getTagName()%></span>
+      		</label>
+      <%} %>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>내용<span class="req">*</span></h2>
     <div class="field">
-      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요."></textarea>
+      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required></textarea>
       <div class="cnt2"><span id="cc">0</span>자</div>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>사진</h2>
-    <p class="sh">한 개당 5MB 까지 올리실 수 있습니다.</p>
-    <div class="file-box">
-      <input type="file" name="upfile" accept="image/*">
-      <p>사진에 얼굴이나 주소가 나오지 않게 해 주세요</p>
-    </div>
+    	<div class="file-box">
+    		<div style="display: flex; flex-direction: column; gap:10px; align-items: center;">
+    			<input type="file" name="upfile1" accept="image/*">
+    			<input type="file" name="upfile2" accept="image/*">
+    			<input type="file" name="upfile3" accept="image/*">
+    		</div>
+    		<p class="sh">최대 3장, 한 개당 5MB 까지 올리실 수 있습니다.</p>
+    		<p>사진에 얼굴이나 주소가 나오지 않게 해 주세요.</p>
+    	</div>
   </div>
 
   <div class="foot-bar">
