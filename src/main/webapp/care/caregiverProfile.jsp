@@ -1,8 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
-<%@ page import="careshare.common.MemberBean" %>
-<%@ include file="/inc/top.jsp" %>
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="careshare.common.*" %>
+<%!
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 6 · 돌보미 프로필      담당 : 케어 ②
@@ -36,12 +42,21 @@
 	    return;
 	}
 	
+	String myId   = (String) session.getAttribute("idKey");
+	String myType = (String) session.getAttribute("typeKey");
+
 	CaregiverMgr mgr = new CaregiverMgr();
 	CaregiverBean c = mgr.getCaregiver(cgvId);
 	MemberBean m = mgr.getMember(cgvId);
-	
+
 	if (c == null || m == null) {
 	    out.println("<script>alert('존재하지 않는 돌보미입니다.'); history.back();</script>");
+	    return;
+	}
+	// 승인 전(대기·반려)인 프로필은 공개되지 않는다. 본인과 관리자만 볼 수 있다 (CGV-01)
+	boolean self = cgvId.equals(myId);
+	if (!"APPROVED".equals(c.getApproveStatus()) && !self && !"ADMIN".equals(myType)) {
+	    out.println("<script>alert('공개되지 않은 프로필입니다.'); history.back();</script>");
 	    return;
 	}
 	
@@ -56,9 +71,20 @@
 	
 	// 매칭 확정 여부 확인 (top.jsp의 idKey 사용)
 	boolean matched = false;
-	if (login) {
-	    matched = mgr.isMatched(cgvId, idKey);
+	if (myId != null) {
+	    matched = mgr.isMatched(cgvId, myId);
 	}
+
+	// 경험 태그는 코드로 저장돼 있어 이름 사전이 필요하다
+	java.util.Map<String, String> tagName = new java.util.HashMap<String, String>();
+	for (TagBean tg : new TagMgr().listTag("SITUATION")) tagName.put(tg.getTagCode(), tg.getTagName());
+
+	String photo = mgr.getPhotoSrc(request.getContextPath(), cgvId);
+
+	// 문의는 이용자(보호자)가 내 모집 중 요청서로 시작한다 (MAT-06)
+	boolean canAsk = "USER".equals(myType) && "APPROVED".equals(c.getApproveStatus()) && "Y".equals(c.getActiveYn());
+	java.util.Vector<CareRequestBean> myReqs = new java.util.Vector<CareRequestBean>();
+	if (canAsk) myReqs = new RequestMgr().listByMember(myId, "RECRUIT");
 	
 	// 추천 이유 조회
 	String recReason = null;
@@ -74,7 +100,7 @@
 	    displayName = displayName.substring(0, 1) + "○○";
 	}
 %>
-
+<%@ include file="/inc/top.jsp" %>
 
 <style>
 /* 상세 틀 — 좌 본문 + 우 액션 카드 */
@@ -122,23 +148,45 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
   </div>
 </section>
 
+<%
+  String askErr = request.getParameter("err");
+  String askMsg = null;
+  if ("ask1".equals(askErr)) askMsg = "모집 중인 내 요청서로만 문의할 수 있습니다.";
+  else if ("ask2".equals(askErr)) askMsg = "이 요청서로 진행 중인 문의가 한도(일반 5개, 신뢰 등급이 주의이면 3개)에 찼습니다. 다른 문의를 정리한 뒤에 시도해 주세요.";
+  else if ("ask3".equals(askErr)) askMsg = "문의를 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+  if (askMsg != null) {
+%>
+<div style="width:1200px;margin:20px auto 0">
+  <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger);margin-bottom:0"><%= askMsg %></div>
+</div>
+<% } %>
 <main>
   <div class="detail-col">
 
-    <%-- TODO : c.getName() 의 성만 표시. 확정 후에는 실명 --%>
+    <%-- 이름은 성만 표시한다. 매칭이 확정된 보호자에게만 실명과 연락처를 보여 준다 --%>
     <div class="profile-top">
-      <div class="photo">김이미지기능 넣어야함</div>
+      <div class="photo" style="overflow:hidden">
+<% if (photo != null) { %>
+        <img src="<%=photo%>" alt="" style="width:100%;height:100%;object-fit:cover">
+<% } else { %><%= h(m.getName() == null || m.getName().length() == 0 ? "돌" : m.getName().substring(0, 1)) %><% } %>
+      </div>
       <div class="ptext">
-        <h1><%= displayName %> 돌보미 
+        <h1><%= h(displayName) %> 돌보미 
         <% if ("EXCELLENT".equals(m.getMatchGrade())) { %>
         	<span class="badge b-mint">우수</span>
         <% } %>
         </h1>
         <div class="sub2">
-        	<%= "M".equals(c.getGender()) ? "남성" : "여성" %> · <%= c.getAgeRange() %> · 
+        	<%= "M".equals(c.getGender()) ? "남성" : "여성" %> · <%= h(c.getAgeRange()) %> · 
 			<% for (int i = 0; i < regionList.size(); i++) { %>
-			  <%= regionList.get(i).getCodeValue() %><%= (i < regionList.size() - 1) ? ", " : "" %>
+			  <%= h(regionList.get(i).getCodeValue()) %><%= (i < regionList.size() - 1) ? ", " : "" %>
 			<% } %>
+<% if (matched && m.getPhone() != null) { %>
+          <br>연락처 <b><%= h(m.getPhone()) %></b>
+<% } %>
+<% if (!"APPROVED".equals(c.getApproveStatus())) { %>
+          <br><span class="badge b-yellow"><%= "PENDING".equals(c.getApproveStatus()) ? "승인 대기 · 나만 볼 수 있음" : "반려됨 · 나만 볼 수 있음" %></span>
+<% } %>
         </div>
         <div class="metric">
           <div><b class="star"><%= String.format("%.1f", c.getAvgRating()) %></b>평균 평점</div>
@@ -152,7 +200,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
 <!-- 2. 돌봄 가능 조건 -->
     <div class="blk">
-      <h2>돌봄 가능 조건</h2>
+      <h2>모집 공고서</h2>
       <dl class="dl">
         <dt>돌볼 수 있는 대상</dt>
         <dd class="chips">
@@ -162,13 +210,13 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
               String tName = "SENIOR".equals(val) ? "어르신" : "DISABLED".equals(val) ? "장애가 있는 가족"
                            : "INFANT".equals(val) ? "아이" : ("ETC".equals(val) ? (opt.getEtcText() != null ? opt.getEtcText() : "기타") : val);
           %>
-            <span class="chip"><%= tName %></span>
+            <span class="chip"><%= h(tName) %></span>
           <% } %>
         </dd>
         <dt>가능한 업무</dt>
         <dd class="chips">
           <% for (CaregiverOptionBean opt : taskList) { %>
-            <span class="chip"><%= opt.getCodeValue() %></span>
+            <span class="chip"><%= h("기타".equals(opt.getCodeValue()) && opt.getEtcText() != null ? opt.getEtcText() : opt.getCodeValue()) %></span>
           <% } %>
         </dd>
         <dt>가능 요일</dt>
@@ -187,7 +235,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
             }
           %>
           <%= sbDay.length() == 0 ? "협의 필요" : sbDay.toString() %>
-          <% if (dBit != null && !"".equals(dBit)) { %><span style="color:#9ba7a4">(<%= dBit %>)</span><% } %>
+        
         </dd>
         <dt>가능 시각</dt>
         <dd>
@@ -196,7 +244,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         </dd>
         <dt>시간당 희망 금액</dt>
         <dd>
-          <b><%= String.format("%,d", c.getPay()) %>원</b>
+          <b><%= c.getPay() > 0 ? String.format("%,d", c.getPay()) + "원" : "금액 협의" %></b>
           <% if ("Y".equals(c.getPayNego())) { %><span style="color:#9ba7a4">협의 가능</span><% } %>
         </dd>
       </dl>
@@ -213,11 +261,11 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <% } else {
              for (CaregiverOptionBean opt : expList) {
                boolean hasCount = opt.getExpCount() > 0;
-               // 태그명이 codeValue 혹은 tagCode에 담겨 전달됨
-               String expName = opt.getCodeValue() != null ? opt.getCodeValue() : opt.getTagCode();
+               // EXP 는 tag_code 만 저장되므로 태그 이름 사전으로 바꿔 보여 준다
+               String expName = tagName.get(opt.getTagCode()) != null ? tagName.get(opt.getTagCode()) : opt.getTagCode();
         %>
           <span class="chip <%= hasCount ? "on" : "" %>">
-            <%= expName %>
+            <%= h(expName) %>
             <% if (hasCount) { %><small><%= opt.getExpCount() %>회</small><% } %>
           </span>
         <%   }
@@ -237,16 +285,17 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
                for (CaregiverOptionBean opt : certList) {
                  String cv = opt.getCodeValue();
                  String cName = "CARE".equals(cv) ? "요양보호사" : "NURSE".equals(cv) ? "간호조무사"
-                              : "SOCIAL".equals(cv) ? "사회복지사" : "DEMENTIA".equals(cv) ? "치매전문교육 이수" : cv;
+                              : "SOCIAL".equals(cv) ? "사회복지사" : "DEMENTIA".equals(cv) ? "치매전문교육 이수"
+                              : ("ETC".equals(cv) && opt.getEtcText() != null ? opt.getEtcText() : "그 밖");
           %>
-            <span class="chip"><%= cName %></span>
+            <span class="chip"><%= h(cName) %></span>
           <%   }
              } %>
         </dd>
         <dt>돌봄 경력</dt>
         <dd><%= c.getCareerYear() > 0 ? c.getCareerYear() + "년" : "신규" %></dd>
         <dt>주요 경력</dt>
-        <dd><%= (c.getCareerText() != null && !"".equals(c.getCareerText())) ? c.getCareerText() : "기재된 경력 사항이 없습니다." %></dd>
+        <dd><%= (c.getCareerText() != null && !"".equals(c.getCareerText())) ? h(c.getCareerText()) : "기재된 경력 사항이 없습니다." %></dd>
       </dl>
       <p class="hide-note">자격증 사본은 관리자만 확인할 수 있습니다.</p>
     </div>
@@ -255,7 +304,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>자기소개</h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0;white-space:pre-line">
-        <%= (c.getIntro() != null && !"".equals(c.getIntro())) ? c.getIntro() : "등록된 자기소개가 없습니다." %>
+        <%= (c.getIntro() != null && !"".equals(c.getIntro())) ? h(c.getIntro()) : "등록된 자기소개가 없습니다." %>
       </p>
     </div>
 
@@ -283,7 +332,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
             <span class="star"><%= stars.toString() %></span>
             <span><%= rDate %></span>
           </div>
-          <p><%= r.getReview() == null ? "" : r.getReview() %></p>
+          <p><%= r.getReview() == null ? "" : h(r.getReview()) %></p>
         </div>
       <%   }
          } %>
@@ -296,14 +345,37 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <% if (recReason != null && !"".equals(recReason)) { %>
     <div class="why">
       <b>이 돌보미를 추천한 이유</b>
-      <%= recReason %>
+      <%= h(recReason) %>
     </div>
     <% } %>
 
     <div class="act-card">
       <h3>연락하기</h3>
-      <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/chat.jsp?id=<%=cgvId%><%= (reqNo != null && !"".equals(reqNo)) ? "&request_no=" + reqNo : "" %>">문의하기</a>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestSend.jsp?id=<%=cgvId%>">돌봄 요청 보내기</a>
+<% if (canAsk && myReqs.size() > 0) { %>
+      <form method="post" action="<%=request.getContextPath()%>/care/chatStart.jsp">
+        <input type="hidden" name="id" value="<%=h(cgvId)%>">
+        <select name="request_no" style="margin-bottom:10px">
+<%   for (CareRequestBean rq : myReqs) {
+       String rt = "SENIOR".equals(rq.getTargetType()) ? "어르신" : "DISABLED".equals(rq.getTargetType()) ? "장애가 있는 가족"
+                 : "INFANT".equals(rq.getTargetType()) ? "아이" : "돌봄";
+       boolean pick = (reqNo != null && reqNo.equals(String.valueOf(rq.getRequestNo()))); %>
+          <option value="<%=rq.getRequestNo()%>" <%= pick ? "selected" : "" %>><%=rt%> · <%=h(rq.getGu())%> · <%=rq.getStartDate()%> 부터</option>
+<%   } %>
+        </select>
+        <textarea name="content" rows="3" maxlength="500" placeholder="처음 남길 말이 있으면 적어 주세요 (선택)" style="width:100%;margin-bottom:10px"></textarea>
+        <button type="submit" class="btn btn-primary">문의하기</button>
+      </form>
+<% } else if (canAsk) { %>
+      <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 쓰고 문의하기</a>
+      <p class="hide-note">문의는 모집 중인 요청서가 있어야 시작할 수 있습니다.</p>
+<% } else if (myId == null) { %>
+      <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp">로그인하고 문의하기</a>
+<% } else if (!self) { %>
+      <p class="hide-note" style="margin-top:0">문의와 돌봄 요청은 이용자 회원만 보낼 수 있습니다.</p>
+<% } %>
+<% if (canAsk) { %>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestSend.jsp?id=<%=h(cgvId)%>">돌봄 요청 보내기</a>
+<% } %>
       <p class="hide-note">
         매칭이 확정되면 실명, 연락처, 상세 주소가 서로에게 공개됩니다.<br>
         같은 요청서에서 동시에 문의할 수 있는 돌보미는 최대 5명입니다.
@@ -318,12 +390,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <dt>가능 기간</dt>
         <dd><%= job.getStartDate() %> ~ <%= job.getEndDate() %></dd>
         <dt>형태</dt>
-        <dd><%= "ONEDAY".equals(job.getCareType()) ? "하루" : "정기" %></dd>
+        <dd><%= "ONEDAY".equals(job.getCareType()) ? "하루" : "REGULAR".equals(job.getCareType()) ? "정기" : h(job.getCareTypeEtc() == null || "".equals(job.getCareTypeEtc()) ? "기타" : job.getCareTypeEtc()) %></dd>
         <dt>희망 금액</dt>
-        <dd>시간당 <%= String.format("%,d", job.getPay()) %>원</dd>
+        <dd><%= job.getPay() > 0 ? "시간당 " + String.format("%,d", job.getPay()) + "원" : "협의" %></dd>
       </dl>
       <p style="font-size:13px;color:#44544f;margin:12px 0 0;line-height:1.7;white-space:pre-line">
-        <%= job.getIntro() == null ? "" : job.getIntro() %>
+        <%= job.getIntro() == null ? "" : h(job.getIntro()) %>
       </p>
     </div>
     <% } %>

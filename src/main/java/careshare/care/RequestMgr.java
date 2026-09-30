@@ -478,4 +478,105 @@ public class RequestMgr {
 		b.setRegDate(rs.getString("reg_date"));
 		return b;
 	}
+
+	/* ═══════════════════════════════════════════════════════════════
+	   열린 요청서 검색 (CGV-08) — 화면 9-2
+	   listOpen 은 돌봄 찾기 홈이 쓰고 있어 고치지 않고, 조건이 더 많은 검색을 따로 둔다.
+	   모집 중이면서 제안 받기가 켜진 요청서만 나온다.
+	   fitId 가 있으면 그 돌보미의 조건과 맞는 것만 나온다 (활동 지역 · 돌볼 수 있는 대상 · 요일이 겹침).
+	   ═══════════════════════════════════════════════════════════════ */
+
+	private String whereOpen(String gu, String targetType, String careType, String tagCode,
+	                         String fitId, String fitDay, java.util.List<String> params) {
+		String w = " where r.status = 'RECRUIT' and r.offer_yn = 'Y'";
+		if (gu != null && !"".equals(gu)) { w += " and r.gu = ?"; params.add(gu); }
+		if (targetType != null && !"".equals(targetType)) { w += " and r.target_type = ?"; params.add(targetType); }
+		if (careType != null && !"".equals(careType)) { w += " and r.care_type = ?"; params.add(careType); }
+		if (tagCode != null && !"".equals(tagCode)) {
+			w += " and exists (select 1 from request_option o where o.request_no = r.request_no"
+			   + "               and o.kind = 'SITUATION' and o.tag_code = ?)";
+			params.add(tagCode);
+		}
+		if (fitId != null && !"".equals(fitId)) {
+			w += " and r.gu in (select o.code_value from caregiver_option o where o.member_id = ? and o.kind = 'REGION')"
+			   + " and r.target_type in (select o.code_value from caregiver_option o where o.member_id = ? and o.kind = 'TARGET')";
+			params.add(fitId);
+			params.add(fitId);
+			if (fitDay != null && fitDay.length() == 7) {
+				String or = "";
+				for (int d = 0; d < 7; d++) {
+					if (fitDay.charAt(d) == '1') or += (or.length() > 0 ? " or " : "") + "substring(r.day_bit, " + (d + 1) + ", 1) = '1'";
+				}
+				if (or.length() > 0) w += " and (" + or + ")";
+			}
+		}
+		return w;
+	}
+
+	public int countOpenSearch(String gu, String targetType, String careType, String tagCode,
+	                           String fitId, String fitDay) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			java.util.List<String> params = new java.util.ArrayList<String>();
+			sql = "select count(*) from care_request r"
+			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, params);
+			pstmt = con.prepareStatement(sql);
+			for (int i = 0; i < params.size(); i++) pstmt.setString(i + 1, params.get(i));
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/**
+	 * 열린 요청서 한 쪽. sort : new(최신 순) / pay(금액 높은 순) / near(내 활동 지역이 먼저)
+	 * myId 는 near 정렬에서 내 활동 지역을 찾는 데 쓴다. 금액을 적지 않은 요청서는 금액 순에서 뒤로 간다.
+	 */
+	public Vector<CareRequestBean> listOpenSearch(String gu, String targetType, String careType, String tagCode,
+	                                              String fitId, String fitDay, String sort, String myId,
+	                                              int start, int cnt) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<CareRequestBean> vlist = new Vector<CareRequestBean>();
+
+		try {
+			con = pool.getConnection();
+			java.util.List<String> params = new java.util.ArrayList<String>();
+			params.add(myId == null ? "" : myId);                     // select 절의 near 가 먼저 물음표를 쓴다
+			sql = "select case when r.gu in (select o.code_value from caregiver_option o"
+			    + "                           where o.member_id = ? and o.kind = 'REGION') then 0 else 1 end as near,"
+			    + "       (r.pay is null or r.pay = 0) as no_pay, r.pay as pay_sort, r.*"
+			    + "  from care_request r"
+			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, params);
+			if ("pay".equals(sort))       sql += " order by 2, 3 desc, 4 desc";
+			else if ("near".equals(sort)) sql += " order by 1, 4 desc";
+			else                          sql += " order by 4 desc";
+			sql += " limit ?, ?";
+
+			pstmt = con.prepareStatement(sql);
+			int k = 1;
+			for (int i = 0; i < params.size(); i++) pstmt.setString(k++, params.get(i));
+			pstmt.setInt(k++, start);
+			pstmt.setInt(k++, cnt);
+			rs = pstmt.executeQuery();
+			while (rs.next()) vlist.addElement(bind(rs));
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
 }

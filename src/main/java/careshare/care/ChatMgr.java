@@ -335,4 +335,86 @@ public class ChatMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 	}
+
+	/**
+	 * 문의를 시작할 수 있는지 확인한다 (MAT-06).
+	 * 반환 : 0 = 가능 / 1 = 내 요청서가 아니거나 모집 중이 아님 / 2 = 진행 중 연결이 한도를 넘음
+	 * 한도는 한 요청서에 일반 회원 5개, 신뢰 등급이 주의(CAUTION)이면 3개다.
+	 */
+	public int checkInquiry(int requestNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int result = 1;
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.status, m.match_grade,"
+			    + "       (select count(*) from care_link l where l.request_no = r.request_no"
+			    + "           and l.status in ('CHAT', 'OFFERED', 'ACCEPTED')) as link_cnt"
+			    + "  from care_request r join member m on m.member_id = r.member_id"
+			    + " where r.request_no = ? and r.member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+
+			if (rs.next() && "RECRUIT".equals(rs.getString(1))) {
+				int limit = "CAUTION".equals(rs.getString(2)) ? 3 : 5;
+				result = (rs.getInt(3) >= limit) ? 2 : 0;
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return result;
+	}
+
+	/** 요청서와 돌보미 한 쌍의 연결 번호. 아직 없으면 0 */
+	public int getLinkNo(int requestNo, String caregiverId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int linkNo = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select link_no from care_link where request_no = ? and caregiver_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.setString(2, caregiverId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) linkNo = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return linkNo;
+	}
+
+	/** 문의 중(CHAT) 상태로 연결을 만든다. startedBy : USER(보호자가 시작) / CAREGIVER(돌보미가 시작) */
+	public void insertLink(int requestNo, String caregiverId, String startedBy) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into care_link (request_no, caregiver_id, started_by, status, reg_date)"
+			    + " values (?, ?, ?, 'CHAT', now())";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.setString(2, caregiverId);
+			pstmt.setString(3, startedBy);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
 }
