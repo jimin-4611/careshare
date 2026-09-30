@@ -8,7 +8,8 @@ package careshare.share;
 public class RentalBean {
 
 	private int rentalNo;		// 대여 번호
-	private int itemNo;		// 대여한 실물
+	private int productNo;      // 신청한 제품. 신청은 제품 단위로 한다 (RNT-01)
+	private int itemNo;		// 배정된 실물. 기관이 승인할 때 정해진다 (RNT-02)
 	private String memberId;		// 신청한 이용자
 	private String startDate;		// 희망 대여 시작일
 	private int periodDays;		// 대여 기간(일)
@@ -27,6 +28,8 @@ public class RentalBean {
 	private String checkMemo;		// 점검 비고
 	private String regDate;		// 신청 일시
 
+	
+	
 	/* ── 아래는 rental 테이블의 컬럼이 아니다.
 	      마이페이지(화면 22) 대여 내역에서 물품·기관 이름을 함께 보여 주려고
 	      item · product · agency 를 같이 읽어 담아 두는 자리다.
@@ -85,4 +88,6 @@ public class RentalBean {
 	public void setRentFee(int rentFee) { this.rentFee = rentFee; }
 	public int getReviewCount() { return reviewCount; }
 	public void setReviewCount(int reviewCount) { this.reviewCount = reviewCount; }
+	public int getProductNo() { return productNo; }
+	public void setProductNo(int productNo) { this.productNo = productNo; }
 }
