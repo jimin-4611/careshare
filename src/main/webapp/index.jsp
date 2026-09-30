@@ -20,8 +20,10 @@ TagMgr tagMgr = new TagMgr();
 Vector<TagBean> hotTags = tagMgr.listPopularTag(8);
 
 /* ── "케어쉐어에서 찾고 있어요" 세 칸 ──
-   추천 돌보미 : 보호자로 로그인했으면 돌봄 프로필(대상·지역)에 맞는 구직 중 돌보미 (MAT-15),
-                 아니면(또는 맞는 사람이 없으면) 전체에서 우수 등급·평점 순으로 한 명
+   CARE 칸   : 돌보미로 로그인했으면 자기 활동 지역·돌봄 대상에 맞는 열린 요청서,
+                 보호자로 로그인했으면 돌봄 프로필(대상·지역)에 맞는 구직 중 돌보미 (MAT-15),
+                 그 밖에는(비로그인·맞는 것이 없음) 전체에서 우수 등급·평점 순으로 돌보미 한 명.
+                 돌보미에게 돌보미를 보여 줄 이유가 없어서 갈랐다.
    인기 용품   : 누적 대여가 가장 많은 품목
    미해결 질문 : 채택된 답변이 없는 질문 (CMU-09) */
 RecommendMgr recMgr = new RecommendMgr();
@@ -31,7 +33,17 @@ if (session.getAttribute("idKey") != null && "USER".equals(session.getAttribute(
 	topCgv = recMgr.listForProfile((String) session.getAttribute("idKey"), 1);
 	cgvFit = (topCgv.size() > 0);
 }
-if (topCgv.size() == 0) topCgv = recMgr.listForProfile(null, 1);
+/* 돌보미로 로그인했으면 CARE 칸을 돌보미 쪽으로 바꾼다.
+   조건은 RequestMgr.listOpenSearch 의 fitId 가 건다 — 그 돌보미의 활동 지역과
+   돌봄 대상에 맞고 지금 모집 중이며 먼저 제안을 받는 요청서만 골라 온다. */
+Vector<CareRequestBean> fitReq = new Vector<CareRequestBean>();
+if (session.getAttribute("idKey") != null && "CAREGIVER".equals(session.getAttribute("typeKey"))) {
+	String myCgvId = (String) session.getAttribute("idKey");
+	fitReq = new RequestMgr().listOpenSearch(null, null, null, null, myCgvId, null, null, myCgvId, 0, 1);
+}
+
+/* 보여 줄 요청서도 없고 맞는 돌보미도 없으면, 예전처럼 전체에서 한 명 고른다 */
+if (fitReq.size() == 0 && topCgv.size() == 0) topCgv = recMgr.listForProfile(null, 1);
 
 Vector<ProductBean> hotItem = new TotalSearchMgr().listPopularProduct(1);
 Vector<BoardBean>   openQna = new BoardMgr().listNoAnswer(3);
@@ -323,14 +335,48 @@ body.as-caregiver nav a.for-caregiver,
 
     <div class="three-grid">
 
-      <%-- CARE : 추천 돌보미 --%>
+      <%-- CARE : 돌보미면 나에게 맞는 요청서, 아니면 돌보미 한 명 --%>
       <div class="panel">
         <div class="panel-label">CARE</div>
-        <h3><%= cgvFit ? "내 프로필에 맞는 돌보미" : "추천 돌보미" %></h3>
-<% if (topCgv.size() == 0) { %>
+<% if (fitReq.size() > 0) {
+     CareRequestBean q = fitReq.get(0);
+     String tgName = "SENIOR".equals(q.getTargetType())   ? "어르신"
+                   : "DISABLED".equals(q.getTargetType()) ? "장애가 있는 가족"
+                   : "INFANT".equals(q.getTargetType())   ? "영유아·아동" : "돌봄";
+     String ctName = "ONEDAY".equals(q.getCareType())  ? "하루"
+                   : "REGULAR".equals(q.getCareType()) ? "정기"
+                   : (q.getCareTypeEtc() == null || "".equals(q.getCareTypeEtc()) ? "기타" : q.getCareTypeEtc());
+     String[] DAYNM = { "월", "화", "수", "목", "금", "토", "일" };
+     StringBuffer sbDay = new StringBuffer();
+     if (q.getDayBit() != null) {
+         for (int d = 0; d < q.getDayBit().length() && d < 7; d++) {
+             if (q.getDayBit().charAt(d) == '1') {
+                 if (sbDay.length() > 0) sbDay.append(" · ");
+                 sbDay.append(DAYNM[d]);
+             }
+         }
+     }
+     String hhmm = (q.getStartTime() == null || q.getStartTime().length() < 5) ? ""
+                 : q.getStartTime().substring(0, 5) + " ~ " + q.getEndTime().substring(0, 5); %>
+        <h3>나에게 맞는 요청서</h3>
+        <a href="<%=request.getContextPath()%>/care/requestList.jsp" style="color:inherit;text-decoration:none">
+        <div class="profile">
+          <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
+          <div class="profile-text">
+            <b><%= tgName %> 돌봄 · <%= q.getGu() %></b>
+            <small><%= sbDay.length() == 0 ? "요일 협의" : sbDay.toString() %><%= hhmm.length() == 0 ? "" : " &nbsp;" + hhmm %></small>
+          </div>
+        </div>
+        </a>
+        <div class="rating" style="color:#8a9694"><%= q.getStartDate() %> 부터</div>
+        <div class="info-row"><span>형태</span><span><%= ctName %></span></div>
+        <div class="info-row"><span>금액</span><span><%= q.getPay() > 0 ? "시간당 " + String.format("%,d", q.getPay()) + "원" : "협의" %></span></div>
+<% } else if (topCgv.size() == 0) { %>
+        <h3>추천 돌보미</h3>
         <p style="font-size:13px;color:#8a9694">지금 구직 중인 돌보미가 없습니다.</p>
 <% } else {
      RecommendBean cg = topCgv.get(0); %>
+        <h3><%= cgvFit ? "내 프로필에 맞는 돌보미" : "추천 돌보미" %></h3>
         <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %>" style="color:inherit;text-decoration:none">
         <div class="profile">
           <%-- 사진을 올린 돌보미는 사진, 아니면 사람 모양 아이콘.
