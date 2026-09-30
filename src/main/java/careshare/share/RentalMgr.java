@@ -394,4 +394,84 @@ public class RentalMgr {
 	        pool.freeConnection(con, pstmt1);
 	    }
 	}
+	
+	/**
+	 * 반납된 실물의 점검 결과를 처리
+	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
+	 * 두 작업은 하나의 트랜잭션으로 처리
+	 */
+	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo) {
+	    Connection con = null;
+	    PreparedStatement pstmt1 = null;
+	    PreparedStatement pstmt2 = null;
+	    String sql = null;
+	    String itemStatus = null;
+
+	    try {
+	        if ("NORMAL".equals(checkResult)) {
+	            itemStatus = "AVAILABLE";
+	        } else if ("REPAIR".equals(checkResult)) {
+	            itemStatus = "REPAIR";
+	        } else if ("DISCARDED".equals(checkResult)) {
+	            itemStatus = "DISCARDED";
+	        } else {
+	            return;
+	        }
+
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+
+	        /* 반납 완료된 대여 건에 점검 결과와 비고 저장 */
+	        sql = "update rental set check_result = ?, check_memo = ? where rental_no = ? and item_no = ? and status = 'RETURNED'";
+
+	        pstmt1 = con.prepareStatement(sql);
+	        pstmt1.setString(1, checkResult);
+	        pstmt1.setString(2, checkMemo);
+	        pstmt1.setInt(3, rentalNo);
+	        pstmt1.setInt(4, itemNo);
+
+	        int rentalResult = pstmt1.executeUpdate();
+
+	        if (rentalResult != 1) {
+	            con.rollback();
+	            return;
+	        }
+
+	        /* 점검 결과에 따라 실물 상태 변경 */
+	        sql = "update item set status = ? where item_no = ? and status = 'CHECKING'";
+	        pstmt2 = con.prepareStatement(sql);
+	        pstmt2.setString(1, itemStatus);
+	        pstmt2.setInt(2, itemNo);
+
+	        int itemResult = pstmt2.executeUpdate();
+
+	        if (itemResult == 1) {
+	            con.commit();
+	        } else {
+	            con.rollback();
+	        }
+	    } catch (Exception e) {
+	        try {
+	            if (con != null) {
+	                con.rollback();
+	            }
+	        } catch (SQLException e2) {
+	            e2.printStackTrace();
+	        }
+	        e.printStackTrace();
+	    } finally {
+	        try {
+	            if (pstmt2 != null) {
+	                pstmt2.close();
+	            }
+
+	            if (con != null) {
+	                con.setAutoCommit(true);
+	            }
+	        } catch (SQLException e) {
+	            e.printStackTrace();
+	        }
+	        pool.freeConnection(con, pstmt1);
+	    }
+	}
 }

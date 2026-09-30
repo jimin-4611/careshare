@@ -10,16 +10,12 @@
 	String act = request.getParameter("act");
 	
 	if ("approve".equals(act)) {
-	
 	    String rentalNoStr = request.getParameter("rental_no");
 	    String itemNoStr = request.getParameter("item_no");
 	
 	    /* 필수값 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
-	
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
-	        );
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
 	        return;
 	    }
 	
@@ -39,10 +35,7 @@
 		
 		/* 대여 번호와 거절 사유 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || reason == null || reason.trim().equals("")) {
-
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
-	        );
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
 	        return;
 	    }
 
@@ -61,9 +54,7 @@
 		
 		/* 대여 번호와 배정된 실물 번호 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED"
-	        );
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
 	        return;
 	    }
 
@@ -77,6 +68,7 @@
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
+	    
 	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
 	    return;
 	}else if("return".equals(act)){
@@ -84,12 +76,9 @@
 		String itemNoStr = request.getParameter("item_no");
 		
 		/* 대여 번호와 실물 번호 확인 */
-	    if (rentalNoStr == null || rentalNoStr.equals("")
-	            || itemNoStr == null || itemNoStr.equals("")) {
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
 
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
-	        );
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
 	        return;
 	    }
 
@@ -107,6 +96,35 @@
 	    response.sendRedirect(
 	        request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
 	    );
+	    return;
+	}else if("check".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+	    String itemNoStr = request.getParameter("item_no");
+	    String checkResult = request.getParameter("check_result");
+	    String checkMemo = request.getParameter("check_memo");
+
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	        return;
+	    }
+
+	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARDED".equals(checkResult)) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	    
+	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	    return;
 	}
 	
