@@ -6,114 +6,114 @@
 <%@page import="java.io.File"%>
 <%@page import="careshare.common.UploadPath"%>
 <%@ page contentType="text/html; charset=UTF-8"%>
-<%@ page import="careshare.share.ItemBean"%>
-<%@ page import="careshare.share.ItemMgr"%>
-<%@ page import="careshare.share.ProductBean"%>
-<%@ page import="careshare.share.ProductMgr"%>
+<%@ page import="careshare.share.ItemBean" %>
+<%@ page import="careshare.share.ItemMgr" %>
+<%@ page import="careshare.share.ProductBean" %>
+<%@ page import="careshare.share.ProductMgr" %>
 
 <%
-	/* 로그인 및 기관 회원 확인 */
-	String memberId = (String) session.getAttribute("idKey");
-	String memberType = (String) session.getAttribute("typeKey");
-	
-	if (memberId == null || !"AGENCY".equals(memberType)) {
-	    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
-	    return;
-	}
-	
-	ItemMgr imgr = new ItemMgr();
-	ProductMgr pmgr = new ProductMgr();
-	
-	int agencyNo = pmgr.getAgencyNo(memberId);
+/* 로그인 및 기관 회원 확인 */
+String memberId = (String) session.getAttribute("idKey");
+String memberType = (String) session.getAttribute("typeKey");
 
-	/* 파일 업로드 폴더 */
-	String itemDir = UploadPath.ITEM;
-	
-	File itemFolder = new File(itemDir);
-	
-	if (!itemFolder.exists()) {
-	    itemFolder.mkdirs();
-	}
-	
-	/* multipart 요청 처리 */
-	MultipartRequest multi = null;
+if (memberId == null || !"AGENCY".equals(memberType)) {
+    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+    return;
+}
 
-	try {
-	    multi = new MultipartRequest(
-	        request,
-	        itemDir,
-	        UploadPath.MAX_SIZE,
-	        "UTF-8",
-	        new DefaultFileRenamePolicy()
-	    );
-	} catch (Exception e) {
-	    e.printStackTrace();
-	
-	    response.sendRedirect(
-	        request.getContextPath() + "/share/itemList.jsp"
-	    );
-	    return;
-	}
+ItemMgr imgr = new ItemMgr();
+ProductMgr pmgr = new ProductMgr();
 
-	if (agencyNo <= 0) {
-	    response.sendRedirect(
-	        request.getContextPath() + "/share/itemList.jsp"
-	    );
-	    return;
-	}
+int agencyNo = pmgr.getAgencyNo(memberId);
 
-	/* 전달값 */
-	String itemNoStr = multi.getParameter("item_no");
-	String productNoStr = multi.getParameter("product_no");
-	String quantityStr = multi.getParameter("quantity");
-	String grade = multi.getParameter("grade");
-	String status = multi.getParameter("status");
-	String lastCleanDate = multi.getParameter("last_clean_date");
+/* 파일 업로드 폴더 */
+String itemDir = UploadPath.ITEM;
 
-	/* 업로드한 실물 사진 */
-	String photoOrigin = multi.getOriginalFileName("photo");
-	String photoSaved = multi.getFilesystemName("photo");
-	
-	/* 제품 번호 확인 */
-	int productNo = 0;
+File itemFolder = new File(itemDir);
 
-	try {
-	    productNo = Integer.parseInt(productNoStr);
-	} catch (Exception e) {
-	    response.sendRedirect(
-	        request.getContextPath() + "/share/itemList.jsp"
-	    );
-	    return;
-	}
+if (!itemFolder.exists()) {
+    itemFolder.mkdirs();
+}
 
-	/* 실제 존재하는 제품인지 확인 */
-	ProductBean product = pmgr.getProduct(productNo);
-	
-	if (product == null || product.getAgencyNo() != agencyNo) {
-	    response.sendRedirect(
-	        request.getContextPath() + "/share/itemList.jsp"
-	    );
-	    return;
-	}
+/* multipart 요청 처리 */
+MultipartRequest multi = null;
 
-	/* 상태 등급 검사 */
-	if (!"H".equals(grade)
-	        && !"M".equals(grade)
-	        && !"L".equals(grade)) {
-	
-	    response.sendRedirect(
-	        request.getContextPath()
-	        + "/share/itemForm.jsp?product_no="
-	        + productNo
-	    );
-	    return;
-	}
+try {
+    multi = new MultipartRequest(
+        request,
+        itemDir,
+        UploadPath.MAX_SIZE,
+        "UTF-8",
+        new DefaultFileRenamePolicy()
+    );
+} catch (Exception e) {
+    e.printStackTrace();
 
-	/* 빈 소독일은 null 처리 */
-	if (lastCleanDate != null
-	        && lastCleanDate.trim().equals("")) {
-	    lastCleanDate = null;
-	}
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+if (agencyNo <= 0) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 전달값 */
+String itemNoStr = multi.getParameter("item_no");
+String productNoStr = multi.getParameter("product_no");
+String quantityStr = multi.getParameter("quantity");
+String grade = multi.getParameter("grade");
+String status = multi.getParameter("status");
+String lastCleanDate = multi.getParameter("last_clean_date");
+
+/* 업로드한 실물 사진 */
+String photoOrigin = multi.getOriginalFileName("photo");
+String photoSaved = multi.getFilesystemName("photo");
+
+/* 제품 번호 확인 */
+int productNo = 0;
+
+try {
+    productNo = Integer.parseInt(productNoStr);
+} catch (Exception e) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 실제 존재하는 제품인지 확인 */
+ProductBean product = pmgr.getProduct(productNo);
+
+if (product == null || product.getAgencyNo() != agencyNo) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 상태 등급 검사 */
+if (!"H".equals(grade)
+        && !"M".equals(grade)
+        && !"L".equals(grade)) {
+
+    response.sendRedirect(
+        request.getContextPath()
+        + "/share/itemForm.jsp?product_no="
+        + productNo
+    );
+    return;
+}
+
+/* 빈 소독일은 null 처리 */
+if (lastCleanDate != null
+        && lastCleanDate.trim().equals("")) {
+    lastCleanDate = null;
+}
 
 
 /* ═══════════════════════════════════════
@@ -244,7 +244,6 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
          return;
      }
      
-     /* 업로드된 원본 실물 사진 */
      File originalPhoto = null;
 
      if (photoSaved != null) {

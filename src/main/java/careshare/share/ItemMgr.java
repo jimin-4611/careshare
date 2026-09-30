@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
+import careshare.common.UploadFileBean;
 
 public class ItemMgr {
 	private DBConnectionMgr pool;
@@ -121,28 +122,37 @@ public class ItemMgr {
 	
 	/**
 	 * 새로운 개별 실물 정보를 등록
+	 * 등록 후 생성된 item_no를 반환한다.
 	 */
-	public void insertItem(ItemBean bean) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		String sql = null;
+	public int insertItem(ItemBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int itemNo = 0;
 
-		try {
-			con = pool.getConnection();
-			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) values (?, ?, ?, ?, ?)";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setInt(1, bean.getProductNo());
-			pstmt.setString(2, bean.getMgmtNo());
-			pstmt.setString(3, bean.getGrade());
-			pstmt.setString(4, bean.getStatus());
-			pstmt.setString(5, bean.getLastCleanDate());
-			pstmt.executeUpdate();
+	    try {
+	        con = pool.getConnection();
+	        sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) values (?, ?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
+	        pstmt.setInt(1, bean.getProductNo());
+	        pstmt.setString(2, bean.getMgmtNo());
+	        pstmt.setString(3, bean.getGrade());
+	        pstmt.setString(4, bean.getStatus());
+	        pstmt.setString(5, bean.getLastCleanDate());
+	        pstmt.executeUpdate();
+	        rs = pstmt.getGeneratedKeys();
 
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt);
-		}
+	        if (rs.next()) {
+	            itemNo = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return itemNo;
 	}
 	
 	/**
@@ -235,5 +245,94 @@ public class ItemMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return mgmtNo;
+	}
+	
+	///////////////////////////////////////////////////////////////////////////////////////////////
+	/// 실물 사진 DB 처리
+	///////////////////////////////////////////////////////////////////////////////////////////////
+	
+	/**
+	* 실물 사진 정보를 upload_file 테이블에 등록
+	*/
+	public void insertItemFile(UploadFileBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('ITEM', ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, bean.getTargetNo());
+			pstmt.setString(2, bean.getOriginName());
+			pstmt.setString(3, bean.getSavedName());
+			pstmt.setInt(4, bean.getFileSize());
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
+	 * 실물 번호로 사진 정보를 조회
+	 */
+	public UploadFileBean getItemFile(int itemNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		UploadFileBean bean = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "select * from upload_file where use_kind = 'ITEM' and target_no = ? order by file_no desc limit 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, itemNo);
+
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				bean = new UploadFileBean();
+
+				bean.setFileNo(rs.getInt("file_no"));
+				bean.setUseKind(rs.getString("use_kind"));
+				bean.setTargetNo(rs.getInt("target_no"));
+				bean.setOriginName(rs.getString("origin_name"));
+				bean.setSavedName(rs.getString("saved_name"));
+				bean.setFileSize(rs.getInt("file_size"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/**
+	 * 실물 번호에 연결된 사진 정보를 삭제
+	 */
+	public void deleteItemFile(int itemNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from upload_file " + "where use_kind = 'ITEM' and target_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, itemNo);
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
 	}
 }

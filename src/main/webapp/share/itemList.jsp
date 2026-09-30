@@ -212,7 +212,6 @@ if(selProductNo != 0){
 		</tbody>
 	</table>
 	
-    <%-- TODO : 페이징도 Mgr 의 전체 건수로 계산한다. ch15 페이징 코드를 그대로 쓰면 된다 --%>
 	<div class="pager">
 		<!-- 이전 블럭 -->
 		<%if (nowBlock > 1) {%>
