@@ -95,7 +95,8 @@ DROP TABLE IF EXISTS `upload_file`;
 CREATE TABLE `upload_file` (
   `file_no` INT NOT NULL AUTO_INCREMENT  COMMENT '파일 번호',
   `use_kind` VARCHAR(10) NOT NULL  COMMENT '용도 — PRODUCT / ITEM / RETURN / PROFILE / CERT / BOARD',
-  `target_no` INT NOT NULL  COMMENT '용도별 대상 번호',
+  `target_no` INT NULL  COMMENT '번호가 있는 대상 — BOARD / PRODUCT / ITEM / RETURN',
+  `member_id` VARCHAR(20) NULL  COMMENT '회원에 붙는 파일(PROFILE·CERT)의 주인',
   `origin_name` VARCHAR(200) NOT NULL  COMMENT '업로드한 원본 파일명',
   `saved_name` VARCHAR(200) NOT NULL  COMMENT '서버에 저장된 파일명. 중복을 피해 앞에 시간값을 붙인다',
   `file_size` INT NULL  COMMENT '바이트 단위 크기',
@@ -476,6 +477,7 @@ ALTER TABLE `rental` ADD CONSTRAINT `fk_rental_member_id` FOREIGN KEY (`member_i
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_product_no` FOREIGN KEY (`product_no`) REFERENCES `product`(`product_no`);
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
+ALTER TABLE `upload_file` ADD CONSTRAINT `fk_upload_file_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_category` FOREIGN KEY (`category`) REFERENCES `board_category`(`category`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_rental_no` FOREIGN KEY (`rental_no`) REFERENCES `rental`(`rental_no`);
 ALTER TABLE `answer` ADD CONSTRAINT `fk_answer_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
