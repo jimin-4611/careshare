@@ -333,10 +333,11 @@ body.as-caregiver nav a.for-caregiver,
      RecommendBean cg = topCgv.get(0); %>
         <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %>" style="color:inherit;text-decoration:none">
         <div class="profile">
-          <%-- 사진을 올린 돌보미는 사진, 아니면 사람 모양 아이콘 --%>
-          <% String pimg = cg.getProfileImg(); %>
-          <% if (pimg != null && pimg.length() > 0) { %>
-          <img class="avatar" src="<%=request.getContextPath()%>/img/profile/<%= pimg %>" alt="">
+          <%-- 사진을 올린 돌보미는 사진, 아니면 사람 모양 아이콘.
+               주소를 고르는 일은 RecommendMgr 가 한다 --%>
+          <% String pimg = cg.getPhotoSrc(); %>
+          <% if (pimg != null) { %>
+          <img class="avatar" src="<%=request.getContextPath()%><%= pimg %>" alt="">
           <% } else { %>
           <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
           <% } %>

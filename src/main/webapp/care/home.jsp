@@ -23,10 +23,12 @@ RequestMgr   rMgr = new RequestMgr();
 RecommendMgr mMgr = new RecommendMgr();
 TagMgr       tMgr = new TagMgr();
 
-/* 내 요청서 — 보호자로 로그인했을 때만 읽는다.
+/* 내 요청서 — 회원 유형과 상관없이 읽는다. 돌보미도 자기 가족 돌봄이 필요하면
+   요청서를 쓸 수 있다 (돌보미는 보호자가 하는 일을 다 할 수 있고, 거기에
+   돌보미 프로필과 일감 관리가 더해지는 관계다).
    "OPEN" 은 모집 중과 매칭됨만 가져온다. 끝난 요청서는 마이페이지에서 본다. */
 Vector<CareRequestBean> myReq = new Vector<CareRequestBean>();
-if (loginId != null && "USER".equals(loginType)) {
+if (loginId != null) {
 	myReq = rMgr.listByMember(loginId, "OPEN");
 }
 
@@ -132,7 +134,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 
 <%
     /* 네 가지로 갈린다.
-       ① 로그인 안 함  ② 돌보미  ③ 보호자인데 진행 중인 요청서가 없음  ④ 보호자, 있음 */
+       ① 로그인 안 함  ② 돌보미인데 요청서가 없음  ③ 요청서가 없음  ④ 요청서가 있음
+       ④ 는 보호자와 돌보미가 같은 모양으로 본다. */
     if (loginId == null) {
 %>
     <div class="empty">
@@ -143,12 +146,14 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
       </div>
     </div>
 
-<%  } else if (isCgv) { %>
+<%  } else if (isCgv && myReq.size() == 0) { %>
     <div class="empty">
-      <p>돌보미 회원은 요청서를 쓰지 않습니다</p>
-      <span>지금 열려 있는 요청서가 <%= openCount %>건 있습니다. 직접 보시고 먼저 제안하실 수 있습니다.</span>
+      <p>아직 쓰신 요청서가 없습니다</p>
+      <span>지금 열려 있는 요청서가 <%= openCount %>건 있습니다. 직접 보시고 먼저 제안하실 수 있습니다.<br>
+        돌봄이 필요하시면 돌보미 회원도 요청서를 쓰실 수 있습니다.</span>
       <div style="margin-top:18px">
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp">요청서 보러 가기</a>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 작성하기</a>
       </div>
     </div>
 

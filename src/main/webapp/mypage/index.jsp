@@ -146,9 +146,10 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
            else                          out.print("보호자");
            if (me.getGu() != null && !"".equals(me.getGu())) out.print(" · " + me.getGu());
          %></div>
-         <!-- 돌봄상세 볼려고 돌봄이 일때만 넣어놨음. 나중에 수정해야함 -->
+         <%-- 돌보미는 화면 9-1 에서 받은 문의·진행 중 매칭·내 공고·받은 후기를 본다.
+              이 화면(22)은 돌보미도 그대로 쓴다. 회원 정보·대여 내역·신뢰 등급이 여기 있다. --%>
      <% if ("CAREGIVER".equals(me.getMemberType())) { %>
-      <a class="btn btn-ghost btn-sm" style="width:100%" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= me.getMemberId() %>"> 내 돌봄 프로필 보기</a>
+      <a class="btn btn-ghost btn-sm" style="width:100%" href="<%=request.getContextPath()%>/care/caregiverMypage.jsp">돌보미 활동 보기</a>
 	<% } else { %>
       <a class="btn btn-ghost btn-sm" style="width:100%" href="?tab=profile">돌봄 프로필 정하기</a>
 	<% } %>

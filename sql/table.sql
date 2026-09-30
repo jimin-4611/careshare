@@ -383,6 +383,7 @@ CREATE TABLE `board` (
   `gu` VARCHAR(20) NULL  COMMENT '작성 시점의 작성자 구. 우리 동네 필터에 쓴다',
   `rental_no` INT NULL  COMMENT '인증 후기일 때 연결된 대여 건 (CMU-13)',
   `satisfaction` TINYINT NULL  COMMENT '인증 후기의 만족도 1~5',
+  `agency_no` INT NULL  COMMENT '기관에 한 질문일 때 그 기관 (CMU-14). 일반 글이면 NULL',
   `status` VARCHAR(10) NOT NULL DEFAULT 'NORMAL'  COMMENT 'NORMAL / OPEN / SOLVED / PINNED / HIDDEN',
   `hit` INT NOT NULL DEFAULT 0  COMMENT '조회수',
   `pick_answer_no` INT NULL  COMMENT '채택된 답변 번호 (CMU-08)',
@@ -480,6 +481,7 @@ ALTER TABLE `board` ADD CONSTRAINT `fk_board_member_id` FOREIGN KEY (`member_id`
 ALTER TABLE `upload_file` ADD CONSTRAINT `fk_upload_file_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_category` FOREIGN KEY (`category`) REFERENCES `board_category`(`category`);
 ALTER TABLE `board` ADD CONSTRAINT `fk_board_rental_no` FOREIGN KEY (`rental_no`) REFERENCES `rental`(`rental_no`);
+ALTER TABLE `board` ADD CONSTRAINT `fk_board_agency_no` FOREIGN KEY (`agency_no`) REFERENCES `agency`(`agency_no`);
 ALTER TABLE `answer` ADD CONSTRAINT `fk_answer_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
 ALTER TABLE `answer` ADD CONSTRAINT `fk_answer_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `comment` ADD CONSTRAINT `fk_comment_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
