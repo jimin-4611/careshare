@@ -21,6 +21,8 @@ public class SearchMgr {
 			String gu,
 			String[] agencyType,
 			boolean availableOnly,
+			boolean benefitOnly,
+			boolean prioritizeBenefit,
 			int nowPage,
 			int pageSize) {
 		Connection con = null;
@@ -93,7 +95,16 @@ public class SearchMgr {
 					+ "a.agency_no, a.member_id, a.agency_name, a.agency_type, "
 					+ "a.agency_code, a.biz_no, a.zipcode, a.addr1, a.addr2, "
 					+ "a.gu, a.phone, a.open_time, a.intro, a.approve_status, "
-					+ "a.reject_reason, a.reg_date "
+					+ "a.reject_reason, a.reg_date, "
+					+ "CASE WHEN ? = 1 AND EXISTS ("
+					+ "SELECT 1 FROM product bp "
+					+ "JOIN item bi ON bp.product_no = bi.product_no "
+					+ "WHERE bp.agency_no = a.agency_no "
+					+ "AND bp.item_name LIKE ? "
+					+ "AND (? = '' OR bp.category = ?) "
+					+ "AND bp.benefit_yn = 'Y' "
+					+ "AND (? = 0 OR bi.status = 'AVAILABLE') "
+					+ ") THEN 1 ELSE 0 END AS benefit_priority "
 					+ "FROM agency a "
 					+ "WHERE a.member_id IS NOT NULL "
 					+ "AND a.approve_status = 'APPROVED' "
@@ -106,27 +117,36 @@ public class SearchMgr {
 					+ "AND p.item_name LIKE ? "
 					+ "AND (? = '' OR p.category = ?) "
 					// 대여 가능 여부를 선택한 경우에만 실제 item의 상태가 AVAILABLE인 물품을 대상으로 한다.
-					+ "AND (? = 0 OR i.status = 'AVAILABLE')"
+					+ "AND (? = 0 OR i.status = 'AVAILABLE') "
+					// 급여 적용 조건을 선택한 경우 product.benefit_yn이 Y인 물품만 대상으로 한다.
+					+ "AND (? = 0 OR p.benefit_yn = 'Y') "
 					+ ") "
 					// 지역을 선택하지 않으면 전체 지역, 선택하면 해당 구의 기관만 조회한다.
 					+ "AND (? = '' OR a.gu = ?) "
 					+ "AND (? = 0 OR a.agency_type IN (?, ?, ?)) "
-					+ "ORDER BY 3 ASC "
+					// 17번 컬럼은 등급 보유 회원의 어르신 복지용구 검색에서만 1이 되어 먼저 정렬된다.
+					+ "ORDER BY 17 DESC, 3 ASC "
 					+ "LIMIT ?, ?";
 			// 검색 조건을 PreparedStatement에 순서대로 넣어 SQL Injection을 막고 조건값을 안전하게 전달한다.
 			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, "%" + keyword + "%");
-			pstmt.setString(2, categoryCode);
+			pstmt.setInt(1, prioritizeBenefit ? 1 : 0);
+			pstmt.setString(2, "%" + keyword + "%");
 			pstmt.setString(3, categoryCode);
-			pstmt.setInt(4, availableOnly ? 1 : 0);
-			pstmt.setString(5, gu);
-			pstmt.setString(6, gu);
-			pstmt.setInt(7, typeCount);
-			pstmt.setString(8, type1);
-			pstmt.setString(9, type2);
-			pstmt.setString(10, type3);
-			pstmt.setInt(11, start);
-			pstmt.setInt(12, pageSize);
+			pstmt.setString(4, categoryCode);
+			pstmt.setInt(5, availableOnly ? 1 : 0);
+			pstmt.setString(6, "%" + keyword + "%");
+			pstmt.setString(7, categoryCode);
+			pstmt.setString(8, categoryCode);
+			pstmt.setInt(9, availableOnly ? 1 : 0);
+			pstmt.setInt(10, benefitOnly ? 1 : 0);
+			pstmt.setString(11, gu);
+			pstmt.setString(12, gu);
+			pstmt.setInt(13, typeCount);
+			pstmt.setString(14, type1);
+			pstmt.setString(15, type2);
+			pstmt.setString(16, type3);
+			pstmt.setInt(17, start);
+			pstmt.setInt(18, pageSize);
 			rs = pstmt.executeQuery();
 
 			// 조회된 각 기관의 컬럼을 AgencyBean에 담아 화면에 전달할 목록에 추가한다.
@@ -165,7 +185,8 @@ public class SearchMgr {
 			String category,
 			String gu,
 			String[] agencyType,
-			boolean availableOnly) {
+			boolean availableOnly,
+			boolean benefitOnly) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -236,7 +257,8 @@ public class SearchMgr {
 					+ "WHERE p.agency_no = a.agency_no "
 					+ "AND p.item_name LIKE ? "
 					+ "AND (? = '' OR p.category = ?) "
-					+ "AND (? = 0 OR i.status = 'AVAILABLE')"
+					+ "AND (? = 0 OR i.status = 'AVAILABLE') "
+					+ "AND (? = 0 OR p.benefit_yn = 'Y') "
 					+ ") "
 					+ "AND (? = '' OR a.gu = ?) "
 					+ "AND (? = 0 OR a.agency_type IN (?, ?, ?))";
@@ -246,12 +268,13 @@ public class SearchMgr {
 			pstmt.setString(2, categoryCode);
 			pstmt.setString(3, categoryCode);
 			pstmt.setInt(4, availableOnly ? 1 : 0);
-			pstmt.setString(5, gu);
+			pstmt.setInt(5, benefitOnly ? 1 : 0);
 			pstmt.setString(6, gu);
-			pstmt.setInt(7, typeCount);
-			pstmt.setString(8, type1);
-			pstmt.setString(9, type2);
-			pstmt.setString(10, type3);
+			pstmt.setString(7, gu);
+			pstmt.setInt(8, typeCount);
+			pstmt.setString(9, type1);
+			pstmt.setString(10, type2);
+			pstmt.setString(11, type3);
 			rs = pstmt.executeQuery();
 
 			if (rs.next()) {
@@ -264,6 +287,62 @@ public class SearchMgr {
 		}
 
 		return totalCount;
+	}
+
+	// 현재 검색 조건에 맞는 급여 적용 제품을 기관이 보유했는지 확인해 결과 배지에 사용한다.
+	public boolean hasBenefitProduct(
+			int agencyNo,
+			String keyword,
+			String category,
+			boolean availableOnly) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String categoryCode = "";
+		boolean hasBenefit = false;
+
+		if (keyword == null) keyword = "";
+		if (category == null) category = "";
+
+		if ("어르신 복지용구".equals(category)) {
+			categoryCode = "SENIOR";
+		} else if ("장애인 보조기기".equals(category)) {
+			categoryCode = "DISABLED";
+		} else if ("영유아 용품".equals(category)) {
+			categoryCode = "INFANT";
+		} else {
+			categoryCode = category;
+		}
+
+		try {
+			con = pool.getConnection();
+			sql = "SELECT COUNT(*) "
+					+ "FROM product p "
+					+ "JOIN item i ON p.product_no = i.product_no "
+					+ "WHERE p.agency_no = ? "
+					+ "AND p.item_name LIKE ? "
+					+ "AND (? = '' OR p.category = ?) "
+					+ "AND p.benefit_yn = 'Y' "
+					+ "AND (? = 0 OR i.status = 'AVAILABLE')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "%" + keyword + "%");
+			pstmt.setString(3, categoryCode);
+			pstmt.setString(4, categoryCode);
+			pstmt.setInt(5, availableOnly ? 1 : 0);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				hasBenefit = rs.getInt(1) > 0;
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return hasBenefit;
 	}
 
 	public int getAvailableCount(int agencyNo) {
