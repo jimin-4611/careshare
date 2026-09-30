@@ -8,14 +8,49 @@
       alarm_type 으로 구분하고, link_url 로 해당 화면으로 보낸다. */
 request.setAttribute("menu",  "");
 request.setAttribute("title", "알림");
+
 if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
 String type = request.getParameter("type");
-/* TODO (쉐어 ②)
-   AlarmMgr mgr = new AlarmMgr();
-   Vector<AlarmBean> list = mgr.listAlarm(idKey, type, page);
-   int unread = mgr.countUnread(idKey); */
+String readYn = request.getParameter("read");
+
+String loginId = (String) session.getAttribute("idKey");
+
+AlarmMgr amgr = new AlarmMgr();
+
+int pageSize = 10;
+int nowPage = 1;
+
+String nowPageStr = request.getParameter("nowPage");
+
+if (nowPageStr != null && !nowPageStr.trim().isEmpty()) {
+    try {
+        nowPage = Integer.parseInt(nowPageStr);
+    } catch (NumberFormatException e) {
+        nowPage = 1;
+    }
+}
+
+int totalRecord = amgr.getAlarmCount(loginId, type, readYn);
+int totalPage = (int) Math.ceil((double) totalRecord / pageSize);
+
+if (nowPage < 1) nowPage = 1;
+if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
+
+int start = (nowPage - 1) * pageSize;
+
+Vector<AlarmBean> alist = amgr.getAlarmList(loginId, type, readYn, start, pageSize);
+int unreadCount = amgr.getUnreadCount(loginId);
+
 %>
 <%@ include file="/inc/top.jsp" %>
+<script>
+	// 뒤로가기 시 캐시된 화면 대신 최신 알림 상태로 새로고침
+	window.addEventListener("pageshow", function(event) {
+		if (event.persisted) {
+			location.reload();
+		}
+	});
+</script>
 
 <style>
 main{width:840px;margin:0 auto;padding:30px 0 80px}
@@ -53,68 +88,75 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 <main>
   <div class="hd">
     <div class="tabs">
-      <a class="<%= type==null?"on":"" %>" href="?">전체 <b>18</b></a>
-      <a class="<%= "CARE".equals(type)?"on":"" %>"  href="?type=CARE">돌봄</a>
-      <a class="<%= "SHARE".equals(type)?"on":"" %>" href="?type=SHARE">복지용구</a>
-      <a class="<%= "COMM".equals(type)?"on":"" %>"  href="?type=COMM">커뮤니티</a>
-      <a class="<%= "N".equals(request.getParameter("read"))?"on":"" %>" href="?read=N">안 읽음 <b>5</b></a>
-    </div>
+		<a class="<%= type == null && readYn == null ? "on" : "" %>" href="?">전체</a>
+		<a class="<%= "CARE".equals(type) ? "on" : "" %>" href="?type=CARE">돌봄</a>
+		<a class="<%= "SHARE".equals(type) ? "on" : "" %>" href="?type=SHARE">복지용구</a>
+		<a class="<%= "COMM".equals(type) ? "on" : "" %>" href="?type=COMM">커뮤니티</a>
+		<a class="<%= "N".equals(readYn) ? "on" : "" %>" href="?read=N">
+			안 읽음 <b><%= unreadCount %></b>
+		</a>
+	</div>
     <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/alarm/alarmProc.jsp?act=readall">모두 읽음</a>
   </div>
 
-  <div class="al">
-    <%-- TODO : for (AlarmBean a : list) { a.getAlarmType() 으로 .ic 클래스와 문구를 고른다 } --%>
-    <a class="a2 new" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=52">
-      <span class="ic care">돌봄</span>
-      <span class="t"><b>김○○ 돌보미가 제안을 보냈습니다</b>
-        <p>월·수·금 09:00~14:00 · 시간당 15,000원 · 요청서 #128</p></span>
-      <span class="tm">10분 전</span><span class="dot"></span>
-    </a>
-    <a class="a2 new" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=WAIT">
-      <span class="ic share">대여</span>
-      <span class="t"><b>대여 신청이 승인되었습니다</b>
-        <p>수동 휠체어 · 해운대복지용구센터 · 10월 1일부터 방문 수령</p></span>
-      <span class="tm">1시간 전</span><span class="dot"></span>
-    </a>
-    <a class="a2 new" href="<%=request.getContextPath()%>/community/read.jsp?board_no=214">
-      <span class="ic comm">커뮤</span>
-      <span class="t"><b>내 답변이 채택되었습니다</b>
-        <p>"치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들"</p></span>
-      <span class="tm">3시간 전</span><span class="dot"></span>
-    </a>
-    <a class="a2 new" href="<%=request.getContextPath()%>/mypage/index.jsp?tab=rental">
-      <span class="ic danger">반납</span>
-      <span class="t"><b>반납일이 3일 남았습니다</b>
-        <p>전동 침대 · 해운대복지용구센터 · 반납일 2026-09-26</p></span>
-      <span class="tm">오늘 09:00</span><span class="dot"></span>
-    </a>
-    <a class="a2 new" href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=128">
-      <span class="ic care">돌봄</span>
-      <span class="t"><b>조건에 맞는 돌보미가 3명 더 늘었습니다</b>
-        <p>요청서 #128 · 어머니 주간 돌봄 · 해운대구</p></span>
-      <span class="tm">어제</span><span class="dot"></span>
-    </a>
-    <a class="a2" href="<%=request.getContextPath()%>/care/matchDetail.jsp?link_no=52">
-      <span class="ic care">돌봄</span>
-      <span class="t"><b>매칭이 확정되었습니다</b>
-        <p>김영순 돌보미 · 실명과 연락처가 공개되었습니다</p></span>
-      <span class="tm">2일 전</span>
-    </a>
-    <a class="a2" href="<%=request.getContextPath()%>/community/read.jsp?board_no=214">
-      <span class="ic comm">커뮤</span>
-      <span class="t"><b>내 글에 답변이 달렸습니다</b>
-        <p>최○○ 돌보미 · "셋째 항목에 덧붙입니다..."</p></span>
-      <span class="tm">3일 전</span>
-    </a>
-    <a class="a2" href="<%=request.getContextPath()%>/mypage/index.jsp">
-      <span class="ic sys">안내</span>
-      <span class="t"><b>케어쉐어에 오신 것을 환영합니다</b>
-        <p>요청서를 쓰시면 조건에 맞는 돌보미를 찾아 드립니다.</p></span>
-      <span class="tm">09-15</span>
-    </a>
-  </div>
+	<div class="al">
+		<%if (alist == null || alist.size() == 0) {%>
+			<div class="nonebox">알림이 없습니다.</div>
+		<% } else {
+				for (AlarmBean alarm : alist) {
+				String kindClass = "sys";
+				String kindText = "알림";
 
-  <div class="pager"><a class="on" href="#">1</a><a href="#">2</a><a href="#">다음</a></div>
+				if ("MATCH".equals(alarm.getAlarmKind())) {
+					kindClass = "care";
+					kindText = "돌봄";
+				} else if ("RENTAL".equals(alarm.getAlarmKind())) {
+					kindClass = "share";
+					kindText = "대여";
+				} else if ("BOARD".equals(alarm.getAlarmKind())) {
+					kindClass = "comm";
+					kindText = "커뮤";
+				}
+
+				boolean isNew = "N".equals(alarm.getReadYn());
+		%>
+
+		<a class="a2<%=isNew ? " new" : ""%>"
+			href="<%=request.getContextPath()%>/alarm/alarmProc.jsp?act=read&alarm_no=<%=alarm.getAlarmNo()%>">
+			<span class="ic <%=kindClass%>"><%=kindText%></span> 
+			<span class="t">
+				<b><%=alarm.getContent()%></b>
+			</span> 
+			<span class="tm"><%=alarm.getRegDate()%></span> 
+			
+			<%if (isNew) { %> 
+				<span class="dot"></span> 
+			<%}%>
+		</a>
+		<%
+				}
+			}
+		%>
+	</div>
+
+	<%if (totalPage > 0) {%>
+		<div class="pager">
+	    	<% if (nowPage > 1) { %>
+	        	<a href="?nowPage=<%=nowPage - 1%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">‹</a>
+	    	<% } %>
+	
+	    	<%for (int i = 1; i <= totalPage; i++) {%>
+	        	<a class="<%=nowPage == i ? "on" : ""%>"
+	           		href="?nowPage=<%=i%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">
+	            	<%=i%>
+	        	</a>
+	    	<%}%>
+	
+	    	<% if (nowPage < totalPage) { %>
+	        	<a href="?nowPage=<%=nowPage + 1%><%=type != null ? "&type=" + type : ""%><%=readYn != null ? "&read=" + readYn : ""%>">›</a>
+	    	<%}%>
+		</div>
+	<%}%>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
     반납 알림은 반납일 3일 전, 당일, 그리고 연체된 날에 자동으로 옵니다.

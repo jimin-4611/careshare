@@ -1,0 +1,326 @@
+<%@page import="java.io.FileOutputStream"%>
+<%@page import="java.io.FileInputStream"%>
+<%@page import="careshare.common.UploadFileBean"%>
+<%@page import="com.oreilly.servlet.multipart.DefaultFileRenamePolicy"%>
+<%@page import="com.oreilly.servlet.MultipartRequest"%>
+<%@page import="java.io.File"%>
+<%@page import="careshare.common.UploadPath"%>
+<%@ page contentType="text/html; charset=UTF-8"%>
+<%@ page import="careshare.share.ItemBean" %>
+<%@ page import="careshare.share.ItemMgr" %>
+<%@ page import="careshare.share.ProductBean" %>
+<%@ page import="careshare.share.ProductMgr" %>
+
+<%
+/* 로그인 및 기관 회원 확인 */
+String memberId = (String) session.getAttribute("idKey");
+String memberType = (String) session.getAttribute("typeKey");
+
+if (memberId == null || !"AGENCY".equals(memberType)) {
+    response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+    return;
+}
+
+ItemMgr imgr = new ItemMgr();
+ProductMgr pmgr = new ProductMgr();
+
+int agencyNo = pmgr.getAgencyNo(memberId);
+
+/* 파일 업로드 폴더 */
+String tempDir = UploadPath.ROOT + "/temp";
+String itemDir = UploadPath.ITEM;
+
+File tempFolder = new File(tempDir);
+File itemFolder = new File(itemDir);
+
+if (!tempFolder.exists()) {
+    tempFolder.mkdirs();
+}
+
+if (!itemFolder.exists()) {
+    itemFolder.mkdirs();
+}
+
+/* multipart 요청 처리 */
+MultipartRequest multi = null;
+
+try {
+    multi = new MultipartRequest(
+        request,
+        tempDir,
+        UploadPath.MAX_SIZE,
+        "UTF-8",
+        new DefaultFileRenamePolicy()
+    );
+} catch (Exception e) {
+    e.printStackTrace();
+
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+if (agencyNo <= 0) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 전달값 */
+String itemNoStr = multi.getParameter("item_no");
+String productNoStr = multi.getParameter("product_no");
+String quantityStr = multi.getParameter("quantity");
+String grade = multi.getParameter("grade");
+String status = multi.getParameter("status");
+String lastCleanDate = multi.getParameter("last_clean_date");
+
+/* 업로드한 실물 사진 */
+String photoOrigin = multi.getOriginalFileName("photo");
+String photoSaved = multi.getFilesystemName("photo");
+
+/* 제품 번호 확인 */
+int productNo = 0;
+
+try {
+    productNo = Integer.parseInt(productNoStr);
+} catch (Exception e) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 실제 존재하는 제품인지 확인 */
+ProductBean product = pmgr.getProduct(productNo);
+
+if (product == null || product.getAgencyNo() != agencyNo) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+/* 상태 등급 검사 */
+if (!"H".equals(grade)
+        && !"M".equals(grade)
+        && !"L".equals(grade)) {
+
+    response.sendRedirect(
+        request.getContextPath()
+        + "/share/itemForm.jsp?product_no="
+        + productNo
+    );
+    return;
+}
+
+/* 빈 소독일은 null 처리 */
+if (lastCleanDate != null
+        && lastCleanDate.trim().equals("")) {
+    lastCleanDate = null;
+}
+
+
+/* ═══════════════════════════════════════
+   수정
+   ═══════════════════════════════════════ */
+
+if (itemNoStr != null && !itemNoStr.trim().equals("")) {
+
+    int itemNo = 0;
+
+    try {
+        itemNo = Integer.parseInt(itemNoStr);
+    } catch (NumberFormatException e) {
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/itemList.jsp?sel="
+            + productNo
+        );
+        return;
+    }
+
+    ItemBean oldItem = imgr.getItem(itemNo);
+
+    /* 존재하지 않거나 다른 제품의 실물인 경우 */
+    if (oldItem == null
+            || oldItem.getProductNo() != productNo) {
+
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/itemList.jsp?sel="
+            + productNo
+        );
+        return;
+    }
+
+    /* 허용된 상태값 검사 */
+    if (!"AVAILABLE".equals(status)
+            && !"RESERVED".equals(status)
+            && !"RENTED".equals(status)
+            && !"CHECKING".equals(status)
+            && !"REPAIR".equals(status)
+            && !"DISCARDED".equals(status)) {
+
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/itemForm.jsp?no="
+            + itemNo
+        );
+        return;
+    }
+
+    ItemBean bean = new ItemBean();
+
+    bean.setItemNo(itemNo);
+    bean.setProductNo(productNo);
+
+    /* 관리번호는 수정하지 않음 */
+    bean.setMgmtNo(oldItem.getMgmtNo());
+
+    bean.setGrade(grade);
+    bean.setStatus(status);
+    bean.setLastCleanDate(lastCleanDate);
+
+    imgr.updateItem(bean);
+
+    /* 새 사진을 선택한 경우 기존 사진 교체 */
+    if (photoSaved != null) {
+
+        File src = new File(tempDir, photoSaved);
+
+        String savedName = UploadPath.savedName(photoSaved);
+        File dest = new File(itemDir, savedName);
+
+        boolean moved = src.renameTo(dest);
+
+        if (moved) {
+
+            /* 기존 실물 사진 조회 */
+            UploadFileBean oldFile = imgr.getItemFile(itemNo);
+
+            if (oldFile != null) {
+
+                File oldPhoto = new File(
+                    UploadPath.ITEM,
+                    oldFile.getSavedName()
+                );
+
+                if (oldPhoto.exists()) {
+                    oldPhoto.delete();
+                }
+
+                imgr.deleteItemFile(itemNo);
+            }
+
+            /* 새 사진 정보 등록 */
+            UploadFileBean fileBean = new UploadFileBean();
+
+            fileBean.setTargetNo(itemNo);
+            fileBean.setOriginName(photoOrigin);
+            fileBean.setSavedName(savedName);
+            fileBean.setFileSize((int) dest.length());
+
+            imgr.insertItemFile(fileBean);
+        }
+    }
+    
+    /* ═══════════════════════════════════════
+    신규 등록
+    ═══════════════════════════════════════ */
+ } else {
+
+     int quantity = 0;
+
+     try {
+         quantity = Integer.parseInt(quantityStr);
+     } catch (Exception e) {
+         response.sendRedirect(
+             request.getContextPath()
+             + "/share/itemForm.jsp?product_no="
+             + productNo
+         );
+         return;
+     }
+
+     /* 비정상적인 수량 방지 */
+     if (quantity < 1 || quantity > 100) {
+         response.sendRedirect(
+             request.getContextPath()
+             + "/share/itemForm.jsp?product_no="
+             + productNo
+         );
+         return;
+     }
+
+     for (int i = 0; i < quantity; i++) {
+
+         ItemBean bean = new ItemBean();
+
+         bean.setProductNo(productNo);
+
+         /* 관리번호 자동 부여 */
+         bean.setMgmtNo(imgr.getNextMgmtNo(productNo));
+
+         bean.setGrade(grade);
+
+         /* 신규 실물은 대여 가능 상태 */
+         bean.setStatus("AVAILABLE");
+
+         bean.setLastCleanDate(lastCleanDate);
+
+         /* 등록 후 생성된 item_no */
+         int newItemNo = imgr.insertItem(bean);
+
+         /* 사진이 있는 경우 각 실물에 사진 저장 */
+         if (photoSaved != null && newItemNo > 0) {
+
+             File src = new File(tempDir, photoSaved);
+
+             String savedName = UploadPath.savedName(photoOrigin);
+             File dest = new File(itemDir, savedName);
+
+             FileInputStream fis = null;
+             FileOutputStream fos = null;
+
+             try {
+                 fis = new FileInputStream(src);
+                 fos = new FileOutputStream(dest);
+
+                 byte[] buffer = new byte[8192];
+                 int length;
+
+                 while ((length = fis.read(buffer)) != -1) {
+                     fos.write(buffer, 0, length);
+                 }
+
+             } finally {
+                 if (fis != null) {
+                     fis.close();
+                 }
+
+                 if (fos != null) {
+                     fos.close();
+                 }
+             }
+
+             UploadFileBean fileBean = new UploadFileBean();
+
+             fileBean.setTargetNo(newItemNo);
+             fileBean.setOriginName(photoOrigin);
+             fileBean.setSavedName(savedName);
+             fileBean.setFileSize((int) dest.length());
+
+             imgr.insertItemFile(fileBean);
+         }
+     }
+ }
+
+/* 처리 완료 후 해당 제품의 실물 목록으로 이동 */
+response.sendRedirect(
+    request.getContextPath()
+    + "/share/itemList.jsp?sel="
+    + productNo
+);
+%>

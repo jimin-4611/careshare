@@ -146,7 +146,12 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
            else                          out.print("보호자");
            if (me.getGu() != null && !"".equals(me.getGu())) out.print(" · " + me.getGu());
          %></div>
+         <!-- 돌봄상세 볼려고 돌봄이 일때만 넣어놨음. 나중에 수정해야함 -->
+     <% if ("CAREGIVER".equals(me.getMemberType())) { %>
+      <a class="btn btn-ghost btn-sm" style="width:100%" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= me.getMemberId() %>"> 내 돌봄 프로필 보기</a>
+	<% } else { %>
       <a class="btn btn-ghost btn-sm" style="width:100%" href="?tab=profile">돌봄 프로필 정하기</a>
+	<% } %>
     </div>
     <div class="snav">
       <a class="<%= "request".equals(tab)?"on":"" %>" href="?tab=request">내 요청서 <b><%= reqs.size() %></b></a>

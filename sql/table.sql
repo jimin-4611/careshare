@@ -316,7 +316,8 @@ CREATE TABLE `item` (
 DROP TABLE IF EXISTS `rental`;
 CREATE TABLE `rental` (
   `rental_no` INT NOT NULL AUTO_INCREMENT  COMMENT '대여 번호',
-  `item_no` INT NOT NULL  COMMENT '대여한 실물',
+  `product_no` INT NOT NULL  COMMENT '신청한 제품. 신청은 제품 단위로 한다 (RNT-01)',
+  `item_no` INT NULL  COMMENT '배정된 실물. 기관이 승인할 때 정해진다 (RNT-02)',
   `member_id` VARCHAR(20) NOT NULL  COMMENT '신청한 이용자',
   `start_date` DATE NOT NULL  COMMENT '희망 대여 시작일',
   `period_days` INT NOT NULL  COMMENT '대여 기간(일)',
@@ -449,6 +450,7 @@ ALTER TABLE `agency` ADD CONSTRAINT `fk_agency_member_id` FOREIGN KEY (`member_i
 ALTER TABLE `product` ADD CONSTRAINT `fk_product_agency_no` FOREIGN KEY (`agency_no`) REFERENCES `agency`(`agency_no`);
 ALTER TABLE `item` ADD CONSTRAINT `fk_item_product_no` FOREIGN KEY (`product_no`) REFERENCES `product`(`product_no`);
 ALTER TABLE `rental` ADD CONSTRAINT `fk_rental_item_no` FOREIGN KEY (`item_no`) REFERENCES `item`(`item_no`);
+ALTER TABLE `rental` ADD CONSTRAINT `fk_rental_product_no` FOREIGN KEY (`product_no`) REFERENCES `product`(`product_no`);
 ALTER TABLE `rental` ADD CONSTRAINT `fk_rental_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_product_no` FOREIGN KEY (`product_no`) REFERENCES `product`(`product_no`);
 ALTER TABLE `return_alert` ADD CONSTRAINT `fk_return_alert_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);

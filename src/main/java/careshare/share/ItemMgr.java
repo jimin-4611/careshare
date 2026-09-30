@@ -129,8 +129,7 @@ public class ItemMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) "
-					+ "values (?, ?, ?, ?, ?)";
+			sql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) values (?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, bean.getProductNo());
 			pstmt.setString(2, bean.getMgmtNo());
@@ -201,5 +200,40 @@ public class ItemMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return info;
+	}
+	
+	/**
+	 * 제품의 다음 실물 관리번호를 생성한다.
+	 * 형식 : IT0148-04
+	 */
+	public String getNextMgmtNo(int productNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    String mgmtNo = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select ifnull(max(cast(substring_index(mgmt_no, '-', -1) as unsigned)), 0) + 1 "
+	            + "from item where product_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            int nextNo = rs.getInt(1);
+	            mgmtNo = String.format(
+	                "IT%04d-%02d",
+	                productNo,
+	                nextNo
+	            );
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return mgmtNo;
 	}
 }

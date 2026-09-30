@@ -463,4 +463,101 @@ public class CaregiverMgr {
 		}
 		return vlist;
 	}
+	
+	/**
+	 * 돌보미 회원 이름 및 기본 회원정보 조회
+	 */
+	public careshare.common.MemberBean getMember(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		careshare.common.MemberBean bean = null;
+		try {
+			con = pool.getConnection();
+			String sql = "select member_id, name, phone, gu, match_grade from member where member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) {
+				bean = new careshare.common.MemberBean();
+				bean.setMemberId(rs.getString(1));
+				bean.setName(rs.getString(2));
+				bean.setPhone(rs.getString(3));
+				bean.setGu(rs.getString(4));
+				bean.setMatchGrade(rs.getString(5));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/**
+	 * 돌보미의 최신 구직 공고 1건 조회 (OPEN 상태)
+	 */
+	public JobPostBean getActiveJobPost(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		JobPostBean bean = null;
+		try {
+			con = pool.getConnection();
+			String sql = "select post_no, member_id, start_date, end_date, day_bit, start_time, end_time,"
+			           + " care_type, care_type_etc, pay, pay_nego, intro, status, reg_date"
+			           + " from job_post where member_id = ? and status = 'OPEN' order by post_no desc limit 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) {
+				bean = new JobPostBean();
+				bean.setPostNo(rs.getInt(1));
+				bean.setMemberId(rs.getString(2));
+				bean.setStartDate(rs.getString(3));
+				bean.setEndDate(rs.getString(4));
+				bean.setDayBit(rs.getString(5));
+				bean.setStartTime(rs.getString(6));
+				bean.setEndTime(rs.getString(7));
+				bean.setCareType(rs.getString(8));
+				bean.setCareTypeEtc(rs.getString(9));
+				bean.setPay(rs.getInt(10));
+				bean.setPayNego(rs.getString(11));
+				bean.setIntro(rs.getString(12));
+				bean.setStatus(rs.getString(13));
+				bean.setRegDate(rs.getString(14));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/**
+	 * 특정 요청서에 대한 돌보미 추천 이유 조회
+	 */
+	public String getRecommendReason(int requestNo, String caregiverId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String reason = null;
+		try {
+			con = pool.getConnection();
+			String sql = "select reason from recommend where request_no = ? and caregiver_id = ? limit 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			pstmt.setString(2, caregiverId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) {
+				reason = rs.getString(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return reason;
+	}
 }

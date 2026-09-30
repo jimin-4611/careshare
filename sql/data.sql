@@ -586,10 +586,10 @@ WHERE n.k <= mod(crc32(concat('대수',p.product_no)),5)+1;
 -- ════════ 대여 ════════
 --  ① 지금 나가 있는 것 : item.status='RENTED' 인 실물마다 진행 중인 대여를 하나씩 만든다.
 --     이렇게 해야 "실물은 대여 중인데 대여 기록이 없다" 는 모순이 생기지 않는다.
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn, request_memo,
                     status, rent_date, reg_date)
-SELECT i.item_no,
+SELECT i.product_no, i.item_no,
        concat('usr', lpad(mod(crc32(concat('대여자',i.item_no)),300)+1,3,'0')),
        d.sd, d.days, date_add(d.sd, interval d.days day),
        timestamp(d.sd, '14:00:00'),
@@ -612,10 +612,10 @@ JOIN LATERAL (SELECT
 WHERE i.status = 'RENTED';
 
 --  ② 지난 대여 : 이미 반납한 것들
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn,
                     status, rent_date, return_date, check_result, check_memo, reg_date)
-SELECT i.item_no,
+SELECT i.product_no, i.item_no,
        concat('usr', lpad(mod(crc32(concat('옛대여자',n.k,'_',i.item_no)),300)+1,3,'0')),
        d.sd, d.days, date_add(d.sd, interval d.days day),
        timestamp(d.sd, '11:00:00'),
@@ -638,28 +638,43 @@ JOIN LATERAL (SELECT
 WHERE mod(crc32(concat('옛대여여부',n.k,'_',i.item_no)),10) < 4;
 
 --  ③ 아직 처리되지 않은 신청 : 기관 대시보드에서 "오늘 처리할 일" 로 뜬다
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn, request_memo, status, reg_date)
-SELECT i.item_no,
-       concat('usr', lpad(mod(crc32(concat('신청자',i.item_no)),300)+1,3,'0')),
-       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day),
-       elt(mod(crc32(concat('신청기간',i.item_no)),4)+1, 30, 60, 90, 180),
-       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+31 day),
-       timestamp(date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day), '15:00:00'),
+SELECT t.product_no,
+       /* 실물은 기관이 승인할 때 정해진다. 승인 전이면 비워 둔다 (RNT-02) */
+       if(t.status = 'APPROVED', t.item_no, NULL),
+       t.member_id, t.start_date, t.period_days, t.due_date, t.visit_datetime,
+       t.user_name, t.user_relation, t.user_phone, t.grade_agree_yn, t.request_memo,
+       t.status, t.reg_date
+FROM (
+SELECT i.product_no, i.item_no,
+       concat('usr', lpad(mod(crc32(concat('신청자',i.item_no)),300)+1,3,'0')) member_id,
+       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day) start_date,
+       elt(mod(crc32(concat('신청기간',i.item_no)),4)+1, 30, 60, 90, 180) period_days,
+       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+31 day) due_date,
+       timestamp(date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day), '15:00:00') visit_datetime,
        concat(elt(mod(crc32(concat('신성',i.item_no)),10)+1,'김','이','박','최','정','강','조','윤','장','임'),
-              elt(mod(crc32(concat('신이름',i.item_no)),8)+1,'복순','정자','말순','영수','순덕','기철','명자','달수')),
-       elt(mod(crc32(concat('신관계',i.item_no)),5)+1,'어머니','아버지','본인','할머니','할아버지'),
+              elt(mod(crc32(concat('신이름',i.item_no)),8)+1,'복순','정자','말순','영수','순덕','기철','명자','달수')) user_name,
+       elt(mod(crc32(concat('신관계',i.item_no)),5)+1,'어머니','아버지','본인','할머니','할아버지') user_relation,
        concat('010-', lpad(mod(crc32(concat('신폰1',i.item_no)),9000)+1000,4,'0'), '-',
-                      lpad(mod(crc32(concat('신폰2',i.item_no)),9000)+1000,4,'0')),
-       if(mod(crc32(concat('신동의',i.item_no)),10) < 6,'Y','N'),
-       elt(mod(crc32(concat('신메모',i.item_no)),3)+1,'가능한 빨리 받고 싶습니다.','주말에 방문 가능하신가요?',''),
+                      lpad(mod(crc32(concat('신폰2',i.item_no)),9000)+1000,4,'0')) user_phone,
+       if(mod(crc32(concat('신동의',i.item_no)),10) < 6,'Y','N') grade_agree_yn,
+       elt(mod(crc32(concat('신메모',i.item_no)),3)+1,'가능한 빨리 받고 싶습니다.','주말에 방문 가능하신가요?','') request_memo,
        elt(mod(crc32(concat('신상태',i.item_no)),10)+1,
            'REQUESTED','REQUESTED','REQUESTED','REQUESTED','REQUESTED','REQUESTED',
-           'APPROVED','APPROVED','REJECTED','CANCELED'),
-       date_sub('2026-09-28', interval mod(crc32(concat('신청일',i.item_no)),7) day)
+           'APPROVED','APPROVED','REJECTED','CANCELED') status,
+       date_sub('2026-09-28', interval mod(crc32(concat('신청일',i.item_no)),7) day) reg_date
 FROM item i
 WHERE i.status = 'AVAILABLE'
-  AND mod(crc32(concat('신청여부',i.item_no)),10) < 3;
+  AND mod(crc32(concat('신청여부',i.item_no)),10) < 3
+) t;
+
+--  ④ 승인된 신청이 잡고 있는 실물은 예약 상태로 바꾼다 (RNT-02)
+--     승인 = 실물 1대를 배정한 것이므로 그 실물은 더 이상 대여 가능이 아니다.
+UPDATE item i
+  JOIN rental r ON r.item_no = i.item_no
+   SET i.status = 'RESERVED'
+ WHERE r.status = 'APPROVED';
 
 -- 제품 통계를 실제 대여 기록으로 맞춘다
 UPDATE product p
