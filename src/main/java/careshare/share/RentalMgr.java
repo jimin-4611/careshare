@@ -15,7 +15,10 @@ public class RentalMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
-	// 기관에 들어온 대여 신청 / 대여 목록 조회
+	/**
+	 * 기관에 접수된 대여 신청 및 대여 목록을 제품을 기준으로 조회
+	 * 실물이 아직 배정되지 않은 신청 건 포함
+	 */
 	public Vector<RentalBean> getRentalList(int agencyNo){
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -25,10 +28,10 @@ public class RentalMgr {
 		
 		try {
 			con = pool.getConnection();
-			sql = "select r.* from rental r join item i on r.item_no = i.item_no "
-					+ "join product p on i.product_no = p.product_no "
-					+ "where p.agency_no = ? "
-					+ "order by r.rental_no desc";
+			sql = "select r.* from rental r "
+			        + "join product p on p.product_no = r.product_no "
+			        + "where p.agency_no = ? "
+			        + "order by r.rental_no desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			rs = pstmt.executeQuery();
@@ -37,6 +40,7 @@ public class RentalMgr {
 	            RentalBean bean = new RentalBean();
 
 	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
 	            bean.setItemNo(rs.getInt("item_no"));
 	            bean.setMemberId(rs.getString("member_id"));
 	            bean.setStartDate(rs.getString("start_date"));
@@ -67,7 +71,9 @@ public class RentalMgr {
 		return vlist;
 	}
 	
-	// 대여 신청 상세 조회
+	/**
+	 * 대여 번호로 대여 신청 상세 정보를 조회
+	 */
 	public RentalBean getRental(int rentalNo){
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -86,6 +92,7 @@ public class RentalMgr {
 	            bean = new RentalBean();
 
 	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
 	            bean.setItemNo(rs.getInt("item_no"));
 	            bean.setMemberId(rs.getString("member_id"));
 	            bean.setStartDate(rs.getString("start_date"));
@@ -114,38 +121,44 @@ public class RentalMgr {
 		return bean;
 	}
 	
-	// 실물 선택 + 대여 승인 (트랜잭션 이용)
-	public boolean approveRental(int rentalNo, int itemNo) {
+	/**
+	 * 대여 신청을 승인하고 선택한 실물을 배정
+	 * 대여 가능한 실물만 예약 상태로 변경하고 대여 신청을 승인 상태로 변경
+	 * 두 작업은 하나의 트랜잭션으로 처리
+	 */
+	public void approveRental(int rentalNo, int itemNo) {
 		Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
-	    boolean flag = false;
+	    String sql = null;
 
 	    try {
 	        con = pool.getConnection();
 	        con.setAutoCommit(false);
 
-	        // 대여 신청 승인 + 실물 배정
-	        String sql1 = "update rental set item_no = ?, status = 'APPROVED' where rental_no = ?";
-	        pstmt1 = con.prepareStatement(sql1);
+	        /* 대여 가능한 실물을 예약 상태로 변경 */
+	        sql = "update item set status = 'RESERVED' where item_no = ? and status = 'AVAILABLE'";
+	        pstmt1 = con.prepareStatement(sql);
 	        pstmt1.setInt(1, itemNo);
-	        pstmt1.setInt(2, rentalNo);
 
-	        int rentalResult = pstmt1.executeUpdate();
-
-	        // 선택한 실물을 예약 상태로 변경
-	        String sql2 = "update item set status = 'RESERVED' where item_no = ?";
-	        pstmt2 = con.prepareStatement(sql2);
-	        pstmt2.setInt(1, itemNo);
-
-	        int itemResult = pstmt2.executeUpdate();
-
-	        if (rentalResult == 1 && itemResult == 1) {
-	            con.commit();
-	            flag = true;
-	        } else {
-	            con.rollback();
+	        int itemResult = pstmt1.executeUpdate();
+	        
+	        if(itemResult != 1) {
+	        	con.rollback();
+	        	return;
 	        }
+
+	        /* 대여 신청을 승인하고 선택한 실물을 배정 */
+	        sql = "update rental set item_no = ?, status = 'APPROVED' where rental_no = ? and status = 'REQUESTED'";
+	        pstmt2 = con.prepareStatement(sql);
+	        pstmt2.setInt(1, itemNo);
+	        pstmt2.setInt(2, rentalNo);
+
+	        int rentalResult = pstmt2.executeUpdate();
+	        
+	        if(rentalResult == 1) con.commit();
+	        else con.rollback();
+	        
 	    } catch (Exception e) {
 	        try {
 	            if (con != null) {
@@ -160,27 +173,23 @@ public class RentalMgr {
 	            if (con != null) {
 	                con.setAutoCommit(true);
 	            }
-	        } catch (SQLException e) {
-	            e.printStackTrace();
-	        }
-	        pool.freeConnection(con, pstmt1);
-	        try {
-	            if (pstmt2 != null) {
-	                pstmt2.close();
+	            if(pstmt2 != null) {
+	            	pstmt2.close();
 	            }
 	        } catch (SQLException e) {
 	            e.printStackTrace();
 	        }
+	        pool.freeConnection(con, pstmt1);
 	    }
-	    return flag;
 	}
 	
-	// 대여 신청 거절
-	public boolean rejectRental(int rentalNo, String reason) {
+	/**
+	 * 대여 신청을 거절하고 거절 사유를 저장
+	 */
+	public void rejectRental(int rentalNo, String reason) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		String sql = null;
-		boolean flag = false;
 		
 		try {
 			con = pool.getConnection();
@@ -188,29 +197,29 @@ public class RentalMgr {
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, reason);
 			pstmt.setInt(2, rentalNo);
-			
-			if(pstmt.executeUpdate() == 1) flag = true;
+			pstmt.executeUpdate();
 
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
-		return flag;
 	}
 	
-	// 반납 처리 + 실물 상태 변경 (트랜잭션 이용)
-	public boolean returnRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String itemStatus) {
+	/**
+	 * 대여 반납 정보를 저장하고 실물 상태를 변경
+	 * 대여 정보와 실물 상태 변경은 하나의 트랜잭션으로 처리
+	 */
+	public void returnRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String itemStatus) {
 		Connection con = null;
 		PreparedStatement pstmt1 = null;
 		PreparedStatement pstmt2 = null;
-		boolean flag = false;
 
 		try {
 			con = pool.getConnection();
 			con.setAutoCommit(false);
 
-			// 대여 건 반납 처리
+			/* 대여 반납 정보 저장 */
 			String sql1 = "update rental set return_date = now(), check_result = ?, check_memo = ? where rental_no = ?";
 			pstmt1 = con.prepareStatement(sql1);
 			pstmt1.setString(1, checkResult);
@@ -219,7 +228,7 @@ public class RentalMgr {
 
 			int rentalResult = pstmt1.executeUpdate();
 
-			// 실물 상태 변경
+			/* 실물 상태 변경 */
 			String sql2 = "UPDATE item SET status = ? WHERE item_no = ?";
 			pstmt2 = con.prepareStatement(sql2);
 			pstmt2.setString(1, itemStatus);
@@ -229,7 +238,6 @@ public class RentalMgr {
 
 			if (rentalResult == 1 && itemResult == 1) {
 				con.commit();
-				flag = true;
 			} else {
 				con.rollback();
 			}
@@ -255,12 +263,11 @@ public class RentalMgr {
 			}
 			pool.freeConnection(con, pstmt1);
 		}
-		return flag;
 	}
 	
 	/**
 	 * 기관의 반납 예정 대여 목록을 조회
-	 * 대여 중 또는 연체 상태인 대여 건을 반납 예정일이 가까운 순서로 조회
+	 * 대여 중이거나 연체된 건을 반납 예정일이 가까운 순서로 조회
 	 */
 	public Vector<RentalBean> getReturnSchedule(int agencyNo) {
 	    Connection con = null;
@@ -271,15 +278,12 @@ public class RentalMgr {
 
 	    try {
 	        con = pool.getConnection();
-
 	        sql = "select r.*, p.item_name from rental r "
-	                + "join item i on r.item_no = i.item_no "
-	                + "join product p on i.product_no = p.product_no "
+	                + "join product p on p.product_no = r.product_no "
 	                + "where p.agency_no = ? "
 	                + "and r.status in ('RENTED', 'OVERDUE') "
 	                + "and r.due_date is not null "
 	                + "order by r.due_date asc";
-
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
 	        rs = pstmt.executeQuery();
@@ -288,6 +292,7 @@ public class RentalMgr {
 	            RentalBean bean = new RentalBean();
 
 	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
 	            bean.setItemNo(rs.getInt("item_no"));
 	            bean.setMemberId(rs.getString("member_id"));
 	            bean.setStartDate(rs.getString("start_date"));
