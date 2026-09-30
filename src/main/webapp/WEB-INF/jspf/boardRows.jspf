@@ -1,4 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
+<%@ page import="careshare.community.BoardBean" %>
+<%@ page import="java.util.Vector" %>
 <%-- 이 줄이 없으면 톰캣이 이 조각을 ISO-8859-1 로 읽어 한글이 깨진다.
      include 되는 조각은 붙이는 쪽의 인코딩을 따라가지 않는다. --%>
 <%--
