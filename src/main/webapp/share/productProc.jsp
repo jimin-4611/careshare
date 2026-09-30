@@ -139,6 +139,18 @@
 	/* 제품 사진 처리 */
 	String photoOrigin = multi.getOriginalFileName("photo");
 	String photoSaved = multi.getFilesystemName("photo");
+	
+	if (photoSaved != null) {
+
+	    File uploadedFile = new File(productDir, photoSaved);
+
+	    String renamedName = UploadPath.savedName(photoOrigin);
+	    File renamedFile = new File(productDir, renamedName);
+
+	    if (uploadedFile.renameTo(renamedFile)) {
+	        photoSaved = renamedName;
+	    }
+	}
 
 	if (photoSaved != null && productNo > 0) {
 

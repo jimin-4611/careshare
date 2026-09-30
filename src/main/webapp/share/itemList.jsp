@@ -137,14 +137,14 @@ if(selProductNo != 0){
 				totalCategoryCount += count;
 			}
 		%>
-			<a class="tab <%=category.equals("") ? "active" : ""%>"
+			<a class="tab <%=category.equals("") ? "on" : ""%>"
 				href="?category="> 전체 <%=totalCategoryCount%>
 			</a>
 		<%for (Map.Entry<String, Integer> entry : categoryCount.entrySet()) {
 				String categoryName = entry.getKey();
 				int count = entry.getValue();
 		%>
-				<a class="tab <%=category.equals(categoryName) ? "active" : ""%>"
+				<a class="tab <%=category.equals(categoryName) ? "on" : ""%>"
 					href="?category=<%=java.net.URLEncoder.encode(categoryName, "UTF-8")%>">
 					<%=categoryName%> <%=count%>
 				</a>

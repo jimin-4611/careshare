@@ -74,6 +74,17 @@ String lastCleanDate = multi.getParameter("last_clean_date");
 String photoOrigin = multi.getOriginalFileName("photo");
 String photoSaved = multi.getFilesystemName("photo");
 
+if (photoSaved != null) {
+    File uploadedFile = new File(itemDir, photoSaved);
+
+    String renamedName = UploadPath.savedName(photoOrigin);
+    File renamedFile = new File(itemDir, renamedName);
+
+    if (uploadedFile.renameTo(renamedFile)) {
+        photoSaved = renamedName;
+    }
+}
+
 /* 제품 번호 확인 */
 int productNo = 0;
 

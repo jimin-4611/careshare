@@ -102,6 +102,15 @@
 	        if (saveName == null) {
 	            continue;
 	        }
+	        
+	        File uploadedFile = new File(boardDir, saveName);
+
+	        String renamedName = UploadPath.savedName(originName);
+	        File renamedFile = new File(boardDir, renamedName);
+
+	        if (uploadedFile.renameTo(renamedFile)) {
+	            saveName = renamedName;
+	        }
 
 	        File savedFile = new File(boardDir, saveName);
 
