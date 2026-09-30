@@ -4,6 +4,7 @@
 <%@ page import="java.util.Vector" %>
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
+<%@ page import= "careshare.share.ItemMgr" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
    기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer
@@ -26,6 +27,9 @@ if (agency == null) {
 
 ProductMgr productMgr = new ProductMgr();
 Vector<ProductBean> productList = productMgr.getProductList(agencyNo);
+ItemMgr itemMgr = new ItemMgr();
+int[] summary = productMgr.getSummary(agencyNo);
+
 
 /* TODO (쉐어 ①)
    AgencyMgr mgr = new AgencyMgr();
@@ -110,10 +114,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
 		</div>
         <div class="mt">
-          <div><b class="star">4.8</b>평균 평점</div>
-          <div><b>36</b>후기</div>
-          <div><b>24</b>보유 품목</div>
-          <div><b>18</b>빌릴 수 있음</div>
+          <div><b class="star"><strong>-</strong></b>평균 평점</div> <!-- 다른  -->
+          <div><b><strong>-</strong></b>후기</div>
+          <div><b><%=summary[0]%></b>보유 품목</div>
+          <div><b><%=summary[2]%></b>빌릴 수 있음</div>
         </div>
       </div>
     </div>
@@ -132,33 +136,93 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>기관 소개</h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
-        <%=agency.getIntro() %>>
+        <%=agency.getIntro() %>
       </p>
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px">24</span></h2>
-      <div class="pgrid">
-        <%-- TODO : for (ProductBean p : plist) { ... } --%>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=12">
-          <div class="im">물품 사진</div>
-          <h4>수동 휠체어</h4>
-          <div class="ct">이동 보조 · 대여 1개월</div>
-          <div class="st"><span class="badge b-mint">빌릴 수 있음</span><b>3대</b></div>
-        </a>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=15">
-          <div class="im">물품 사진</div>
-          <h4>전동 침대</h4>
-          <div class="ct">침대·매트 · 설치 필요</div>
-          <div class="st"><span class="badge b-yellow">1대 남음</span><b>1대</b></div>
-        </a>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=18">
-          <div class="im">물품 사진</div>
-          <h4>보행 보조기 (워커)</h4>
-          <div class="ct">이동 보조</div>
-          <div class="st"><span class="badge b-gray">모두 대여 중</span><b>0대</b></div>
-        </a>
-      </div>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size() %>></span></h2>
+
+	<div class="pgrid">
+		<%
+		if (productList.size() == 0) {
+		%>
+			<div class="empty">
+				등록된 물품이 없습니다.
+			</div>
+		<%
+		} else {
+			for (int i = 0; i < productList.size(); i++) {
+				ProductBean product = productList.get(i);
+			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
+			Vector<ItemBean> itemList = itemMgr.getItemList(product.getProductNo());
+		%>
+		
+			
+		<%
+		if (itemCount[1] > 0) {
+		%>
+		
+		<a class="pcard"
+		   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
+		
+		<%
+		} else {
+		%>
+		
+		<div class="pcard">
+		
+		<%
+		}
+		%>
+				<div class="im">물품 사진</div>
+		
+				<h4><%=product.getItemName()%></h4>
+		
+				<div class="ct">
+					<%=product.getMaker()%>
+					<%
+					if (product.getModelName() != null
+							&& !product.getModelName().equals("")) {
+					%>
+						· <%=product.getModelName()%>
+					<%
+					}
+					%>
+				</div>
+				
+				<div>
+					전체 <%=itemCount[0]%>개 · 대여 가능 <%=itemCount[1]%>개
+				</div>
+				
+				<div>
+					평균 만족도 <%=product.getAvgSatisfaction() %>
+					· 누적 대여 <%=product.getRentalCount() %>회
+				</div>
+				
+				<div>
+					월 <%=String.format("%,d", product.getRentFee())%>원
+				</div>
+			
+			
+			<%
+				if (itemCount[1] > 0) {
+				%>
+					</a>
+				<%
+				} else {
+				%>
+					</div>
+				<%
+				}
+				%>
+			
+		<%
+			}
+		}
+		%>
+	</div>
+
       <a class="btn btn-ghost btn-sm" style="margin-top:14px"
          href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">이 기관 물품 모두 보기</a>
     </div>
