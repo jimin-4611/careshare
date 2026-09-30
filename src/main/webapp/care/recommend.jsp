@@ -158,7 +158,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
     <div class="cg">
       <div class="rank<%= i < 3 ? " top" : "" %>"><%= i + 1 %></div>
       <%-- 사진을 올린 돌보미는 사진, 아니면 성 한 글자 아바타.
-           매칭 전이라 이름과 마찬가지로 사진도 올린 사람만 보여 준다. --%>
+           사진 공개는 매칭 여부와 상관없다. 돌보미 본인이 올렸는지에만 달려 있다.
+           매칭 확정 전에 가리는 것은 실명과 연락처다 (이름은 위에서 김○○ 로 나간다). --%>
       <% String pimg = r.getProfileImg(); %>
       <% if (pimg != null && pimg.length() > 0) { %>
         <img class="av" src="<%=request.getContextPath()%>/img/profile/<%= pimg %>" alt="">

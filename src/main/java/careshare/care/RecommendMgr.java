@@ -476,7 +476,9 @@ public class RecommendMgr {
 			sql = "select c.member_id, m.name, m.gu, m.match_grade,"
 			    + "       c.gender, c.age_range, c.career_year, c.avg_rating, c.review_count,"
 			    + "       c.pay, c.pay_nego, c.response_rate,"
-			    + "       (m.match_grade = 'EXCELLENT') as excellent"
+			    /* ★ profile_img 는 반드시 맨 뒤에 붙인다.
+			          아래 order by 가 컬럼 번호(13·8·12)를 쓰므로 중간에 끼우면 정렬이 조용히 바뀐다 */
+			    + "       (m.match_grade = 'EXCELLENT') as excellent, m.profile_img"
 			    + "  from caregiver c join member m on c.member_id = m.member_id"
 			    + " where c.approve_status = 'APPROVED'"
 			    + "   and c.active_yn = 'Y'"
@@ -518,6 +520,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(rs.getString("member_id"));
 				bean.setMaskName(maskName(rs.getString("name")));
+				bean.setProfileImg(rs.getString("profile_img"));
 				bean.setGu(rs.getString("gu"));
 				bean.setMatchGrade(rs.getString("match_grade"));
 				bean.setGender(rs.getString("gender"));

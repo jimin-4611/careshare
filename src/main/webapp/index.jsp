@@ -113,6 +113,7 @@ if (approve != null && session.getAttribute("idKey") != null) {
 .vc-title{font-size:13px;font-weight:800;margin-bottom:13px}
 .person{display:flex;align-items:center;gap:12px}
 .avatar{width:43px;height:43px;border-radius:50%;background:#dff5f0;display:grid;place-items:center;font-size:20px}
+img.avatar{object-fit:cover}   /* 사진일 때 비율이 틀어지지 않게 잘라서 채운다 */
 .person b{font-size:13px}
 .person small{display:block;color:#8a9694;margin-top:4px}
 .stars{color:#e5b52f;font-size:12px;margin-top:10px}
@@ -332,7 +333,13 @@ body.as-caregiver nav a.for-caregiver,
      RecommendBean cg = topCgv.get(0); %>
         <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %>" style="color:inherit;text-decoration:none">
         <div class="profile">
+          <%-- 사진을 올린 돌보미는 사진, 아니면 사람 모양 아이콘 --%>
+          <% String pimg = cg.getProfileImg(); %>
+          <% if (pimg != null && pimg.length() > 0) { %>
+          <img class="avatar" src="<%=request.getContextPath()%>/img/profile/<%= pimg %>" alt="">
+          <% } else { %>
           <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
+          <% } %>
           <div class="profile-text">
             <b><%= cg.getMaskName() %> 돌보미<%= "EXCELLENT".equals(cg.getMatchGrade()) ? " · 우수" : "" %></b>
             <small><%= cg.getGu() %><%= cg.getAgeRange() == null ? "" : " · " + cg.getAgeRange() %></small>
