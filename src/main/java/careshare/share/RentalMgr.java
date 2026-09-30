@@ -114,38 +114,43 @@ public class RentalMgr {
 		return bean;
 	}
 	
-	// 실물 선택 + 대여 승인 (트랜잭션 이용)
-	public boolean approveRental(int rentalNo, int itemNo) {
+	/**
+	 * 대여 신청을 승인하고 선택한 실물을 배정
+	 * 대여 가능한 실물만 예약 상태로 변경하며 대여 신청과 실물 상태 변경은 하나의 트랜잭션으로 처리
+	 */
+	public void approveRental(int rentalNo, int itemNo) {
 		Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
-	    boolean flag = false;
+	    String sql = null;
 
 	    try {
 	        con = pool.getConnection();
 	        con.setAutoCommit(false);
 
-	        // 대여 신청 승인 + 실물 배정
-	        String sql1 = "update rental set item_no = ?, status = 'APPROVED' where rental_no = ?";
-	        pstmt1 = con.prepareStatement(sql1);
+	        // 대여 가능한 실물만 예약 상태로 변경
+	        sql = "update item set status = 'RESERVED' where item_no = ? and status = 'AVAILABLE'";
+	        pstmt1 = con.prepareStatement(sql);
 	        pstmt1.setInt(1, itemNo);
-	        pstmt1.setInt(2, rentalNo);
 
-	        int rentalResult = pstmt1.executeUpdate();
-
-	        // 선택한 실물을 예약 상태로 변경
-	        String sql2 = "update item set status = 'RESERVED' where item_no = ?";
-	        pstmt2 = con.prepareStatement(sql2);
-	        pstmt2.setInt(1, itemNo);
-
-	        int itemResult = pstmt2.executeUpdate();
-
-	        if (rentalResult == 1 && itemResult == 1) {
-	            con.commit();
-	            flag = true;
-	        } else {
-	            con.rollback();
+	        int itemResult = pstmt1.executeUpdate();
+	        
+	        if(itemResult != 1) {
+	        	con.rollback();
+	        	return;
 	        }
+
+	        // 신청 상태를 승인으로 변경하고 실물 배정
+	        sql = "update rental set item_no = ?, status = 'APPROVED' where rental_no = ? and status = 'REQUESTED'";
+	        pstmt2 = con.prepareStatement(sql);
+	        pstmt2.setInt(1, itemNo);
+	        pstmt2.setInt(2, rentalNo);
+
+	        int rentalResult = pstmt2.executeUpdate();
+	        
+	        if(rentalResult == 1) con.commit();
+	        else con.rollback();
+	        
 	    } catch (Exception e) {
 	        try {
 	            if (con != null) {
@@ -160,19 +165,14 @@ public class RentalMgr {
 	            if (con != null) {
 	                con.setAutoCommit(true);
 	            }
-	        } catch (SQLException e) {
-	            e.printStackTrace();
-	        }
-	        pool.freeConnection(con, pstmt1);
-	        try {
-	            if (pstmt2 != null) {
-	                pstmt2.close();
+	            if(pstmt2 != null) {
+	            	pstmt2.close();
 	            }
 	        } catch (SQLException e) {
 	            e.printStackTrace();
 	        }
+	        pool.freeConnection(con, pstmt1);
 	    }
-	    return flag;
 	}
 	
 	// 대여 신청 거절
