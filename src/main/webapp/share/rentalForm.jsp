@@ -16,6 +16,23 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
    ProductBean p = mgr.getProduct(productNo);
    int able = mgr.countAble(productNo);          // 지금 빌릴 수 있는 대수
    MemberBean me = mgr.getMember(idKey);         // 연락처·주소 기본값 */
+   
+ ItemMgr itemMgr = new ItemMgr();
+ AgencyMgr agencyMgr = new AgencyMgr();
+
+ ProductBean product = itemMgr.getProduct(productNo);
+
+ AgencyBean agency = null;
+ int able = 0;
+
+ if (product != null) {
+     agency = agencyMgr.getAgency(product.getAgencyNo());
+
+     int[] itemCount = itemMgr.getItemCount(productNo);
+     able = itemCount[1];
+   }
+   
+   
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -57,7 +74,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="fcol">
     <div class="warn">
       신청하신다고 바로 빌려지는 것은 아닙니다. 기관이 승인하면서 실물 1대를 배정합니다.
-      지금 빌릴 수 있는 것은 <b>3대</b>입니다.
+      지금 빌릴 수 있는 것은 <b><%=able%>개</b>입니다.
     </div>
 
     <div class="form-sec">
@@ -119,9 +136,17 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="field" style="margin-top:14px">
     <label>방문 장소</label>
     <div class="notice-line">
-      [기관 주소 표시 영역]
-      <br>
-      <span style="color:var(--sub)">방문 일시에 이곳으로 와주세요.</span>
+      	<%
+		if (agency != null) {
+		%>
+		  <%=agency.getAgencyName()%><br>
+		  <%=agency.getAddr1()%>
+		  <% if (agency.getAddr2() != null) { %>
+		    <%=agency.getAddr2()%>
+		  <% } %>
+		<%
+		}
+		%>
     </div>
   </div>
 
@@ -184,16 +209,18 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="scol">
     <div class="ordbox">
       <div class="im">물품 사진</div>
-      <h3>수동 휠체어</h3>
-      <div class="ag">해운대복지용구센터 · 이동 보조</div>
+      <h3><%=product != null ? product.getItemName() : "" %></h3>
+      <div class="ag">
+		  <%=agency != null ? agency.getAgencyName() : ""%>
+		</div>
       <dl>
-        <dt>대여료 (1개월)</dt><dd>30,000원</dd>
+        <dt>대여료 (1개월)</dt><dd><%=product != null ? String.format("%,d", product.getRentFee()) : "0" %>원</dd>
         <dt>보증금</dt><dd>50,000원</dd>
         <dt>배송비</dt><dd>0원</dd>
       </dl>
       <div class="tot"><span>합계</span><b>80,000원</b></div>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
-        보증금은 물품을 돌려주시면 돌려드립니다. 결제는 기관에서 직접 합니다.
+        보증금은 물품 반환 시 돌려드립니다. 결제는 기관에서 직접 합니다.
       </p>
     </div>
   </div>
