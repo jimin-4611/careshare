@@ -365,6 +365,39 @@ public class RentalMgr {
 	}
 	
 	
+	/**
+	 * 회원의 현재 진행 중 대여 건수를 조회한다.
+	 */
+	public int countActiveRental(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+
+			sql = "select count(*) from rental "
+				+ "where member_id = ? "
+				+ "and status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				count = rs.getInt(1);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
+	}
 	
 	
 	
