@@ -142,18 +142,8 @@ SELECT
   elt(mod(crc32(concat('성별',m.i)),10)+1,'F','F','F','F','F','F','F','F','M','M'),
   elt(mod(crc32(concat('나이',m.i)),4)+1,'30대','40대','50대','60대'),
   mod(crc32(concat('경력',m.i)),18),
-  elt(mod(crc32(concat('경력글',m.i)),5)+1,
-      '요양보호사 자격 보유. 재가 방문 요양 경험이 있습니다.',
-      '병원 간병 경험이 있습니다. 투약과 식사 보조에 익숙합니다.',
-      '가정 방문 돌봄을 주로 해 왔습니다.',
-      '주간보호센터에서 근무한 경험이 있습니다.',
-      '산후조리원과 가정 아이 돌봄 경험이 있습니다.'),
-  elt(mod(crc32(concat('소개',m.i)),5)+1,
-      '어르신을 가족처럼 모시겠습니다. 성실하게 하겠습니다.',
-      '시간 약속을 잘 지킵니다. 꼼꼼하게 돌봐 드리겠습니다.',
-      '오래 해 온 일입니다. 편하게 말씀해 주세요.',
-      '따뜻한 마음으로 돌보겠습니다. 연락 주세요.',
-      '작은 일도 그냥 지나치지 않습니다. 믿고 맡겨 주세요.'),
+  NULL,   -- career_text : 아래 '돌보미 소개 문구' 블록에서 대상에 맞춰 채운다
+  NULL,   -- intro       : 같은 곳에서 채운다
   -- 요일 : 일곱 자리를 따로따로 정한다. 평일은 잘 되고 주말은 덜 된다.
   concat(
     if(mod(crc32(concat('월',m.i)),10) < 8,'1','0'),
@@ -219,6 +209,213 @@ SELECT c.member_id, 'TARGET', 'SENIOR' FROM caregiver c
 WHERE c.member_id LIKE 'cgv%'
   AND NOT EXISTS (SELECT 1 FROM caregiver_option o
                   WHERE o.member_id = c.member_id AND o.kind='TARGET');
+
+-- ════════ 돌보미 소개 문구 ════════
+--  ★ 돌보미가 고른 대상(TARGET)에 맞춰 문구를 고른다.
+--    어르신 돌보미 프로필에 "산후조리원 경험" 이 적히면 안 된다.
+--    주 대상은 SENIOR > DISABLED > INFANT > ETC 순서로 하나를 고른다.
+--  ★ 조각 세 개를 조합해 대상마다 10 × 10 × 12 = 1,200 가지를 만든다.
+--    조각마다 crc32 씨앗을 다르게 주어야 세 조각이 한 몸이 되지 않는다.
+--  ★ 발표용 bbb 는 손대지 않는다 (member_id LIKE 'cgv%' 조건).
+
+UPDATE caregiver c
+  JOIN (SELECT c2.member_id,
+               cast(substring(c2.member_id,4) AS unsigned) i,
+               (SELECT o.code_value FROM caregiver_option o
+                 WHERE o.member_id = c2.member_id AND o.kind = 'TARGET'
+                 ORDER BY field(o.code_value,'SENIOR','DISABLED','INFANT','ETC')
+                 LIMIT 1) tg
+          FROM caregiver c2 WHERE c2.member_id LIKE 'cgv%') t
+    ON t.member_id = c.member_id
+SET
+  -- 자기소개 = 대상별 도입 + 일하는 방식 + 맺음말
+  c.intro = concat(
+    case t.tg
+      when 'SENIOR' then elt(mod(crc32(concat('도입S',t.i)),10)+1,
+                '어르신 돌봄만 해 온 사람입니다.',
+                '부모님 모시듯 어르신을 대합니다.',
+                '어르신 말벗부터 식사까지 두루 해 왔습니다.',
+                '거동이 불편하신 어르신을 돌봐 왔습니다.',
+                '치매 초기 어르신을 여러 분 돌봐 드렸습니다.',
+                '어르신 속도에 맞춰 천천히 하는 편입니다.',
+                '요양 쪽 일을 하고 있는 사람입니다.',
+                '어르신 댁을 방문하는 돌봄을 주로 합니다.',
+                '어르신 건강 상태를 꼼꼼히 살핍니다.',
+                '어르신과 이야기 나누는 것을 좋아합니다.')
+      when 'DISABLED' then elt(mod(crc32(concat('도입D',t.i)),10)+1,
+                '장애가 있는 분의 일상을 돕는 일을 해 왔습니다.',
+                '활동 보조 일을 하고 있는 사람입니다.',
+                '휠체어 이동 보조에 익숙합니다.',
+                '발달장애 아동을 돌본 경험이 있습니다.',
+                '장애인 복지관에서 일한 적이 있습니다.',
+                '의사소통이 어려운 분과도 잘 지냅니다.',
+                '재활 운동 보조를 도와 드릴 수 있습니다.',
+                '당사자의 속도를 존중하며 돕습니다.',
+                '외출과 병원 동행을 자주 해 왔습니다.',
+                '장애 가정의 사정을 잘 아는 편입니다.')
+      when 'INFANT' then elt(mod(crc32(concat('도입I',t.i)),10)+1,
+                '아이 돌봄을 하고 있는 사람입니다.',
+                '신생아 돌봄에 익숙합니다.',
+                '아이들과 잘 지내는 편입니다.',
+                '이유식과 수유를 챙겨 드릴 수 있습니다.',
+                '등하원 동행을 주로 해 왔습니다.',
+                '아이 놀이와 책 읽기를 함께 합니다.',
+                '어린이집에서 근무한 경험이 있습니다.',
+                '아이 생활 습관을 잡아 주는 데 익숙합니다.',
+                '형제 둘 이상도 함께 봐 드릴 수 있습니다.',
+                '아이가 편안해하는 분위기를 만듭니다.')
+      else elt(mod(crc32(concat('도입E',t.i)),10)+1,
+                '여러 상황의 돌봄을 두루 해 왔습니다.',
+                '가사와 돌봄을 함께 도와 드릴 수 있습니다.',
+                '산모와 아기를 함께 돌본 경험이 있습니다.',
+                '병원 동행과 외출 보조를 주로 합니다.',
+                '짧은 시간 돌봄도 맡아 드립니다.',
+                '급한 일정도 맞춰 드리려 합니다.',
+                '가족 사정에 맞춰 유연하게 합니다.',
+                '필요하신 부분만 골라 도와 드립니다.',
+                '처음 맡기시는 분도 편하게 오세요.',
+                '무엇이 필요하신지 먼저 여쭙습니다.')
+    end,
+    ' ',
+    elt(mod(crc32(concat('방식',t.i)),10)+1,
+         '무리하지 않고 꾸준히 하는 편입니다.',
+         '하루 있었던 일을 그날 정리해 알려 드립니다.',
+         '급한 상황에는 바로 연락드립니다.',
+         '정해진 것 말고도 눈에 보이면 먼저 챙깁니다.',
+         '집안 규칙을 먼저 여쭙고 따릅니다.',
+         '조용하고 차분한 편입니다.',
+         '밝게 말 걸어 드리는 편입니다.',
+         '기록을 남겨 두는 습관이 있습니다.',
+         '위생과 청결을 특히 신경 씁니다.',
+         '처음에는 천천히 맞춰 갑니다.'),
+    ' ',
+    elt(mod(crc32(concat('맺음',t.i)),12)+1,
+         '편하게 연락 주세요.',
+         '시간 약속은 꼭 지킵니다.',
+         '필요하신 것을 먼저 여쭙겠습니다.',
+         '성실하게 하겠습니다.',
+         '작은 일도 그냥 지나치지 않습니다.',
+         '믿고 맡겨 주시면 좋겠습니다.',
+         '궁금하신 점은 언제든 물어보세요.',
+         '첫 만남에서 충분히 이야기 나눠요.',
+         '가족분들과 자주 소통하겠습니다.',
+         '일정은 조율해 드릴 수 있습니다.',
+         '꾸준히 오래 함께하고 싶습니다.',
+         '무리한 약속은 하지 않습니다.')),
+  -- 경력 = 대상별 경력 한 줄 + 실제 career_year 로 만든 연차 문장
+  c.career_text = concat(
+    case t.tg
+      when 'SENIOR' then elt(mod(crc32(concat('경력S',t.i)),10)+1,
+                '요양보호사 자격을 갖고 있습니다.',
+                '주간보호센터에서 근무했습니다.',
+                '재가 방문 요양을 해 왔습니다.',
+                '병원 간병 경험이 있습니다.',
+                '치매 전담 교육을 받았습니다.',
+                '요양원에서 일한 적이 있습니다.',
+                '투약과 식사 보조에 익숙합니다.',
+                '어르신 목욕 보조를 해 왔습니다.',
+                '노인복지관에서 일했습니다.',
+                '와상 어르신 돌봄 경험이 있습니다.')
+      when 'DISABLED' then elt(mod(crc32(concat('경력D',t.i)),10)+1,
+                '장애인활동지원사 자격이 있습니다.',
+                '장애인 복지관에서 근무했습니다.',
+                '특수학교 보조 경험이 있습니다.',
+                '재활병원에서 일한 적이 있습니다.',
+                '활동 보조 일을 해 왔습니다.',
+                '발달장애 아동 돌봄 경험이 있습니다.',
+                '휠체어 이동 보조에 익숙합니다.',
+                '장애인 주간보호시설에서 일했습니다.',
+                '자립생활센터와 함께 일한 적이 있습니다.',
+                '의사소통 보조 교육을 받았습니다.')
+      when 'INFANT' then elt(mod(crc32(concat('경력I',t.i)),10)+1,
+                '산후조리원에서 근무했습니다.',
+                '어린이집 교사로 일했습니다.',
+                '가정 아이 돌봄을 해 왔습니다.',
+                '보육교사 자격이 있습니다.',
+                '산후관리사 자격을 갖고 있습니다.',
+                '신생아 돌봄 교육을 받았습니다.',
+                '베이비시터로 일한 적이 있습니다.',
+                '아동센터에서 근무한 적이 있습니다.',
+                '등하원 도우미를 해 왔습니다.',
+                '응급처치 교육을 받았습니다.')
+      else elt(mod(crc32(concat('경력E',t.i)),10)+1,
+                '가사관리사로 일한 적이 있습니다.',
+                '여러 가정에서 돌봄을 해 왔습니다.',
+                '산모 돌봄 경험이 있습니다.',
+                '병원 동행 도우미를 해 왔습니다.',
+                '요양보호사 자격이 있습니다.',
+                '복지관에서 근무한 적이 있습니다.',
+                '단기 돌봄을 주로 맡아 왔습니다.',
+                '가정 방문 서비스를 해 왔습니다.',
+                '돌봄 교육 과정을 이수했습니다.',
+                '여러 연령대를 돌봐 봤습니다.')
+    end,
+    ' ',
+    case when c.career_year = 0 then '이 일을 시작한 지 얼마 되지 않았습니다.'
+         when c.career_year <= 2 then concat('이 일을 ', c.career_year, '년째 하고 있습니다.')
+         else concat('이 일을 ', c.career_year, '년 해 왔습니다.') end);
+
+-- ════════ 돌보미 프로필 사진 ════════
+--  ★ 시연용 사진 40장을 webapp/img/profile 에 넣어 두었다.
+--    AI 로 만든 얼굴이라 초상권 문제가 없다. 발표 때 그 사실을 한 줄 밝힌다.
+--  ★ 전부에게 나눠 주면 60대는 성별당 2장을 60명이 나눠 써서 같은 얼굴이 줄줄이 나온다.
+--    그래서 한 장에 한 명씩, 40명에게만 준다. 나머지는 화면에서 이니셜 아바타로 보인다.
+--    실제 서비스에서도 사진을 올린 사람만 사진이 보이므로 이 편이 자연스럽다.
+--  ★ 성별과 연령대를 맞춰 준다. 60대 돌보미에게 30대 얼굴이 붙으면 바로 티가 난다.
+
+UPDATE member m
+  JOIN (SELECT c.member_id, c.gender g, c.age_range a,
+               row_number() OVER (PARTITION BY c.gender, c.age_range
+                                  ORDER BY mod(crc32(concat('사진배정', c.member_id)), 100000)) n
+          FROM caregiver c
+         WHERE c.member_id LIKE 'cgv%'
+           AND c.approve_status = 'APPROVED' AND c.active_yn = 'Y') t
+    ON t.member_id = m.member_id
+  JOIN (
+  SELECT 'F' g, '30대' a, 1 n, 'female_30s_01.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 2 n, 'female_30s_02.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 3 n, 'female_30s_03.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 4 n, 'female_30s_04.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 5 n, 'female_30s_05.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 6 n, 'female_30s_06.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 7 n, 'female_30s_07.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 8 n, 'female_30s_08.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 9 n, 'female_30s_09.jpg' f UNION ALL
+  SELECT 'F' g, '30대' a, 10 n, 'female_30s_10.jpg' f UNION ALL
+  SELECT 'F' g, '40대' a, 1 n, 'female_40s_01.jpg' f UNION ALL
+  SELECT 'F' g, '40대' a, 2 n, 'female_40s_02.jpg' f UNION ALL
+  SELECT 'F' g, '40대' a, 3 n, 'female_40s_03.jpg' f UNION ALL
+  SELECT 'F' g, '40대' a, 4 n, 'female_40s_04.jpg' f UNION ALL
+  SELECT 'F' g, '40대' a, 5 n, 'female_40s_05.jpg' f UNION ALL
+  SELECT 'F' g, '50대' a, 1 n, 'female_50s_07.jpg' f UNION ALL
+  SELECT 'F' g, '50대' a, 2 n, 'female_50s_08.jpg' f UNION ALL
+  SELECT 'F' g, '60대' a, 1 n, 'female_60s_09.jpg' f UNION ALL
+  SELECT 'F' g, '60대' a, 2 n, 'female_60s_10.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 1 n, 'male_30s_01.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 2 n, 'male_30s_02.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 3 n, 'male_30s_03.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 4 n, 'male_30s_04.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 5 n, 'male_30s_05.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 6 n, 'male_30s_06.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 7 n, 'male_30s_07.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 8 n, 'male_30s_08.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 9 n, 'male_30s_09.jpg' f UNION ALL
+  SELECT 'M' g, '30대' a, 10 n, 'male_30s_10.jpg' f UNION ALL
+  SELECT 'M' g, '40대' a, 1 n, 'male_40s_01.jpg' f UNION ALL
+  SELECT 'M' g, '40대' a, 2 n, 'male_40s_02.jpg' f UNION ALL
+  SELECT 'M' g, '40대' a, 3 n, 'male_40s_03.jpg' f UNION ALL
+  SELECT 'M' g, '40대' a, 4 n, 'male_40s_04.jpg' f UNION ALL
+  SELECT 'M' g, '40대' a, 5 n, 'male_40s_05.jpg' f UNION ALL
+  SELECT 'M' g, '50대' a, 1 n, 'male_50s_06.jpg' f UNION ALL
+  SELECT 'M' g, '50대' a, 2 n, 'male_50s_07.jpg' f UNION ALL
+  SELECT 'M' g, '50대' a, 3 n, 'male_50s_08.jpg' f UNION ALL
+  SELECT 'M' g, '60대' a, 1 n, 'male_60s_09.jpg' f UNION ALL
+  SELECT 'M' g, '60대' a, 2 n, 'male_60s_10.jpg' f
+  ) p ON p.g = t.g AND p.a = t.a AND p.n = t.n
+SET m.profile_img = p.f;
+
+-- 발표용 bbb 김영희 (여성 50대) 는 사진을 고정한다
+UPDATE member SET profile_img = 'female_50s_06.jpg' WHERE member_id = 'bbb';
 
 -- ── REGION : 자기가 사는 구는 반드시 넣고, 다른 구를 0~2 곳 더 넣는다
 INSERT INTO caregiver_option (member_id, kind, code_value)
@@ -586,10 +783,10 @@ WHERE n.k <= mod(crc32(concat('대수',p.product_no)),5)+1;
 -- ════════ 대여 ════════
 --  ① 지금 나가 있는 것 : item.status='RENTED' 인 실물마다 진행 중인 대여를 하나씩 만든다.
 --     이렇게 해야 "실물은 대여 중인데 대여 기록이 없다" 는 모순이 생기지 않는다.
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn, request_memo,
                     status, rent_date, reg_date)
-SELECT i.item_no,
+SELECT i.product_no, i.item_no,
        concat('usr', lpad(mod(crc32(concat('대여자',i.item_no)),300)+1,3,'0')),
        d.sd, d.days, date_add(d.sd, interval d.days day),
        timestamp(d.sd, '14:00:00'),
@@ -612,10 +809,10 @@ JOIN LATERAL (SELECT
 WHERE i.status = 'RENTED';
 
 --  ② 지난 대여 : 이미 반납한 것들
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn,
                     status, rent_date, return_date, check_result, check_memo, reg_date)
-SELECT i.item_no,
+SELECT i.product_no, i.item_no,
        concat('usr', lpad(mod(crc32(concat('옛대여자',n.k,'_',i.item_no)),300)+1,3,'0')),
        d.sd, d.days, date_add(d.sd, interval d.days day),
        timestamp(d.sd, '11:00:00'),
@@ -638,28 +835,43 @@ JOIN LATERAL (SELECT
 WHERE mod(crc32(concat('옛대여여부',n.k,'_',i.item_no)),10) < 4;
 
 --  ③ 아직 처리되지 않은 신청 : 기관 대시보드에서 "오늘 처리할 일" 로 뜬다
-INSERT INTO rental (item_no, member_id, start_date, period_days, due_date, visit_datetime,
+INSERT INTO rental (product_no, item_no, member_id, start_date, period_days, due_date, visit_datetime,
                     user_name, user_relation, user_phone, grade_agree_yn, request_memo, status, reg_date)
-SELECT i.item_no,
-       concat('usr', lpad(mod(crc32(concat('신청자',i.item_no)),300)+1,3,'0')),
-       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day),
-       elt(mod(crc32(concat('신청기간',i.item_no)),4)+1, 30, 60, 90, 180),
-       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+31 day),
-       timestamp(date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day), '15:00:00'),
+SELECT t.product_no,
+       /* 실물은 기관이 승인할 때 정해진다. 승인 전이면 비워 둔다 (RNT-02) */
+       if(t.status = 'APPROVED', t.item_no, NULL),
+       t.member_id, t.start_date, t.period_days, t.due_date, t.visit_datetime,
+       t.user_name, t.user_relation, t.user_phone, t.grade_agree_yn, t.request_memo,
+       t.status, t.reg_date
+FROM (
+SELECT i.product_no, i.item_no,
+       concat('usr', lpad(mod(crc32(concat('신청자',i.item_no)),300)+1,3,'0')) member_id,
+       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day) start_date,
+       elt(mod(crc32(concat('신청기간',i.item_no)),4)+1, 30, 60, 90, 180) period_days,
+       date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+31 day) due_date,
+       timestamp(date_add('2026-09-28', interval mod(crc32(concat('신청시작',i.item_no)),14)+1 day), '15:00:00') visit_datetime,
        concat(elt(mod(crc32(concat('신성',i.item_no)),10)+1,'김','이','박','최','정','강','조','윤','장','임'),
-              elt(mod(crc32(concat('신이름',i.item_no)),8)+1,'복순','정자','말순','영수','순덕','기철','명자','달수')),
-       elt(mod(crc32(concat('신관계',i.item_no)),5)+1,'어머니','아버지','본인','할머니','할아버지'),
+              elt(mod(crc32(concat('신이름',i.item_no)),8)+1,'복순','정자','말순','영수','순덕','기철','명자','달수')) user_name,
+       elt(mod(crc32(concat('신관계',i.item_no)),5)+1,'어머니','아버지','본인','할머니','할아버지') user_relation,
        concat('010-', lpad(mod(crc32(concat('신폰1',i.item_no)),9000)+1000,4,'0'), '-',
-                      lpad(mod(crc32(concat('신폰2',i.item_no)),9000)+1000,4,'0')),
-       if(mod(crc32(concat('신동의',i.item_no)),10) < 6,'Y','N'),
-       elt(mod(crc32(concat('신메모',i.item_no)),3)+1,'가능한 빨리 받고 싶습니다.','주말에 방문 가능하신가요?',''),
+                      lpad(mod(crc32(concat('신폰2',i.item_no)),9000)+1000,4,'0')) user_phone,
+       if(mod(crc32(concat('신동의',i.item_no)),10) < 6,'Y','N') grade_agree_yn,
+       elt(mod(crc32(concat('신메모',i.item_no)),3)+1,'가능한 빨리 받고 싶습니다.','주말에 방문 가능하신가요?','') request_memo,
        elt(mod(crc32(concat('신상태',i.item_no)),10)+1,
            'REQUESTED','REQUESTED','REQUESTED','REQUESTED','REQUESTED','REQUESTED',
-           'APPROVED','APPROVED','REJECTED','CANCELED'),
-       date_sub('2026-09-28', interval mod(crc32(concat('신청일',i.item_no)),7) day)
+           'APPROVED','APPROVED','REJECTED','CANCELED') status,
+       date_sub('2026-09-28', interval mod(crc32(concat('신청일',i.item_no)),7) day) reg_date
 FROM item i
 WHERE i.status = 'AVAILABLE'
-  AND mod(crc32(concat('신청여부',i.item_no)),10) < 3;
+  AND mod(crc32(concat('신청여부',i.item_no)),10) < 3
+) t;
+
+--  ④ 승인된 신청이 잡고 있는 실물은 예약 상태로 바꾼다 (RNT-02)
+--     승인 = 실물 1대를 배정한 것이므로 그 실물은 더 이상 대여 가능이 아니다.
+UPDATE item i
+  JOIN rental r ON r.item_no = i.item_no
+   SET i.status = 'RESERVED'
+ WHERE r.status = 'APPROVED';
 
 -- 제품 통계를 실제 대여 기록으로 맞춘다
 UPDATE product p

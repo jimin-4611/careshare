@@ -64,7 +64,7 @@ public class RecommendMgr {
 			pstmt.close();
 
 			/* 1. 요청서를 읽는다 */
-			sql = "select target_type, gu, day_bit, start_time, end_time from care_request where request_no=?";
+			sql = "select target_type, gu, day_bit, start_time, end_time, pref_gender from care_request where request_no=?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();
@@ -75,6 +75,7 @@ public class RecommendMgr {
 			String rDay    = rs.getString("day_bit");
 			Time   rStart  = rs.getTime("start_time");
 			Time   rEnd    = rs.getTime("end_time");
+			String rPrefG  = rs.getString("pref_gender");   /* 선호 성별. 안 골랐으면 null */
 			rs.close();
 			pstmt.close();
 
@@ -85,7 +86,7 @@ public class RecommendMgr {
 			/* 2. 1단계 후보 필터링
 			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외 */
 			sql = "select c.member_id, c.day_bit, c.start_time, c.end_time, "
-			    + "       c.avg_rating, c.review_count, c.response_rate, m.match_grade "
+			    + "       c.avg_rating, c.review_count, c.response_rate, c.gender, m.match_grade "
 			    + "from   caregiver c, member m "
 			    + "where  c.member_id = m.member_id "
 			    + "and    c.approve_status = 'APPROVED' "
@@ -135,7 +136,15 @@ public class RecommendMgr {
 				double resp   = rs.getInt("response_rate") / 100.0;
 				double trust  = (grade + resp) / 2.0;
 
-				int score = (int) Math.round(sched * 30 + task * 25 + expr * 15 + rate * 15 + trust * 15);
+				/* 2-6. 선호 성별 5점 — 요청서에서 고른 성별과 맞으면 만점.
+				        고르지 않았으면 아무나 괜찮다는 뜻이므로 감점하지 않는다.
+				        후보에서 빼지 않고 점수만 깎는다. 말 그대로 "선호" 이기 때문이다. */
+				String cGender = rs.getString("gender");
+				double gender = (rPrefG == null || rPrefG.trim().equals("")
+				                 || rPrefG.equals(cGender)) ? 1.0 : 0.0;
+
+				int score = (int) Math.round(sched * 28 + task * 24 + expr * 14
+				                           + rate * 14 + trust * 15 + gender * 5);
 
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(cgvId);
@@ -343,7 +352,7 @@ public class RecommendMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select r.rec_no, r.caregiver_id, r.score, r.reason,"
-			    + "       m.name, m.gu, m.match_grade,"
+			    + "       m.name, m.gu, m.match_grade, m.profile_img,"
 			    + "       c.gender, c.age_range, c.career_year,"
 			    + "       c.avg_rating, c.review_count, c.pay, c.pay_nego, c.response_rate"
 			    + "  from recommend r, member m, caregiver c"
@@ -362,6 +371,7 @@ public class RecommendMgr {
 				bean.setCaregiverId(rs.getString("caregiver_id"));
 				bean.setScore(rs.getInt("score"));
 				bean.setReason(rs.getString("reason"));
+				bean.setProfileImg(rs.getString("profile_img"));
 				/* 매칭이 확정되기 전에는 실명을 보여 주지 않는다.
 				   화면에서 실수로 내보내는 일이 없도록 여기서 미리 가린다. */
 				bean.setMaskName(maskName(rs.getString("name")));

@@ -1,7 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
-<%@ page import="java.util.*" %>
-<%@ page import="careshare.share.*" %>
 <%@ page import="java.util.Vector" %>
+<%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.SearchMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 10 · 물품 검색 결과      담당 : 쉐어 ①
@@ -9,42 +9,77 @@
    테이블 : product, item, agency (전부 조회)
    ════════════════════════════════════════════════════════════════ */
 
-String keyword  = request.getParameter("keyword");
+String keyword = request.getParameter("keyword");
 String category = request.getParameter("category");
-String gu       = request.getParameter("gu");
+String gu = request.getParameter("gu");
 String[] agencyType = request.getParameterValues("agency_type");
-boolean benefitOnly = request.getParameter("benefit_only") != null;
-boolean availableOnly = request.getParameter("available_only") != null;
-String sort = request.getParameter("sort");
-if (keyword == null)  keyword = "";
-if (category == null) category = "";
-if (gu == null)       gu = (String)session.getAttribute("guKey");   // 활동 지역이 기본값
-if (gu == null)       gu = "";
-if (sort == null) sort = "";
+String availableOnlyParam = request.getParameter("available_only");
 
+// 검색 조건 파라미터가 없을 때 사용할 기본값을 설정한다.
+if (keyword == null) keyword = "";
+if (category == null) category = "";
+// 지역이 전달되지 않으면 로그인 세션에 저장된 기본 활동 지역을 사용한다.
+if (gu == null) gu = (String)session.getAttribute("guKey");
+if (gu == null) gu = "";
+
+// available_only가 없거나 Y이면 대여 가능한 실물만 조회하도록 기본값을 true로 둔다.
+boolean availableOnly =
+		availableOnlyParam == null || "Y".equals(availableOnlyParam);
+
+// 페이지 번호를 숫자로 변환하고, 값이 없거나 잘못된 경우 첫 페이지로 처리한다.
+int nowPage = 1;
+String nowPageParam = request.getParameter("nowPage");
+if (nowPageParam != null) {
+	try {
+		nowPage = Integer.parseInt(nowPageParam);
+	} catch (NumberFormatException e) {
+		nowPage = 1;
+	}
+}
+if (nowPage < 1) nowPage = 1;
+
+boolean publicChecked = agencyType == null;
+boolean branchChecked = agencyType == null;
+boolean rentalChecked = agencyType == null;
+
+// 요청으로 전달된 기관 유형을 확인해 필터 체크박스의 선택 상태를 유지한다.
+if (agencyType != null) {
+	for (int i = 0; i < agencyType.length; i++) {
+		if ("PUBLIC".equals(agencyType[i])) publicChecked = true;
+		if ("BRANCH".equals(agencyType[i])) branchChecked = true;
+		if ("RENTAL".equals(agencyType[i])) rentalChecked = true;
+	}
+}
+
+int pageSize = 5;
+// 검색 조건을 전달해 DB 조회를 수행할 SearchMgr 객체를 생성한다.
 SearchMgr mgr = new SearchMgr();
 
-Vector<SearchBean> vlist = mgr.searchAgency(
-        keyword,
-        category,
-        gu,
-        agencyType,
-        benefitOnly,
-        availableOnly,
-        sort
-);
+// 전체 검색 결과 수를 먼저 조회해 화면에 표시할 개수와 페이지 수를 계산한다.
+int totalCount = mgr.getSearchCount(
+		keyword,
+		category,
+		gu,
+		agencyType,
+		availableOnly);
 
-/* TODO (쉐어 ①)
-   SearchMgr mgr = new SearchMgr();
-   Vector<AgencyBean> list = mgr.searchAgency(keyword, category, gu,
-                                              request.getParameterValues("agency_type"),
-                                              "Y".equals(request.getParameter("available_only")),
-                                              "Y".equals(request.getParameter("benefit_only")));
-   // 어르신 복지용구 + 이용자가 등급 보유면 급여 적용 기관을 앞으로 정렬한다 (SCH-04)
-   boolean hasGrade = "Y".equals(session.getAttribute("gradeKey"));
-*/
+int totalPage = (int)Math.ceil((double)totalCount / pageSize);
+// 결과가 없거나 현재 페이지가 전체 페이지 수를 벗어나면 유효한 페이지로 보정한다.
+if (totalPage == 0) nowPage = 1;
+if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
 
-request.setAttribute("menu",  "share");
+// 현재 페이지에 표시할 기관 목록만 조회한다.
+Vector<AgencyBean> vlist = mgr.searchAgency(
+		keyword,
+		category,
+		gu,
+		agencyType,
+		availableOnly,
+		nowPage,
+		pageSize);
+
+// 공통 레이아웃이 메뉴와 페이지 제목을 표시할 수 있도록 요청 속성을 설정한다.
+request.setAttribute("menu", "share");
 request.setAttribute("title", "물품 검색 결과");
 %>
 <%@ include file="/inc/top.jsp" %>
@@ -98,23 +133,40 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 .t-benefit{background:#f4f0ff;color:#6354a8}
 @media(max-width:1220px){
     .header-inner,main,.page-head-inner,.footer-inner{width:1100px}
-.page-head .search{margin-top:18px}   /* page-head 안에서의 위치만 잡는다 */
+    .page-head .search{margin-top:18px}
+}
 </style>
 
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">용품 찾기 &nbsp;›&nbsp; <b>물품 검색 결과</b></div>
     <h1>물품 검색 결과</h1>
-    <p>대여 가능한 실물을 보유한 기관만 표시됩니다. 활동 지역이 기본 조건으로 적용돼요.</p>
+    <p>
+      <%=availableOnly ? "대여 가능한 실물을 보유한 기관만 표시됩니다." : "물품을 보유한 기관을 표시합니다."%>
+      활동 지역이 기본 조건으로 적용돼요.
+    </p>
 
+    <!-- 검색어만 다시 입력해도 기존 분류·지역·기관 유형·대여 조건을 유지한다. -->
     <form class="search" method="get" action="<%=request.getContextPath()%>/share/search.jsp">
+      <input type="hidden" name="category" value="<%=category%>">
+      <input type="hidden" name="gu" value="<%=gu%>">
+      <%
+      if (agencyType != null) {
+        for (int i = 0; i < agencyType.length; i++) {
+      %>
+          <input type="hidden" name="agency_type" value="<%=agencyType[i]%>">
+      <%
+        }
+      }
+      %>
+      <input type="hidden" name="available_only" value="<%=availableOnly ? "Y" : "N"%>">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
       </svg>
       <input type="text" name="keyword" value="<%=keyword%>" placeholder="품목명을 입력해주세요">
       <button type="submit">검색</button>
     </form>
-    
+
     <a href="<%=request.getContextPath()%>/member/agencyJoin.jsp">기관 등록</a>
   </div>
 </section>
@@ -122,7 +174,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <main>
 
   <!-- ── 필터 ── -->
-  <form class="filter-col" method="get" action="<%=request.getContextPath()%>/share/search.jsp" id="filterForm">
+  <!-- 분류, 지역, 기관 유형, 대여 가능 여부를 선택해 검색 조건을 좁힌다. -->
+  <form class="filter-col" method="get"
+        action="<%=request.getContextPath()%>/share/search.jsp" id="filterForm">
     <input type="hidden" name="keyword" value="<%=keyword%>">
     <div class="card">
       <div class="filter-head">
@@ -131,154 +185,248 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </div>
 
       <div class="fgroup">
+        <!-- 물품 분류 조건을 선택하면 해당 분류의 물품을 보유한 기관만 조회한다. -->
         <h3>분류</h3>
         <select name="category">
           <option value="">전체</option>
           <option value="어르신 복지용구"
-          	<%="어르신 복지용구".equals(category) ? "selected" : ""  %>>
-          	어르신 복지용구
+              <%="어르신 복지용구".equals(category) ? "selected" : ""%>>
+            어르신 복지용구
           </option>
           <option value="장애인 보조기기"
-          	<%="장애인 보조기기".equals(category) ? "selected" : ""  %>>
-          	장애인 보조기기
+              <%="장애인 보조기기".equals(category) ? "selected" : ""%>>
+            장애인 보조기기
           </option>
           <option value="영유아 용품"
-          <%="영유아 용품".equals(category) ? "selected" : ""  %>>
-          영유아 용품
+              <%="영유아 용품".equals(category) ? "selected" : ""%>>
+            영유아 용품
           </option>
         </select>
       </div>
 
       <div class="fgroup">
+        <!-- 활동 지역 조건을 선택하면 해당 구에 있는 기관만 조회한다. -->
         <h3>지역</h3>
         <select name="gu">
           <option value="">부산 전체</option>
-          <option value="해운대구" <%= "해운대구".equals(gu) ? "selected" : "" %>> 해운대구</option> <!-- 이거 수정  -->
-          <option value="수영구"<%="수영구".equals(gu) ? "selected" : "" %>>수영구</option>
-          <option value="남구"<%="남구".equals(gu) ? "selected" : "" %>>남구</option>
-          <option value="동래구"<%="동래구".equals(gu) ? "selected" : "" %>>동래구</option>
-          <option value="부산진구"<%="부산진구".equals(gu) ? "selected" : "" %>>부산진구</option>
-          <option value="연제구"<%="연제구".equals(gu) ? "selected" : "" %>>연제구</option>
-          <option value="금정구"<%="금정구".equals(gu) ? "selected" : "" %>>금정구</option>
-          <option value="북구"<%="북구".equals(gu) ? "selected" : "" %>>북구</option>
-          <option value="사상구"<%="사상구".equals(gu) ? "selected" : "" %>>사상구</option>
-          <option value="사하구"<%="사하구".equals(gu) ? "selected" : "" %>>사하구</option>
-          <option value="강서구"<%="강서구".equals(gu) ? "selected" : "" %>>강서구</option>
-          <option value="영도구"<%="영도구".equals(gu) ? "selected" : "" %>>영도구</option>
-          <option value="중구"<%="중구".equals(gu) ? "selected" : "" %>>중구</option>
-          <option value="동구"<%="동구".equals(gu) ? "selected" : "" %>>동구</option>
-          <option value="서구"<%="서구".equals(gu) ? "selected" : "" %>>서구</option>
-          <option value="기장군"<%="기장군".equals(gu) ? "selected" : "" %>>기장군</option>
+          <option value="해운대구" <%="해운대구".equals(gu) ? "selected" : ""%>>해운대구</option>
+          <option value="수영구" <%="수영구".equals(gu) ? "selected" : ""%>>수영구</option>
+          <option value="남구" <%="남구".equals(gu) ? "selected" : ""%>>남구</option>
+          <option value="동래구" <%="동래구".equals(gu) ? "selected" : ""%>>동래구</option>
+          <option value="부산진구" <%="부산진구".equals(gu) ? "selected" : ""%>>부산진구</option>
+          <option value="연제구" <%="연제구".equals(gu) ? "selected" : ""%>>연제구</option>
+          <option value="금정구" <%="금정구".equals(gu) ? "selected" : ""%>>금정구</option>
+          <option value="북구" <%="북구".equals(gu) ? "selected" : ""%>>북구</option>
+          <option value="사상구" <%="사상구".equals(gu) ? "selected" : ""%>>사상구</option>
+          <option value="사하구" <%="사하구".equals(gu) ? "selected" : ""%>>사하구</option>
+          <option value="강서구" <%="강서구".equals(gu) ? "selected" : ""%>>강서구</option>
+          <option value="영도구" <%="영도구".equals(gu) ? "selected" : ""%>>영도구</option>
+          <option value="중구" <%="중구".equals(gu) ? "selected" : ""%>>중구</option>
+          <option value="동구" <%="동구".equals(gu) ? "selected" : ""%>>동구</option>
+          <option value="서구" <%="서구".equals(gu) ? "selected" : ""%>>서구</option>
+          <option value="기장군" <%="기장군".equals(gu) ? "selected" : ""%>>기장군</option>
         </select>
       </div>
 
       <div class="fgroup">
+        <!-- 기관 유형별 체크 상태는 위에서 계산한 값을 사용해 검색 후에도 유지한다. -->
         <h3>기관 유형</h3>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="PUBLIC" checked>공공기관</label>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="BRANCH" checked>공단 지정 사업소</label>
-        <label class="fcheck"><input type="checkbox" name="agency_type" value="RENTAL" checked>일반 렌탈 업체</label>
+        <label class="fcheck">
+          <input type="checkbox" name="agency_type" value="PUBLIC"
+              <%=publicChecked ? "checked" : ""%>>
+          공공기관
+        </label>
+        <label class="fcheck">
+          <input type="checkbox" name="agency_type" value="BRANCH"
+              <%=branchChecked ? "checked" : ""%>>
+          공단 지정 사업소
+        </label>
+        <label class="fcheck">
+          <input type="checkbox" name="agency_type" value="RENTAL"
+              <%=rentalChecked ? "checked" : ""%>>
+          일반 렌탈 업체
+        </label>
       </div>
 
       <div class="fgroup">
+        <!-- 체크하면 대여 가능한 실물이 있는 기관만, 해제하면 전체 기관을 조회한다. -->
         <h3>대여 조건</h3>
-        <label class="fcheck"><input type="checkbox" name="available_only" value="Y" checked>지금 대여 가능한 곳만</label>
-        <label class="fcheck"><input type="checkbox" name="benefit_only" value="Y">장기요양 급여 적용</label>
+        <label class="fcheck">
+          <input type="checkbox" name="available_only" value="Y"
+              <%=availableOnly ? "checked" : ""%>>
+          지금 대여 가능한 곳만
+        </label>
+        <input type="hidden" name="available_only" value="N">
       </div>
     </div>
   </form>
 
   <!-- ── 결과 ── -->
+  <!-- 검색 조건에 해당하는 기관 결과와 페이지 이동 영역 -->
   <div class="result-col">
 
     <div class="result-head">
-      <h2><%= "".equals(gu) ? "부산 전체" : gu %><%= "".equals(keyword) ? "" : " · " + keyword %> <b><%= vlist.size() %>곳</b></h2>
-      <select class="sort" name="sort" form="filterForm" onchange="document.getElementById('filterForm').submit()">
-        <option value="available" <%= "available".equals(sort) ? "selected" : "" %>>대여 가능 수량순</option>
-        <option value="fee"       <%= "fee".equals(sort)       ? "selected" : "" %>>최저 대여료순</option>
+      <!-- 현재 적용된 지역·검색어와 전체 검색 결과 개수를 표시한다. -->
+      <h2><%="".equals(gu) ? "부산 전체" : gu%><%="".equals(keyword) ? "" : " · " + keyword%>
+        <b><%=totalCount%>곳</b>
+      </h2>
+      <select class="sort" disabled>
+        <option>대여 가능 수량순</option>
+        <option>최저 대여료순</option>
       </select>
     </div>
 
-    <!-- SCH-04 대여처 우선 안내 -->
+    <!-- SCH-04 대여처 안내 영역 -->
     <div class="notice-line">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.4"/>
       </svg>
-      장기요양등급 보유로 등록되어 있어 <b>급여 적용 기관</b>을 먼저 보여드리고 있어요.
+      <%
+      // availableOnly 값에 따라 사용자에게 현재 검색 범위를 안내한다.
+      if (availableOnly) {
+      %>
+        지금 대여 가능한 실물을 보유한 기관을 보여드리고 있어요.
+      <%
+      } else {
+      %>
+        현재 선택한 조건에 맞는 전체 기관을 보여드리고 있어요.
+      <%
+      }
+      %>
     </div>
-	
-	<%
-	for(int i = 0; i < vlist.size(); i++){
-		SearchBean bean = vlist.get(i);
-	%>
-	
-	<a class = "agency" 
-		  href ="agencyDetail.jsp?agency_no=<%=bean.getAgencyNo()%>">
-	 <div class="body">
-	
-	        <div class="line1">
-	            <h3><%=bean.getAgencyName()%></h3>
-	            <%
-	            if("PUBLIC".equals(bean.getAgencyType())){
-	            %>
-	            	<span class = "tagmini t-public">공공기관</span>
-	            <% 
-	            } else if ("BRANCH".equals(bean.getAgencyType())){
-	            %>
-	            	<span class = "tagmini t- branch">공단 지정</span>
-	            <%} else if ("RENTAL".equals(bean.getAgencyType())){%>
-	            	<span class = "tagmini t-rental">일반 업체</span>
-	            <%}%>
-	            
-	            <%
-	            if("Y".equals(bean.getBenefitYn())) {
-	            %>
-					<span class = "tagmini t-benefit">급여 적용</span>
-				<%} %>	            
-	            
-	        </div>
-	
-	        <div class="addr">
-	            <%=bean.getAddress()%>
-	        </div>
-	
-	        <div class="stat">
-	            <span>
-	                대여 가능
-	                <b><%=bean.getAvailableCnt()%>대</b>
-	                / 보유 <%=bean.getTotalCnt()%>대
-	            </span>
-	        </div>
-	
-	    </div>
-	
-	    <div class="right">
-	        <div class="fee">
-	            <small>최저 대여료</small>
-	            월 <%=String.format("%,d", bean.getMinFee())%>원
-	        </div>
-	
-	        <span class="go">상세 보기 ›</span>
-	    </div>
-	</a>
-	<% } %>
 
-<%  if (vlist.size() == 0) { %>
-    <%-- 결과가 없을 때 무엇을 풀면 되는지 알려 준다 (SCH-01) --%>
-    <div class="empty">
-      <p>조건에 맞는 기관이 없어요.</p>
-      <span>지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.</span>
+    <%
+    // 조회된 기관 목록을 하나씩 출력하고, 기관별 물품 집계 정보를 함께 표시한다.
+    for (int i = 0; i < vlist.size(); i++) {
+      AgencyBean agency = vlist.get(i);
+      // 기관의 대여 가능 수량, 전체 보유 수량, 최저 대여료를 각각 조회한다.
+      int availableCount = mgr.getAvailableCount(agency.getAgencyNo());
+      int totalItemCount = mgr.getTotalItemCount(agency.getAgencyNo());
+      int minRentFee = mgr.getMinRentFee(agency.getAgencyNo());
+    %>
+
+    <!-- 기관 상세 페이지로 이동할 수 있도록 agency_no를 링크 파라미터로 전달한다. -->
+    <a class="agency"
+       href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%=agency.getAgencyNo()%>">
+      <div class="body">
+
+        <div class="line1">
+          <h3><%=agency.getAgencyName()%></h3>
+          <%
+          // DB에 저장된 agency_type 코드값을 사용자가 이해할 수 있는 한글 유형명으로 바꿔 표시한다.
+          if ("PUBLIC".equals(agency.getAgencyType())) {
+          %>
+            <span class="tagmini t-public">공공기관</span>
+          <%
+          } else if ("BRANCH".equals(agency.getAgencyType())) {
+          %>
+            <span class="tagmini t-branch">공단 지정</span>
+          <%
+          } else if ("RENTAL".equals(agency.getAgencyType())) {
+          %>
+            <span class="tagmini t-rental">일반 업체</span>
+          <%
+          }
+          %>
+        </div>
+
+        <div class="addr">
+          <%=agency.getAddr1() == null ? "" : agency.getAddr1()%>
+          <%=agency.getAddr2() == null ? "" : agency.getAddr2()%>
+        </div>
+
+        <div class="stat">
+          <span>
+            대여 가능 <b><%=availableCount%>대</b>
+            / 보유 <%=totalItemCount%>대
+          </span>
+        </div>
+
+      </div>
+
+      <div class="right">
+        <div class="fee">
+          <small>최저 대여료</small>
+          월 <%=String.format("%,d", minRentFee)%>원
+        </div>
+
+        <span class="go">상세 보기 ›</span>
+      </div>
+    </a>
+    <%
+    }
+    %>
+
+    <%
+    // 전체 페이지 수에 따라 현재 페이지, 이전·다음 페이지와 검색 조건을 유지한 링크를 만든다.
+    if (totalPage > 1) {
+      String pageParam =
+          "&keyword=" + java.net.URLEncoder.encode(keyword, "UTF-8")
+          + "&category=" + java.net.URLEncoder.encode(category, "UTF-8")
+          + "&gu=" + java.net.URLEncoder.encode(gu, "UTF-8")
+          + "&available_only=" + (availableOnly ? "Y" : "N");
+
+      if (agencyType != null) {
+        for (int i = 0; i < agencyType.length; i++) {
+          pageParam += "&agency_type="
+              + java.net.URLEncoder.encode(agencyType[i], "UTF-8");
+        }
+      }
+    %>
+
+    <div class="pager">
+      <%
+      if (nowPage > 1) {
+      %>
+        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>">&lt; 이전</a>
+      <%
+      }
+
+      for (int i = 1; i <= totalPage; i++) {
+        if (i == nowPage) {
+      %>
+          <strong><%=i%></strong>
+        <%
+        } else {
+        %>
+          <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
+        <%
+        }
+      }
+
+      if (nowPage < totalPage) {
+      %>
+        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage + 1%><%=pageParam%>">다음 &gt;</a>
+      <%
+      }
+      %>
     </div>
-<%  } %>
+
+    <%
+    }
+    %>
+
+    <%
+    if (vlist.size() == 0) {
+    %>
+      <%-- 결과가 없을 때 무엇을 풀면 되는지 알려 준다 (SCH-01) --%>
+      <div class="empty">
+        <p>조건에 맞는 기관이 없어요.</p>
+        <span>지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.</span>
+      </div>
+    <%
+    }
+    %>
   </div>
 </main>
 
 <script>
 /* 필터를 바꾸면 바로 다시 검색 — JSP에서는 submit 으로 재조회 */
 document.querySelectorAll('#filterForm select, #filterForm input').forEach(function(el){
-  el.addEventListener('change', function(){ /* filterForm.submit(); */ });
+  el.addEventListener('change', function(){ filterForm.submit(); });
 });
 document.getElementById('resetBtn').addEventListener('click', function(){
-  document.getElementById('filterForm').reset();
+  window.location.href = '<%=request.getContextPath()%>/share/search.jsp';
 });
 </script>
 

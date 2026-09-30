@@ -146,7 +146,12 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
            else                          out.print("보호자");
            if (me.getGu() != null && !"".equals(me.getGu())) out.print(" · " + me.getGu());
          %></div>
+         <!-- 돌봄상세 볼려고 돌봄이 일때만 넣어놨음. 나중에 수정해야함 -->
+     <% if ("CAREGIVER".equals(me.getMemberType())) { %>
+      <a class="btn btn-ghost btn-sm" style="width:100%" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= me.getMemberId() %>"> 내 돌봄 프로필 보기</a>
+	<% } else { %>
       <a class="btn btn-ghost btn-sm" style="width:100%" href="?tab=profile">돌봄 프로필 정하기</a>
+	<% } %>
     </div>
     <div class="snav">
       <a class="<%= "request".equals(tab)?"on":"" %>" href="?tab=request">내 요청서 <b><%= reqs.size() %></b></a>
@@ -494,11 +499,12 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="nonebox">아직 쓰신 글이 없습니다.<br>
       <a href="<%=request.getContextPath()%>/community/write.jsp" style="color:var(--mint-dark)">첫 글 쓰기</a></div>
 <%   }
+     /* 분류 이름은 board_category 표에서 한 번에 읽어 둔다 (줄마다 조회하지 않는다) */
+     HashMap<String, String> catMap = bMgr.getCategoryMap();
      for (int i = 0; i < posts.size(); i++) {
          BoardBean b = posts.get(i);
          String c = b.getCategory();
-         String cName = "QNA".equals(c) ? "질문" : "STORY".equals(c) ? "겪은 이야기"
-                      : "INFO".equals(c) ? "정보" : "REVIEW".equals(c) ? "물품 후기" : c;
+         String cName = (catMap.get(c) != null) ? catMap.get(c) : c;
          boolean hidden = "HIDDEN".equals(b.getStatus());
 %>
     <div class="mrow">

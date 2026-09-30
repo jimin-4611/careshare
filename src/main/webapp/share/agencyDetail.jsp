@@ -1,6 +1,9 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="java.util.Vector" %>
+<%@ page import="careshare.share.ProductBean" %>
+<%@ page import="careshare.share.ProductMgr" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
    기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer
@@ -8,7 +11,22 @@
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
 int agencyNo = 0;
-try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {}
+try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
+AgencyMgr agencyMgr = new AgencyMgr();
+AgencyBean agency = agencyMgr.getAgency(agencyNo);
+
+if (agency == null) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
+ProductMgr productMgr = new ProductMgr();
+Vector<ProductBean> productList = productMgr.getProductList(agencyNo);
+
 /* TODO (쉐어 ①)
    AgencyMgr mgr = new AgencyMgr();
    AgencyBean a = mgr.getAgency(agencyNo);
@@ -75,11 +93,22 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="a-top">
       <div class="ph">기관 사진</div>
       <div class="tx">
-        <h1>해운대복지용구센터 <span class="badge b-mint">승인</span></h1>
-        <div class="sub2">
-          부산광역시 해운대구 좌동순환로 123 1층<br>
-          051-000-0000 · 월~금 09:00 ~ 18:00
-        </div>
+       <h1>
+			<%=agency.getAgencyName()%>
+			<span class="badge b-mint">승인</span>
+		</h1>
+       <div class="sub2">
+			<%=agency.getAddr1()%>
+			<%
+			if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
+			%>
+				<%=agency.getAddr2()%>
+			<%
+			}
+			%>
+			<br>
+			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
+		</div>
         <div class="mt">
           <div><b class="star">4.8</b>평균 평점</div>
           <div><b>36</b>후기</div>
@@ -103,8 +132,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>기관 소개</h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
-        해운대구에서 10년째 복지용구를 다루고 있습니다. 휠체어와 전동침대가 가장 많고,
-        설치가 필요한 품목은 기사가 방문해 설치해 드립니다.
+        <%=agency.getIntro() %>>
       </p>
     </div>
 
@@ -158,9 +186,23 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <h3>찾아오시는 길</h3>
       <div class="map">지도 자리</div>
       <dl class="dl" style="grid-template-columns:62px 1fr;font-size:13px">
-        <dt>주소</dt><dd>해운대구 좌동순환로 123 1층</dd>
-        <dt>전화</dt><dd>051-000-0000</dd>
-        <dt>운영</dt><dd>월~금 09:00 ~ 18:00<br>토·일 휴무</dd>
+       <dt>주소</dt>
+			<dd>
+				<%=agency.getAddr1()%>
+				<%
+				if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
+				%>
+					<%=agency.getAddr2()%>
+				<%
+				}
+				%>
+			</dd>
+			
+			<dt>전화</dt>
+			<dd><%=agency.getPhone()%></dd>
+			
+			<dt>운영</dt>
+			<dd><%=agency.getOpenTime()%></dd>
       </dl>
     </div>
     <div class="act">

@@ -26,12 +26,12 @@ if (loginId != null) mine = mgr.listForMember(loginId, 5);
 boolean custom = (mine.size() > 0);
 if (!custom) mine = mgr.listRecent(5);
 
-String[] CAT      = { "QNA", "STORY", "INFO", "REVIEW" };
-String[] CAT_NAME = { "질문", "겪은 이야기", "정보", "물품 후기" };
-String[] CAT_DESC = { "돌봄이나 복지용구에 대해<br>궁금한 것을 물어보세요",
-                      "돌봄을 하면서 알게 된 것을<br>나눠 주세요",
-                      "제도, 지원금, 기관 정보를<br>모아 둡니다",
-                      "복지용구를 실제로 써 보신<br>이야기입니다" };
+/* 게시글 분류 — board_category 표에서 읽는다. 화면에 글자를 박아 두지 않는다.
+   이름을 고치거나 분류를 늘리고 줄일 때 표 한 줄만 바꾸면 여기가 따라 바뀐다. */
+Vector<BoardCategoryBean> catList = mgr.getCategoryList();
+
+/* 아래에서 세 번 붙이는 boardRows.jspf 가 줄마다 분류 이름을 찾는 데 쓴다 */
+request.setAttribute("catMap", mgr.getCategoryMap());
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -92,9 +92,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
 <main>
   <div class="cat">
-<% for (int i = 0; i < CAT.length; i++) { %>
-    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=<%= CAT[i] %>">
-      <h3><%= CAT_NAME[i] %></h3><p><%= CAT_DESC[i] %></p><div class="n">글 <%= mgr.countCategory(CAT[i]) %></div></a>
+<% for (int i = 0; i < catList.size(); i++) {
+       BoardCategoryBean bc = catList.get(i); %>
+    <a class="cc" href="<%=request.getContextPath()%>/community/list.jsp?cat=<%= bc.getCategory() %>">
+      <h3><%= bc.getCatName() %></h3><p><%= bc.getCatDesc() %></p><div class="n">글 <%= mgr.countCategory(bc.getCategory()) %></div></a>
 <% } %>
   </div>
 
