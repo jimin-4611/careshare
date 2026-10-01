@@ -16,6 +16,23 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
    ProductBean p = mgr.getProduct(productNo);
    int able = mgr.countAble(productNo);          // 지금 빌릴 수 있는 대수
    MemberBean me = mgr.getMember(idKey);         // 연락처·주소 기본값 */
+   
+ ItemMgr itemMgr = new ItemMgr();
+ AgencyMgr agencyMgr = new AgencyMgr();
+
+ ProductBean product = itemMgr.getProduct(productNo);
+
+ AgencyBean agency = null;
+ int able = 0;
+
+ if (product != null) {
+     agency = agencyMgr.getAgency(product.getAgencyNo());
+
+     int[] itemCount = itemMgr.getItemCount(productNo);
+     able = itemCount[1];
+   }
+   
+   
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -57,7 +74,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="fcol">
     <div class="warn">
       신청하신다고 바로 빌려지는 것은 아닙니다. 기관이 승인하면서 실물 1대를 배정합니다.
-      지금 빌릴 수 있는 것은 <b>3대</b>입니다.
+      지금 빌릴 수 있는 것은 <b><%=able%>개</b>입니다.
     </div>
 
     <div class="form-sec">
@@ -65,16 +82,16 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       <p class="sh">기본 1개월입니다. 반납일 전에 연장하실 수 있습니다.</p>
       <div class="field">
         <div class="seg">
-          <label><input type="radio" name="period" value="1" checked><span>1개월</span></label>
-          <label><input type="radio" name="period" value="3"><span>3개월</span></label>
-          <label><input type="radio" name="period" value="6"><span>6개월</span></label>
+          <label><input type="radio" name="period" value="30" checked><span>1개월</span></label>
+          <label><input type="radio" name="period" value="90"><span>3개월</span></label>
+          <label><input type="radio" name="period" value="180"><span>6개월</span></label>
         </div>
       </div>
       <div class="row" style="margin-top:14px">
         <div class="field"><label>받고 싶은 날<span class="req">*</span></label>
           <input type="date" name="start_date"></div>
         <div class="field"><label>반납 예정일</label>
-          <input type="date" name="end_date" readonly style="background:#f6f9f8"></div>
+          <input type="date" name="due_date" readonly style="background:#f6f9f8"></div>
       </div>
     </div>
 
@@ -88,29 +105,103 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       </div>
     </div>
 
-    <div class="form-sec">
-      <h2>받는 분</h2>
-      <p class="sh">회원 정보에서 가져왔습니다. 다르면 고쳐 주세요.</p>
-      <div class="row">
-        <div class="field"><label>이름<span class="req">*</span></label><input type="text" name="recv_name" value="이철수"></div>
-        <div class="field"><label>연락처<span class="req">*</span></label><input type="text" name="recv_phone" value="010-1234-5678"></div>
-      </div>
-      <div class="field" style="margin-top:14px">
-        <label>받을 주소</label>
-        <input type="text" name="recv_addr" value="부산광역시 해운대구 좌동순환로 123, 4동 502호">
-      </div>
+  <div class="form-sec" id="visitInfo">
+  <h2>받는 분</h2>
+  <p class="sh">기관 방문 시 사용할 정보를 입력해 주세요.</p>
+
+  <div class="row">
+    <div class="field">
+      <label>이름<span class="req">*</span></label>
+      <input type="text" name="user_name">
     </div>
 
+    <div class="field">
+      <label>연락처<span class="req">*</span></label>
+      <input type="text" name="user_phone">
+    </div>
+  </div>
+
+  <div class="field" style="margin-top:14px">
+    <label>신청자와의 관계</label>
+    <select name="user_relation">
+      <option value="">선택해 주세요</option>
+      <option value="SELF">본인</option>
+      <option value="PARENT">부모</option>
+      <option value="CHILD">자녀</option>
+      <option value="SPOUSE">배우자</option>
+      <option value="ETC">기타</option>
+    </select>
+  </div>
+
+  <div class="field" style="margin-top:14px">
+    <label>방문 장소</label>
+    <div class="notice-line">
+      	<%
+		if (agency != null) {
+		%>
+		  <%=agency.getAgencyName()%><br>
+		  <%=agency.getAddr1()%>
+		  <% if (agency.getAddr2() != null) { %>
+		    <%=agency.getAddr2()%>
+		  <% } %>
+		<%
+		}
+		%>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <div class="field">
+      <label>방문 날짜<span class="req">*</span></label>
+      <input type="date" name="visit_date">
+    </div>
+
+    <div class="field">
+      <label>방문 시간<span class="req">*</span></label>
+      <input type="time" name="visit_time">
+    </div>
+  </div>
+</div>
+
+<div class="form-sec" id="deliveryInfo" style="display:none">
+  <h2>받는 분</h2>
+  <p class="sh">회원 정보에서 가져왔습니다. 다르면 고쳐 주세요.</p>
+
+  <div class="row">
+    <div class="field">
+      <label>이름<span class="req">*</span></label>
+      <input type="text" name="recv_name">
+    </div>
+
+    <div class="field">
+      <label>연락처<span class="req">*</span></label>
+      <input type="text" name="recv_phone">
+    </div>
+  </div>
+
+  <div class="field" style="margin-top:14px">
+    <label>받을 주소</label>
+    <input type="text" name="recv_addr"> <!-- 여기에 주소 추가하는 것도 넣어야겠네  -->
+  </div>
+</div>
+
+    
     <div class="form-sec">
       <h2>쓰실 분과 상황</h2>
-      <p class="sh">기관이 맞는 물품인지 확인하는 데 씁니다.</p>
-      <div class="row">
+      <p class="sh">기관에 전달할 내용이 있다면 입력해주세요.</p>
+      <div class="row"> <!-- user_age/user_weight는 db 컬럼에 없어서 추가해야할거 같음  -->
         <div class="field"><label>쓰실 분 연세</label><input type="number" name="user_age" min="0" max="120" placeholder="예 : 78"></div>
         <div class="field"><label>몸무게 (kg)</label><input type="number" name="user_weight" min="0" max="200" placeholder="예 : 58"></div>
       </div>
       <div class="field" style="margin-top:14px">
-        <label>하실 말씀</label>
-        <textarea name="memo" rows="4" placeholder="예 : 3층인데 엘리베이터가 없습니다. 설치가 가능할까요?"></textarea>
+        <label>요청 사항</label>
+        <textarea name="request_memo" rows="4" placeholder="예 : 3층인데 엘리베이터가 없습니다. 설치가 가능할까요?"></textarea>
+     	<div class="field" style="margin-top:14px">
+		  <label>
+		    <input type="checkbox" name="grade_agree_yn" value="Y">
+		    장기요양등급 정보를 기관에 전달하는 데 동의합니다.
+		  </label>
+		</div>
       </div>
     </div>
   </div>
@@ -118,16 +209,18 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="scol">
     <div class="ordbox">
       <div class="im">물품 사진</div>
-      <h3>수동 휠체어</h3>
-      <div class="ag">해운대복지용구센터 · 이동 보조</div>
+      <h3><%=product != null ? product.getItemName() : "" %></h3>
+      <div class="ag">
+		  <%=agency != null ? agency.getAgencyName() : ""%>
+		</div>
       <dl>
-        <dt>대여료 (1개월)</dt><dd>30,000원</dd>
+        <dt>대여료 (1개월)</dt><dd><%=product != null ? String.format("%,d", product.getRentFee()) : "0" %>원</dd>
         <dt>보증금</dt><dd>50,000원</dd>
         <dt>배송비</dt><dd>0원</dd>
       </dl>
       <div class="tot"><span>합계</span><b>80,000원</b></div>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
-        보증금은 물품을 돌려주시면 돌려드립니다. 결제는 기관에서 직접 합니다.
+        보증금은 물품 반환 시 돌려드립니다. 결제는 기관에서 직접 합니다.
       </p>
     </div>
   </div>
@@ -145,16 +238,63 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 <script>
 /* 대여 기간과 시작일로 반납 예정일을 계산해 보여 준다.
    실제 저장값은 서버에서 다시 계산한다(화면 값을 믿지 않는다). */
-function calcEnd(){
-  var s = document.querySelector('[name=start_date]').value;
-  var m = +document.querySelector('[name=period]:checked').value;
-  if (!s) return;
-  var d = new Date(s);
-  d.setMonth(d.getMonth() + m);
-  document.querySelector('[name=end_date]').value = d.toISOString().slice(0,10);
-}
+function calcEnd(){ 
+	  var s = document.querySelector('[name=start_date]').value;
+	  var days = +document.querySelector('[name=period]:checked').value;
+
+	  if (!s) return;
+
+	  var d = new Date(s);
+	  d.setDate(d.getDate() + days);
+
+	  document.querySelector('[name=due_date]').value =
+	    d.toISOString().slice(0, 10);
+	}
+	
+	
 document.querySelector('[name=start_date]').addEventListener('change', calcEnd);
-document.querySelectorAll('[name=period]').forEach(function(r){ r.addEventListener('change', calcEnd); });
+
+document.querySelectorAll('[name=period]').forEach(function(r){
+  r.addEventListener('change', calcEnd);
+});
+
+document.querySelectorAll('[name=get_type]').forEach(function(r){
+	  r.addEventListener('change', changeGetType);
+	});
+	
+changeGetType();
+	
+	function changeGetType() {
+		  var type = document.querySelector('[name=get_type]:checked').value;
+		  
+		  var userName = document.querySelector('[name=user_name]');
+		  var userPhone = document.querySelector('[name=user_phone]');
+		  
+		  var visitInfo = document.getElementById('visitInfo');
+		  var deliveryInfo = document.getElementById('deliveryInfo');
+
+		  var visitDate = document.querySelector('[name=visit_date]');
+		  var visitTime = document.querySelector('[name=visit_time]');
+
+		  if (type == 'VISIT') {
+		    visitInfo.style.display = 'block';
+		    deliveryInfo.style.display = 'none';
+
+		    visitDate.required = true;
+		    visitTime.required = true;
+		    userName.required = true;
+		    userPhone.required = true;
+		    
+		  } else {
+		    visitInfo.style.display = 'none';
+		    deliveryInfo.style.display = 'block';
+		    userName.required = false;
+		    userPhone.required = false;
+
+		    visitDate.required = false;
+		    visitTime.required = false;
+		  }
+		}	
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

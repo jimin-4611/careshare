@@ -335,4 +335,47 @@ public class ItemMgr {
 			pool.freeConnection(con, pstmt);
 		}
 	}
+
+	/* ── 아래는 쉐어① 이 만든 것. 대여 신청 화면(화면 12)이 쓴다 ── */
+	/* 제품 번호로 제품 정보를 조회한다.*/
+	public ProductBean getProduct(int productNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    ProductBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select * from product where product_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new ProductBean();
+
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setAgencyNo(rs.getInt("agency_no"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setItemName(rs.getString("item_name"));
+	            bean.setMaker(rs.getString("maker"));
+	            bean.setModelName(rs.getString("model_name"));
+	            bean.setSpec(rs.getString("spec"));
+	            bean.setRentFee(rs.getInt("rent_fee"));
+	            bean.setMaxDays(rs.getInt("max_days"));
+	            bean.setBenefitYn(rs.getString("benefit_yn"));
+	            bean.setAvgSatisfaction(rs.getDouble("avg_satisfaction"));
+	            bean.setRentalCount(rs.getInt("rental_count"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+
+	    return bean;
+	}
 }
