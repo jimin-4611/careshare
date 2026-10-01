@@ -17,7 +17,15 @@ String ctx = request.getContextPath();
 
 String memberId = (String) session.getAttribute("idKey");
 if (memberId == null) {
-	response.sendRedirect(ctx + "/member/login.jsp");
+	/* 이 파일은 폼(POST)으로 받은 값으로 일하므로 로그인 뒤에는 돌보미 프로필로 돌아간다 (MEM-04).
+	   아이디는 글자·숫자·밑줄일 때만 붙인다 */
+	String bid = request.getParameter("id");
+	String bno = request.getParameter("request_no");           // 고른 요청서도 그대로 이어지게 한다 (숫자만)
+	String back = "/care/home.jsp";
+	if (bid != null && bid.matches("[A-Za-z0-9_]+")) {
+		back = "/care/caregiverProfile.jsp?id=" + bid + ((bno != null && bno.matches("[0-9]+")) ? "&request_no=" + bno : "");
+	}
+	response.sendRedirect(ctx + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
 if (!"USER".equals((String) session.getAttribute("typeKey"))) {

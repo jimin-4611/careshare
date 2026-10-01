@@ -21,7 +21,14 @@ request.setAttribute("title", "구직 공고");
 
 String myId = (String) session.getAttribute("idKey");
 if (myId == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	if (myId == null) {
+	      String back = "/care/jobPost.jsp";
+	      String pno  = request.getParameter("post_no");
+	      if (pno != null && pno.matches("[0-9]+")) back += "?post_no=" + pno;
+	      response.sendRedirect(request.getContextPath()
+	          + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
+	      return;
+	  }
 	return;
 }
 if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {

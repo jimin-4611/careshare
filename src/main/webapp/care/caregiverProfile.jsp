@@ -369,7 +369,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 쓰고 문의하기</a>
       <p class="hide-note">문의는 모집 중인 요청서가 있어야 시작할 수 있습니다.</p>
 <% } else if (myId == null) { %>
-      <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp">로그인하고 문의하기</a>
+      <%-- 로그인한 뒤 이 프로필로 돌아온다 (MEM-04) --%>
+      <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp?url=<%=URLEncoder.encode("/care/caregiverProfile.jsp?id=" + cgvId + ((reqNo != null && reqNo.matches("[0-9]+")) ? "&request_no=" + reqNo : ""), "UTF-8")%>">로그인하고 문의하기</a>
 <% } else if (!self) { %>
       <p class="hide-note" style="margin-top:0">문의와 돌봄 요청은 이용자 회원만 보낼 수 있습니다.</p>
 <% } %>

@@ -29,7 +29,12 @@ request.setAttribute("title", "돌보미 마이페이지");
 
 String myId = (String) session.getAttribute("idKey");
 if (myId == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	/* 로그인한 뒤 이 화면으로 돌아오게 한다 (MEM-04). tab 은 정해진 값일 때만 붙인다 */
+	String back = "/care/caregiverMypage.jsp";
+	String btab = request.getParameter("tab");
+	if (btab != null && btab.matches("link|wait|done|post|review")) back += "?tab=" + btab;
+	response.sendRedirect(request.getContextPath()
+	    + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
 if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {
