@@ -41,7 +41,12 @@ request.setAttribute("title", "열린 요청서");
 
 String myId = (String) session.getAttribute("idKey");
 if (myId == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	/* 로그인한 뒤 이 화면으로 돌아오게 한다 (MEM-04). tag 는 코드 모양일 때만 붙인다 */
+	String back = "/care/requestList.jsp";
+	String btag = request.getParameter("tag");
+	if (btag != null && btag.matches("[A-Za-z0-9_]+")) back += "?tag=" + btag;
+	response.sendRedirect(request.getContextPath()
+	    + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
 if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {
@@ -73,7 +78,7 @@ String fitId  = "Y".equals(fit) ? myId : null;
 String fitDay = (me == null) ? null : me.getDayBit();
 
 RequestMgr mgr = new RequestMgr();
-int total     = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay);
+int total     = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay, myId);
 int totalPage = Math.max(1, (total + PER - 1) / PER);
 if (nowPage < 1) nowPage = 1;
 if (nowPage > totalPage) nowPage = totalPage;
