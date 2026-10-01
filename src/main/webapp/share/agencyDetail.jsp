@@ -31,9 +31,11 @@ try {
 }
 
 String loginType = (String) session.getAttribute("typeKey");
+String loginId = (String) session.getAttribute("idKey");
 
 AgencyMgr agencyMgr = new AgencyMgr();
 AgencyBean agency = agencyMgr.getAgency(agencyNo);
+ReturnAlertMgr returnAlertMgr = new ReturnAlertMgr();
 
 if (agency == null) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
@@ -167,7 +169,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개</span></h2>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개 (※ 현재 대여 중인 실물이 있는 제품만 반납 알림을 신청할 수 있습니다.)</span></h2>
 
 	<div class="pgrid">
 		<%
@@ -180,70 +182,137 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 		} else {
 			for (int i = 0; i < productList.size(); i++) {
 				ProductBean product = productList.get(i);
+				
 			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
+			boolean hasRentedItem = itemMgr.hasRentedItem(product.getProductNo());
+
+			boolean hasReturnAlert = false;
+
+			if ("USER".equals(loginType) && loginId != null) {
+				hasReturnAlert = returnAlertMgr.hasAlert(
+					product.getProductNo(),
+					loginId
+				);
+			}
 		%>
 		
-			
 		<%
-		if (itemCount[1] > 0) {
-		%>
-		
-		<a class="card pcard"
-		   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
-		
+if (itemCount[1] > 0) {
+%>
+
+	<a class="card pcard"
+	   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
+
+<%
+} else {
+%>
+
+	<div class="card pcard">
+
+<%
+}
+%>
+
+	<div class="im">물품 사진</div>
+
+	<h4><%=product.getItemName()%></h4>
+
+	<div class="ct">
+		<%=product.getMaker()%>
+
 		<%
-		} else {
+		if (product.getModelName() != null
+				&& !product.getModelName().equals("")) {
 		%>
-		
-		<div class="card pcard">
-		
+			· <%=product.getModelName()%>
 		<%
 		}
 		%>
-				<div class="im">물품 사진</div>
-		
-				<h4><%=product.getItemName()%></h4>
-		
-				<div class="ct">
-					<%=product.getMaker()%>
-					<%
-					if (product.getModelName() != null
-							&& !product.getModelName().equals("")) {
-					%>
-						· <%=product.getModelName()%>
-					<%
-					}
-					%>
-				</div>
-				
-				<div class="pcard-info">
-					<div class="pcard-line">
-						전체 <b><%=itemCount[0]%>개</b> · 대여 가능
-						<b class="available-count"><%=itemCount[1]%>개</b>
-					</div>
+	</div>
 
-					<div class="pcard-line">
-						평균 만족도 <b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
-						· 누적 대여 <b><%=product.getRentalCount()%>회</b>
-					</div>
+	<div class="pcard-info">
 
-					<div class="pcard-fee">
-						월 <%=String.format("%,d", product.getRentFee())%>원
-					</div>
-				</div>
-			
-			
+		<div class="pcard-line">
+			전체 <b><%=itemCount[0]%>개</b> · 대여 가능
+			<b class="available-count"><%=itemCount[1]%>개</b>
+		</div>
+
+		<div class="pcard-line">
+			평균 만족도
+			<b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
+			· 누적 대여
+			<b><%=product.getRentalCount()%>회</b>
+		</div>
+
+		<div class="pcard-fee">
+			월 <%=String.format("%,d", product.getRentFee())%>원
+		</div>
+
+	</div>
+
+	<%
+	if ("USER".equals(loginType) && hasRentedItem) {
+	%>
+
+		<div style="margin-top:12px;">
+
 			<%
-				if (itemCount[1] > 0) {
-				%>
-					</a>
-				<%
-				} else {
-				%>
-					</div>
-				<%
-				}
-				%>
+			if (hasReturnAlert) {
+			%>
+
+				<button type="button"
+				        class="btn btn-ghost btn-sm"
+				        disabled>
+					반납 알림 신청 완료
+				</button>
+
+			<%
+			} else {
+			%>
+
+				<form method="post"
+				      action="<%=request.getContextPath()%>/share/returnAlertProc.jsp">
+
+					<input type="hidden"
+					       name="product_no"
+					       value="<%=product.getProductNo()%>">
+
+					<input type="hidden"
+					       name="agency_no"
+					       value="<%=agencyNo%>">
+
+					<button type="submit"
+					        class="btn btn-ghost btn-sm">
+						반납 알림 신청
+					</button>
+
+				</form>
+
+			<%
+			}
+			%>
+
+		</div>
+
+	<%
+	}
+	%>
+
+<%
+if (itemCount[1] > 0) {
+%>
+
+	</a>
+
+<%
+} else {
+%>
+
+	</div>
+
+<%
+}
+%>
 			
 		<%
 			}
