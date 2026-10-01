@@ -11,8 +11,17 @@
    ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
+
+String agencyNoValue = request.getParameter("agency_no");
+if (agencyNoValue == null || agencyNoValue.trim().isEmpty()) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 int agencyNo = 0;
-try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {
+try {
+	agencyNo = Integer.parseInt(agencyNoValue);
+} catch (NumberFormatException e2) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
 	return;
 }
