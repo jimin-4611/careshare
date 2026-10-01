@@ -152,6 +152,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <button type="submit" class="btn btn-ghost btn-sm"><%= "Y".equals(me.getActiveYn()) ? "쉬어가기로 바꾸기" : "다시 활동하기" %></button>
       </form>
 <% } %>
+<% if (approved) { %>
+      <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%=h(myId)%>">내 공개 프로필 보기</a>
+<% } %>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/member/caregiverJoin.jsp<%= "REJECTED".equals(appr) ? "" : "?mode=edit" %>"><%= "REJECTED".equals(appr) ? "내용 고쳐 다시 내기" : "프로필 고치기" %></a>
     </div>
     <div class="stat">

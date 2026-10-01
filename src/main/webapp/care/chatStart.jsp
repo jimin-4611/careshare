@@ -9,7 +9,8 @@
    테이블 : care_link, chat_message
    ── 요청서와 돌보미 한 쌍의 연결은 하나만 생긴다. 이미 있으면 그 대화방으로 보낸다.
    ── 한 요청서의 진행 중 연결은 최대 5개(신뢰 등급이 주의이면 3개)다.
-   ── 이용자(보호자)가 자기 모집 중 요청서로만 시작할 수 있다.
+   ── 돌보미는 보호자의 상위라 돌보미도 문의할 수 있다. 회원 유형은 보지 않고,
+      "본인의 모집 중 요청서인가"(checkInquiry)가 진짜 방어다. 자기 자신에게는 문의하지 못한다.
    ════════════════════════════════════════════════════════════════ */
 
 request.setCharacterEncoding("UTF-8");
@@ -28,10 +29,6 @@ if (memberId == null) {
 	response.sendRedirect(ctx + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
-if (!"USER".equals((String) session.getAttribute("typeKey"))) {
-	response.sendRedirect(ctx + "/care/home.jsp");
-	return;
-}
 
 String cgvId = request.getParameter("id");
 int requestNo = 0;
@@ -41,6 +38,11 @@ if (cgvId == null || "".equals(cgvId) || requestNo == 0) {
 	return;
 }
 String profile = ctx + "/care/caregiverProfile.jsp?id=" + java.net.URLEncoder.encode(cgvId, "UTF-8");
+
+if (cgvId.equals(memberId)) {                                // 자기 프로필에 자기가 문의하는 것 방지
+	response.sendRedirect(ctx + "/care/caregiverMypage.jsp");
+	return;
+}
 
 // 문의를 받을 수 있는 돌보미인지 — 승인되고 활동 중이어야 한다
 CaregiverMgr cMgr = new CaregiverMgr();

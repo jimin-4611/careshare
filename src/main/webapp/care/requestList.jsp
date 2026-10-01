@@ -78,7 +78,7 @@ String fitId  = "Y".equals(fit) ? myId : null;
 String fitDay = (me == null) ? null : me.getDayBit();
 
 RequestMgr mgr = new RequestMgr();
-int total     = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay);
+int total     = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay, myId);
 int totalPage = Math.max(1, (total + PER - 1) / PER);
 if (nowPage < 1) nowPage = 1;
 if (nowPage > totalPage) nowPage = totalPage;

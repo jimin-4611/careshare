@@ -81,8 +81,9 @@
 
 	String photo = mgr.getPhotoSrc(request.getContextPath(), cgvId);
 
-	// 문의는 이용자(보호자)가 내 모집 중 요청서로 시작한다 (MAT-06)
-	boolean canAsk = "USER".equals(myType) && "APPROVED".equals(c.getApproveStatus()) && "Y".equals(c.getActiveYn());
+	// 문의는 로그인한 회원이 내 모집 중 요청서로 시작한다 (MAT-06). 돌보미도 보호자처럼 문의할 수 있고,
+	// 자기 프로필에는 문의 버튼을 보이지 않는다
+	boolean canAsk = myId != null && !cgvId.equals(myId) && "APPROVED".equals(c.getApproveStatus()) && "Y".equals(c.getActiveYn());
 	java.util.Vector<CareRequestBean> myReqs = new java.util.Vector<CareRequestBean>();
 	if (canAsk) myReqs = new RequestMgr().listByMember(myId, "RECRUIT");
 	
@@ -371,8 +372,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <% } else if (myId == null) { %>
       <%-- 로그인한 뒤 이 프로필로 돌아온다 (MEM-04) --%>
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp?url=<%=URLEncoder.encode("/care/caregiverProfile.jsp?id=" + cgvId + ((reqNo != null && reqNo.matches("[0-9]+")) ? "&request_no=" + reqNo : ""), "UTF-8")%>">로그인하고 문의하기</a>
-<% } else if (!self) { %>
-      <p class="hide-note" style="margin-top:0">문의와 돌봄 요청은 이용자 회원만 보낼 수 있습니다.</p>
+<% } else if (self) { %>
+      <p class="hide-note" style="margin-top:0">내 공개 프로필입니다. 보호자에게는 이렇게 보입니다.</p>
+<% } else if (!"APPROVED".equals(c.getApproveStatus()) || !"Y".equals(c.getActiveYn())) { %>
+      <p class="hide-note" style="margin-top:0">지금은 문의를 받을 수 없는 돌보미입니다.</p>
 <% } %>
 <% if (canAsk) { %>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestSend.jsp?id=<%=h(cgvId)%>">돌봄 요청 보내기</a>

@@ -487,8 +487,10 @@ public class RequestMgr {
 	   ═══════════════════════════════════════════════════════════════ */
 
 	private String whereOpen(String gu, String targetType, String careType, String tagCode,
-	                         String fitId, String fitDay, java.util.List<String> params) {
+	                         String fitId, String fitDay, String exceptId, java.util.List<String> params) {
 		String w = " where r.status = 'RECRUIT' and r.offer_yn = 'Y'";
+		/* 내가 쓴 요청서는 뺀다. 돌보미도 요청서를 쓸 수 있어서, 자기 요청서에 자기가 제안하는 일을 막는다 */
+		if (exceptId != null && !"".equals(exceptId)) { w += " and r.member_id != ?"; params.add(exceptId); }
 		if (gu != null && !"".equals(gu)) { w += " and r.gu = ?"; params.add(gu); }
 		if (targetType != null && !"".equals(targetType)) { w += " and r.target_type = ?"; params.add(targetType); }
 		if (careType != null && !"".equals(careType)) { w += " and r.care_type = ?"; params.add(careType); }
@@ -514,7 +516,7 @@ public class RequestMgr {
 	}
 
 	public int countOpenSearch(String gu, String targetType, String careType, String tagCode,
-	                           String fitId, String fitDay) {
+	                           String fitId, String fitDay, String exceptId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -525,7 +527,7 @@ public class RequestMgr {
 			con = pool.getConnection();
 			java.util.List<String> params = new java.util.ArrayList<String>();
 			sql = "select count(*) from care_request r"
-			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, params);
+			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, exceptId, params);
 			pstmt = con.prepareStatement(sql);
 			for (int i = 0; i < params.size(); i++) pstmt.setString(i + 1, params.get(i));
 			rs = pstmt.executeQuery();
@@ -540,7 +542,7 @@ public class RequestMgr {
 
 	/**
 	 * 열린 요청서 한 쪽. sort : new(최신 순) / pay(금액 높은 순) / near(내 활동 지역이 먼저)
-	 * myId 는 near 정렬에서 내 활동 지역을 찾는 데 쓴다. 금액을 적지 않은 요청서는 금액 순에서 뒤로 간다.
+	 * myId 는 near 정렬에서 내 활동 지역을 찾는 데 쓰고, 내가 쓴 요청서를 목록에서 빼는 데도 쓴다. 금액을 적지 않은 요청서는 금액 순에서 뒤로 간다.
 	 */
 	public Vector<CareRequestBean> listOpenSearch(String gu, String targetType, String careType, String tagCode,
 	                                              String fitId, String fitDay, String sort, String myId,
@@ -559,7 +561,7 @@ public class RequestMgr {
 			    + "                           where o.member_id = ? and o.kind = 'REGION') then 0 else 1 end as near,"
 			    + "       (r.pay is null or r.pay = 0) as no_pay, r.pay as pay_sort, r.*"
 			    + "  from care_request r"
-			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, params);
+			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, myId, params);
 			if ("pay".equals(sort))       sql += " order by 2, 3 desc, 4 desc";
 			else if ("near".equals(sort)) sql += " order by 1, 4 desc";
 			else                          sql += " order by 4 desc";
