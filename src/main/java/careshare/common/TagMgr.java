@@ -301,6 +301,112 @@ public class TagMgr {
 		return bean;
 	}
 
+	/** 관리자가 사용·미사용 태그를 모두 확인할 때 쓰는 목록 (ADM-06). */
+	public Vector<TagBean> listAllTag() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no"
+				+ " from tag order by 7, 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setKeywords(rs.getString("keywords"));
+				bean.setUseYn(rs.getString("use_yn"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 새 태그를 등록한다. 태그 코드는 AUTO_INCREMENT가 아닌 관리 입력값이다 (ADM-06). */
+	public void insertTag(TagBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no)"
+				+ " values (?, ?, ?, ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getTagCode());
+			pstmt.setString(2, bean.getTagName());
+			pstmt.setString(3, bean.getTagKind());
+			pstmt.setString(4, bean.getTargetType());
+			pstmt.setString(5, bean.getKeywords());
+			pstmt.setString(6, bean.getUseYn());
+			pstmt.setInt(7, bean.getSortNo());
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 태그 코드는 바꾸지 않고 관리자 편집 항목만 수정한다 (ADM-06). */
+	public void updateTag(TagBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update tag set tag_name = ?, tag_kind = ?, target_type = ?, keywords = ?, sort_no = ?"
+				+ " where tag_code = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getTagName());
+			pstmt.setString(2, bean.getTagKind());
+			pstmt.setString(3, bean.getTargetType());
+			pstmt.setString(4, bean.getKeywords());
+			pstmt.setInt(5, bean.getSortNo());
+			pstmt.setString(6, bean.getTagCode());
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 태그를 삭제하지 않고 신규 선택 여부만 전환한다 (ADM-06). */
+	public void updateTagUseYn(String tagCode, String useYn) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		if (!"Y".equals(useYn) && !"N".equals(useYn)) return;
+
+		try {
+			con = pool.getConnection();
+			sql = "update tag set use_yn = ? where tag_code = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, useYn);
+			pstmt.setString(2, tagCode);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
 	/**
 	 * 상황 설명에서 상황 태그를 골라 준다 (MAT-02).
 	 *

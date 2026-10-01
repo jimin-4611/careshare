@@ -6,6 +6,9 @@ import java.sql.ResultSet;
 import java.util.Vector;
 
 import careshare.care.CaregiverBean;
+import careshare.care.JobMgr;
+import careshare.care.RecommendMgr;
+import careshare.care.RequestMgr;
 import careshare.community.BoardBean;
 import careshare.community.ReportBean;
 import careshare.share.AgencyBean;
@@ -16,7 +19,7 @@ import careshare.share.AgencyBean;
  * 화면 24 관리자
  * 기능 : ADM-01 ~ ADM-08
  *
- * 지금은 ADM-01 기관 승인 목록 조회부터 구현한다.
+ * 관리자 화면의 단계별 기능을 구현한다.
  */
 public class AdminMgr {
 
@@ -415,5 +418,89 @@ public class AdminMgr {
 			try { if (con != null) con.setAutoCommit(oldAutoCommit); } catch (Exception e2) {}
 			pool.freeConnection(con, pstmt, rs);
 		}
+	}
+
+	/**
+	 * 서버의 오늘 날짜를 기준으로 상태 일괄 갱신 (ADM-08).
+	 *
+	 * 기존 RequestMgr/JobMgr의 만료 조건을 그대로 재사용하며,
+	 * 각 SQL은 현재 상태를 조건으로 하므로 여러 번 실행해도 같은 결과를 유지한다.
+	 */
+	public void refreshStatus() {
+		updateOverdueRental();
+
+		RequestMgr requestMgr = new RequestMgr();
+		requestMgr.expireOld();
+		closeExpiredCareLink();
+
+		RecommendMgr recommendMgr = new RecommendMgr();
+		Vector<Integer> requestNos = listExpiredRequestNo();
+		for (int i = 0; i < requestNos.size(); i++) {
+			recommendMgr.deleteRecommend(requestNos.get(i).intValue());
+		}
+
+		JobMgr jobMgr = new JobMgr();
+		jobMgr.expireOld();
+	}
+
+	/** RENTED 상태이면서 반납 예정일이 지난 대여만 연체 처리한다. */
+	private void updateOverdueRental() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update rental set status = 'OVERDUE'"
+				+ " where status = 'RENTED' and due_date < curdate()";
+			pstmt = con.prepareStatement(sql);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 만료된 요청서의 진행 중(CHAT/OFFERED) 연결만 닫는다. */
+	private void closeExpiredCareLink() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update care_link set status = 'CLOSED'"
+				+ " where status in ('CHAT', 'OFFERED')"
+				+ " and request_no in (select request_no from care_request where status = 'EXPIRED')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 기존 추천 삭제 메서드에 전달할 만료 요청서 번호 조회. */
+	private Vector<Integer> listExpiredRequestNo() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<Integer> requestNos = new Vector<Integer>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select request_no from care_request where status = 'EXPIRED' order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) requestNos.addElement(Integer.valueOf(rs.getInt(1)));
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return requestNos;
 	}
 }

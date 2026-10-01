@@ -482,7 +482,11 @@ public class BoardMgr {
 			pstmt.setString(3, bean.getTitle());
 			pstmt.setString(4, bean.getContent());
 			pstmt.setString(5, bean.getGu());
-			pstmt.setInt(6, bean.getAgencyNo());
+			if (bean.getAgencyNo() > 0) {
+				pstmt.setInt(6, bean.getAgencyNo());
+			} else {
+				pstmt.setNull(6, java.sql.Types.INTEGER);
+			}
 			pstmt.executeUpdate();
 
 			rs = pstmt.getGeneratedKeys();
@@ -551,5 +555,107 @@ public class BoardMgr {
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
+	}
+	
+	// 기관별 질문 목록 조회
+	public Vector<BoardBean> listAgencyQna(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+
+			String sql = "select board_no, member_id, category, title, content, "
+					+ "status, reg_date, agency_no "
+					+ "from board "
+					+ "where category = 'QNA' "
+					+ "and agency_no = ? "
+					+ "and status != 'HIDDEN' "
+					+ "order by reg_date desc, board_no desc";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+				bean.setAgencyNo(rs.getInt("agency_no"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
+	}
+	
+	// 기관별 후기 목록 조회
+	public Vector<BoardBean> listAgencyReview(int agencyNo) {
+
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+
+			String sql =
+				"select b.board_no, b.member_id, b.category, b.title, b.content, "
+				+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
+				+ "from board b "
+				+ "join rental r on b.rental_no = r.rental_no "
+				+ "join item i on r.item_no = i.item_no "
+				+ "join product p on i.product_no = p.product_no "
+				+ "where b.category = 'REVIEW' "
+				+ "and p.agency_no = ? "
+				+ "and b.status != 'HIDDEN' "
+				+ "order by b.reg_date desc, b.board_no desc";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setSatisfaction(rs.getInt("satisfaction"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
 	}
 }
