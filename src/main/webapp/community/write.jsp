@@ -16,12 +16,43 @@ String boardNo = request.getParameter("board_no");
 boolean isEdit = (boardNo != null && !"".equals(boardNo));
 String cat = request.getParameter("cat");
 if (cat == null) cat = "QNA";
-   // if (isEdit) { BoardBean b = mgr.getBoard(...); 값 채우기 }
-   
+
+String boardTitle = "";
+String boardContent = "";
+
+BoardMgr bmgr = new BoardMgr();
+Vector<BoardCategoryBean> categoryList = bmgr.getCategoryList();
+
 TagMgr tMgr = new TagMgr();
 Vector<TagBean> sitTags = tMgr.listTag("SITUATION");
+Vector<String> selectedTags = new Vector<String>();
 %>
 <%@ include file="/inc/top.jsp" %>
+<%
+/* 수정인 경우 본인이 작성한 게시글 조회 */
+if(isEdit){
+	try{
+		int no = Integer.parseInt(boardNo);
+		
+		BoardBean bean = bmgr.getBoard(no, idKey);
+
+        if (bean == null) {
+            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+            return;
+        }
+
+        cat = bean.getCategory();
+        boardTitle = bean.getTitle();
+        boardContent = bean.getContent();
+        
+        selectedTags = bmgr.getBoardTagCodes(no);
+
+    } catch (NumberFormatException e) {
+        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+        return;
+    }
+}
+%>
 
 <style>
 main{width:840px;margin:0 auto;padding:30px 0 120px}
@@ -52,17 +83,19 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2>어떤 글인가요<span class="req">*</span></h2>
     <div class="seg">
-      <label><input type="radio" name="category" value="QNA" <%= "QNA".equals(cat)?"checked":"" %>><span>질문</span></label>
-      <label><input type="radio" name="category" value="STORY"    <%= "STORY".equals(cat)?"checked":"" %>><span>겪은 이야기</span></label>
-      <label><input type="radio" name="category" value="INFO"     <%= "INFO".equals(cat)?"checked":"" %>><span>정보</span></label>
-      <label><input type="radio" name="category" value="REVIEW"   <%= "REVIEW".equals(cat)?"checked":"" %>><span>물품 후기</span></label>
+      <%for(BoardCategoryBean cbean : categoryList){ %>
+      		<label>
+      			<input type="radio" name="category" value="<%=cbean.getCategory()%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
+      			<span><%=cbean.getCatName()%></span>
+      		</label>
+      <%}%>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>제목<span class="req">*</span></h2>
     <div class="field">
-      <input type="text" name="title" maxlength="100" id="ti"
+      <input type="text" name="title" maxlength="100" id="ti" value="<%=boardTitle%>"
              placeholder="예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" required>
       <div class="cnt2"><span id="tc">0</span> / 100</div>
     </div>
@@ -76,7 +109,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       		TagBean tag = sitTags.get(i);
       %>
       		<label>
-      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>">
+      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>"  
+      				<%=selectedTags.contains(tag.getTagCode()) ? "checked" : ""%>>
       			<span><%=tag.getTagName()%></span>
       		</label>
       <%} %>
@@ -86,7 +120,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2>내용<span class="req">*</span></h2>
     <div class="field">
-      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required></textarea>
+      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required><%=boardContent%></textarea>
       <div class="cnt2"><span id="cc">0</span>자</div>
     </div>
   </div>

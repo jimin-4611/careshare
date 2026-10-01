@@ -1,3 +1,5 @@
+<%@page import="careshare.community.BoardCategoryBean"%>
+<%@page import="java.util.Vector"%>
 <%@page import="careshare.common.UploadFileBean"%>
 <%@page import="java.io.File"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
@@ -40,29 +42,50 @@
 	);
 	
 	String act = multi.getParameter("act");
+	String boardNo = multi.getParameter("board_no");
 	String category = multi.getParameter("category");
 	String title = multi.getParameter("title");
 	String content = multi.getParameter("content");
 	String[] tagCodes = multi.getParameterValues("tag");
 	
-	/* 현재는 신규 등록만 처리 */
-	if (!"insert".equals(act)) {
+	if (!"insert".equals(act) && !"update".equals(act) && !"delete".equals(act)) {
 		response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 		return;
 	}
 	
-	/* 필수값 검증 */
-	if (category == null || title == null || "".equals(title.trim())
-			|| content == null || "".equals(content.trim())) {
-		response.sendRedirect(request.getContextPath() + "/community/write.jsp");
-		return;
+	BoardMgr mgr = new BoardMgr();
+	
+	/* 게시글 삭제 */
+	if ("delete".equals(act)) {
+	    if (boardNo == null || "".equals(boardNo.trim())) {
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+	    }
+
+	    try {
+	        int no = Integer.parseInt(boardNo);
+
+	        /* 본인 게시글인지 확인 */
+	        BoardBean oldBean = mgr.getBoard(no, idKey);
+
+	        if (oldBean == null) {
+	            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	            return;
+	        }
+
+	        mgr.deleteBoard(no, idKey);
+
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+
+	    } catch (NumberFormatException e) {
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+	    }
 	}
 	
-	/* 허용된 게시판 분류인지 확인 */
-	if (!"QNA".equals(category)
-			&& !"STORY".equals(category)
-			&& !"INFO".equals(category)
-			&& !"REVIEW".equals(category)) {
+	/* 필수값 검증 */
+	if (category == null || title == null || "".equals(title.trim()) || content == null || "".equals(content.trim())) {
 		response.sendRedirect(request.getContextPath() + "/community/write.jsp");
 		return;
 	}
@@ -73,14 +96,73 @@
 		return;
 	}
 	
+	/* 사용 가능한 게시판 분류인지 확인 */
+	boolean validCategory = false;
+	Vector<BoardCategoryBean> categoryList = mgr.getCategoryList();
+	
+	for(BoardCategoryBean cbean : categoryList){
+		if(cbean.getCategory().equals(category)){
+			validCategory = true;
+			break;
+		}
+	}
+	
+	if(!validCategory){
+		response.sendRedirect(request.getContextPath() + "/community/write.jsp");
+		return;
+	}
+	
+	/* 게시글 수정 */
+	if ("update".equals(act)) {
+	    if (boardNo == null || "".equals(boardNo.trim())) {
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+	    }
+
+	    try {
+	        int no = Integer.parseInt(boardNo);
+
+	        /* 본인 게시글인지 확인 */
+	        BoardBean oldBean = mgr.getBoard(no, idKey);
+
+	        if (oldBean == null) {
+	            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	            return;
+	        }
+
+	        BoardBean updateBean = new BoardBean();
+	        updateBean.setBoardNo(no);
+	        updateBean.setMemberId(idKey);
+	        updateBean.setCategory(category);
+	        updateBean.setTitle(title.trim());
+	        updateBean.setContent(content.trim());
+	        updateBean.setGu(guKey);
+
+	        mgr.updateBoard(updateBean);
+	        
+	        /* 기존 태그 연결 삭제 */
+	        mgr.deleteBoardTags(no);
+
+	        /* 현재 선택한 태그 다시 등록 */
+	        if (tagCodes != null) {
+	            mgr.insertBoardTags(no, tagCodes);
+	        }
+
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+
+	    } catch (NumberFormatException e) {
+	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	        return;
+	    }
+	}
+	
 	BoardBean bean = new BoardBean();
 	bean.setMemberId(idKey);
 	bean.setCategory(category);
 	bean.setTitle(title.trim());
 	bean.setContent(content.trim());
 	bean.setGu(guKey);
-	
-	BoardMgr mgr = new BoardMgr();
 	
 	mgr.insertBoard(bean);
 	

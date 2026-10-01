@@ -550,4 +550,157 @@ public class BoardMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	}
+	
+	/**
+	 * 수정할 게시글 조회
+	 * 게시글 번호와 작성자 ID가 모두 일치하는 경우에만 조회
+	 */
+	public BoardBean getBoard(int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    BoardBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select board_no, member_id, category, title, content, gu, status, pick_answer_no, hit, reg_date "
+	            + "from board where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setString(2, memberId);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setGu(rs.getString("gu"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setPickAnswerNo(rs.getInt("pick_answer_no"));
+	            bean.setHit(rs.getInt("hit"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 게시글 수정
+	 * 게시글 번호와 작성자 ID가 일치하는 경우에만 수정
+	 */
+	public void updateBoard(BoardBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "update board set category = ?, title = ?, content = ?, gu = ? where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getCategory());
+	        pstmt.setString(2, bean.getTitle());
+	        pstmt.setString(3, bean.getContent());
+	        pstmt.setString(4, bean.getGu());
+	        pstmt.setInt(5, bean.getBoardNo());
+	        pstmt.setString(6, bean.getMemberId());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 게시글에 등록된 태그 코드 조회
+	 */
+	public Vector<String> getBoardTagCodes(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<String> vlist = new Vector<String>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select tag_code from board_tag where board_no = ? order by 1";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            vlist.add(rs.getString("tag_code"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 게시글에 등록된 태그 연결 삭제
+	 */
+	public void deleteBoardTags(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+
+	        sql = "delete from board_tag where board_no = ?";
+
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 게시글 삭제
+	 * 실제 행을 삭제하지 않고 상태를 DELETED로 변경
+	 * 게시글 번호와 작성자 ID가 모두 일치해야 처리
+	 */
+	public void deleteBoard(int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "update board set status = 'DELETED' where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setString(2, memberId);
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
 }

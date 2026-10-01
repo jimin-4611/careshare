@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-<%@page import="careshare.share.RentalBean"%>
-<%@page import="careshare.share.RentalMgr"%>
-=======
->>>>>>> refs/heads/main
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
@@ -56,24 +51,11 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 	
 	        RentalMgr rmgr = new RentalMgr();
-	        
-	        /* 반납 대상 회원 조회 */
-	        RentalBean rental = rmgr.getRental(rentalNo);
-	        
-	        /* 반납 처리 */
-	        rmgr.returnRental(rentalNo, itemNo);
-	        
-	        /* 대여 신뢰등급 재산정 */
-	        if(rental != null){
-	        	rmgr.updateRentGrade(rental.getMemberId());
-	        }
+	        rmgr.approveRental(rentalNo, itemNo);
 	
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
-	    
-	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
-	    return;
 	}else if("reject".equals(act)){
 		String rentalNoStr = request.getParameter("rental_no");
 		String reason = request.getParameter("reason");
@@ -122,6 +104,7 @@
 		
 		/* 대여 번호와 실물 번호 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
 	        return;
 	    }
@@ -146,12 +129,6 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
-	    String cleanYn = request.getParameter("clean_yn");
-	    
-	    if(!"Y".equals(cleanYn)){
-	    	response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
-	    	return;
-	    }
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -177,11 +154,6 @@
 	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	    return;
 	}
-<<<<<<< HEAD
-	
-	response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
-%>
-=======
 
 		/* 위 어느 act 에도 안 걸렸으면 신청 목록으로 */
 	response.sendRedirect(
@@ -389,4 +361,3 @@ mgr.insertRental(bean);
 response.sendRedirect(
 	request.getContextPath() + "/share/search.jsp?rental=ok"
 );
->>>>>>> refs/heads/main
