@@ -208,17 +208,29 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>분류</h3>
         <select name="category">
           <option value="">전체</option>
-          <option value="어르신 복지용구"
-              <%="어르신 복지용구".equals(category) ? "selected" : ""%>>
-            어르신 복지용구
+          <option value="이동 보조"
+              <%="이동 보조".equals(category) ? "selected" : ""%>>
+            이동 보조
           </option>
-          <option value="장애인 보조기기"
-              <%="장애인 보조기기".equals(category) ? "selected" : ""%>>
-            장애인 보조기기
+          <option value="보행 보조"
+              <%="보행 보조".equals(category) ? "selected" : ""%>>
+            보행 보조
           </option>
-          <option value="영유아 용품"
-              <%="영유아 용품".equals(category) ? "selected" : ""%>>
-            영유아 용품
+          <option value="침대 · 침구"
+              <%="침대 · 침구".equals(category) ? "selected" : ""%>>
+            침대 · 침구
+          </option>
+          <option value="목욕 관련"
+              <%="목욕 관련".equals(category) ? "selected" : ""%>>
+            목욕 관련
+          </option>
+          <option value="배변 관련"
+              <%="배변 관련".equals(category) ? "selected" : ""%>>
+            배변 관련
+          </option>
+          <option value="자세 유지"
+              <%="자세 유지".equals(category) ? "selected" : ""%>>
+            자세 유지
           </option>
         </select>
       </div>
@@ -332,9 +344,11 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     // 조회된 기관 목록을 하나씩 출력하고, 기관별 물품 집계 정보를 함께 표시한다.
     for (int i = 0; i < vlist.size(); i++) {
       AgencyBean agency = vlist.get(i);
-      // 기관의 대여 가능 수량, 전체 보유 수량, 최저 대여료를 각각 조회한다.
+      // 기관의 물품 수량, 만족도, 누적 대여 횟수, 최저 월 대여료를 각각 조회한다.
       int availableCount = mgr.getAvailableCount(agency.getAgencyNo());
       int totalItemCount = mgr.getTotalItemCount(agency.getAgencyNo());
+      double avgSatisfaction = mgr.getAvgSatisfaction(agency.getAgencyNo());
+      int rentalCount = mgr.getRentalCount(agency.getAgencyNo());
       int minRentFee = mgr.getMinRentFee(agency.getAgencyNo());
       boolean hasBenefitProduct = mgr.hasBenefitProduct(
           agency.getAgencyNo(), keyword, category, availableOnly);
@@ -375,16 +389,16 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
         <div class="stat">
           <span>
-            대여 가능 <b><%=availableCount%>대</b>
-            / 보유 <%=totalItemCount%>대
+            전체 <b><%=totalItemCount%>개</b> · 대여 가능 <b><%=availableCount%>개</b>
           </span>
+          <span>평균 만족도 <b><%=String.format("%.1f", avgSatisfaction)%></b></span>
+          <span>누적 대여 <b><%=rentalCount%>회</b></span>
         </div>
 
       </div>
 
       <div class="right">
         <div class="fee">
-          <small>최저 대여료</small>
           월 <%=String.format("%,d", minRentFee)%>원
         </div>
 

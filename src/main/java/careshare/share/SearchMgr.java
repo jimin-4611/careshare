@@ -406,6 +406,64 @@ public class SearchMgr {
 		return totalItemCount;
 	}
 
+	public double getAvgSatisfaction(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		double avgSatisfaction = 0.0;
+
+		try {
+			con = pool.getConnection();
+			// 후기 평점이 있는 제품만 대상으로 기관의 평균 만족도를 계산한다.
+			sql = "SELECT IFNULL(ROUND(AVG(NULLIF(p.avg_satisfaction, 0)), 1), 0) "
+					+ "FROM product p "
+					+ "WHERE p.agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				avgSatisfaction = rs.getDouble(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return avgSatisfaction;
+	}
+
+	public int getRentalCount(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int rentalCount = 0;
+
+		try {
+			con = pool.getConnection();
+			// 기관이 보유한 제품의 누적 대여 횟수를 합산한다.
+			sql = "SELECT IFNULL(SUM(p.rental_count), 0) "
+					+ "FROM product p "
+					+ "WHERE p.agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				rentalCount = rs.getInt(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return rentalCount;
+	}
+
 	public int getMinRentFee(int agencyNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
