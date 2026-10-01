@@ -213,7 +213,7 @@ function previewImage(input) {
 
 <main class="wrap">
 	<div class="product-form">
-		<form method="post" action="<%=request.getContextPath()%>/share/itemProc.jsp">
+		<form method="post" action="<%=request.getContextPath()%>/share/itemProc.jsp" enctype="multipart/form-data">
 			<input type="hidden" name="product_no" value="<%=productNo%>">
 			<% if (isEdit) { %>
 				<input type="hidden" name="item_no" value="<%=ibean.getItemNo()%>">
@@ -227,14 +227,20 @@ function previewImage(input) {
 
 				<!-- 실물 사진 -->
 				<div class="photo-area">
-					<div class="photo-box" id="photoPreview">실물 사진</div>
+					<div class="photo-box" id="photoPreview">
+						<%if (isEdit && imgr.getItemFile(itemNo) != null) {%>
+							<img src="<%=request.getContextPath()%>/share/itemImage.jsp?item_no=<%=itemNo%>">
+						<%} else {%>
+							실물 사진
+						<%}%>
+					</div>
 					<input type="file" 
 						name="photo" 
 						id="photo" 
 						class="photo-file"
 						accept="image/*" 
 						onchange="previewImage(this)"
-						<%-- <%=isEdit ? "" : "required"%> --%>>
+						<%=isEdit ? "" : "required"%>>
 				</div>
 
 				<!-- 실물 정보 -->

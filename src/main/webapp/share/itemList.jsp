@@ -137,14 +137,14 @@ if(selProductNo != 0){
 				totalCategoryCount += count;
 			}
 		%>
-			<a class="tab <%=category.equals("") ? "active" : ""%>"
+			<a class="tab <%=category.equals("") ? "on" : ""%>"
 				href="?category="> 전체 <%=totalCategoryCount%>
 			</a>
 		<%for (Map.Entry<String, Integer> entry : categoryCount.entrySet()) {
 				String categoryName = entry.getKey();
 				int count = entry.getValue();
 		%>
-				<a class="tab <%=category.equals(categoryName) ? "active" : ""%>"
+				<a class="tab <%=category.equals(categoryName) ? "on" : ""%>"
 					href="?category=<%=java.net.URLEncoder.encode(categoryName, "UTF-8")%>">
 					<%=categoryName%> <%=count%>
 				</a>
@@ -212,7 +212,6 @@ if(selProductNo != 0){
 		</tbody>
 	</table>
 	
-    <%-- TODO : 페이징도 Mgr 의 전체 건수로 계산한다. ch15 페이징 코드를 그대로 쓰면 된다 --%>
 	<div class="pager">
 		<!-- 이전 블럭 -->
 		<%if (nowBlock > 1) {%>

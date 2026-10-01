@@ -3,6 +3,7 @@ package careshare.share;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.HashMap;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
@@ -59,6 +60,46 @@ public class AgencyMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return bean;
+	}
+
+	/**
+	 * 기관에 연결된 공개 사용 후기의 평균 만족도와 후기 수를 조회한다 (STA-01).
+	 * 반환 값: avgSatisfaction = 평균 만족도, reviewCount = 후기 수
+	 */
+	public HashMap<String, Number> getReviewSummary(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		HashMap<String, Number> summary = new HashMap<String, Number>();
+		summary.put("avgSatisfaction", 0.0);
+		summary.put("reviewCount", 0);
+
+		try {
+			con = pool.getConnection();
+			sql = "select round(avg(b.satisfaction), 1), count(*) "
+					+ "from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "join product p on r.product_no = p.product_no "
+					+ "where b.category = ? "
+					+ "and b.status != ? "
+					+ "and p.agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "REVIEW");
+			pstmt.setString(2, "HIDDEN");
+			pstmt.setInt(3, agencyNo);
+			rs = pstmt.executeQuery();
+
+			if(rs.next()) {
+				summary.put("avgSatisfaction", rs.getDouble(1));
+				summary.put("reviewCount", rs.getInt(2));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return summary;
 	}
 	
 	public void applyAgency(int agencyNo, String memberId, AgencyBean bean) {

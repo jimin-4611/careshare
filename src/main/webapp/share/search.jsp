@@ -1,5 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.Vector" %>
+<%@ page import="careshare.common.MemberBean" %>
+<%@ page import="careshare.common.MemberMgr" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.SearchMgr" %>
 <%
@@ -14,6 +16,7 @@ String category = request.getParameter("category");
 String gu = request.getParameter("gu");
 String[] agencyType = request.getParameterValues("agency_type");
 String availableOnlyParam = request.getParameter("available_only");
+String benefitOnlyParam = request.getParameter("benefit_only");
 
 // 검색 조건 파라미터가 없을 때 사용할 기본값을 설정한다.
 if (keyword == null) keyword = "";
@@ -25,6 +28,18 @@ if (gu == null) gu = "";
 // available_only가 없거나 Y이면 대여 가능한 실물만 조회하도록 기본값을 true로 둔다.
 boolean availableOnly =
 		availableOnlyParam == null || "Y".equals(availableOnlyParam);
+boolean benefitOnly = "Y".equals(benefitOnlyParam);
+
+// 로그인 회원의 장기요양등급 보유 여부는 기존 MemberMgr와 member.care_grade_yn을 사용한다.
+boolean hasCareGrade = false;
+if (session.getAttribute("idKey") != null) {
+	MemberBean loginMember = new MemberMgr().getMember(
+			(String)session.getAttribute("idKey"));
+	hasCareGrade = loginMember != null
+			&& "Y".equals(loginMember.getCareGradeYn());
+}
+boolean prioritizeBenefit = hasCareGrade
+		&& ("어르신 복지용구".equals(category) || "SENIOR".equals(category));
 
 // 페이지 번호를 숫자로 변환하고, 값이 없거나 잘못된 경우 첫 페이지로 처리한다.
 int nowPage = 1;
@@ -61,7 +76,8 @@ int totalCount = mgr.getSearchCount(
 		category,
 		gu,
 		agencyType,
-		availableOnly);
+		availableOnly,
+		benefitOnly);
 
 int totalPage = (int)Math.ceil((double)totalCount / pageSize);
 // 결과가 없거나 현재 페이지가 전체 페이지 수를 벗어나면 유효한 페이지로 보정한다.
@@ -75,6 +91,8 @@ Vector<AgencyBean> vlist = mgr.searchAgency(
 		gu,
 		agencyType,
 		availableOnly,
+		benefitOnly,
+		prioritizeBenefit,
 		nowPage,
 		pageSize);
 
@@ -160,6 +178,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       }
       %>
       <input type="hidden" name="available_only" value="<%=availableOnly ? "Y" : "N"%>">
+      <input type="hidden" name="benefit_only" value="<%=benefitOnly ? "Y" : "N"%>">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
       </svg>
@@ -189,17 +208,29 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <h3>분류</h3>
         <select name="category">
           <option value="">전체</option>
-          <option value="어르신 복지용구"
-              <%="어르신 복지용구".equals(category) ? "selected" : ""%>>
-            어르신 복지용구
+          <option value="이동 보조"
+              <%="이동 보조".equals(category) ? "selected" : ""%>>
+            이동 보조
           </option>
-          <option value="장애인 보조기기"
-              <%="장애인 보조기기".equals(category) ? "selected" : ""%>>
-            장애인 보조기기
+          <option value="보행 보조"
+              <%="보행 보조".equals(category) ? "selected" : ""%>>
+            보행 보조
           </option>
-          <option value="영유아 용품"
-              <%="영유아 용품".equals(category) ? "selected" : ""%>>
-            영유아 용품
+          <option value="침대 · 침구"
+              <%="침대 · 침구".equals(category) ? "selected" : ""%>>
+            침대 · 침구
+          </option>
+          <option value="목욕 관련"
+              <%="목욕 관련".equals(category) ? "selected" : ""%>>
+            목욕 관련
+          </option>
+          <option value="배변 관련"
+              <%="배변 관련".equals(category) ? "selected" : ""%>>
+            배변 관련
+          </option>
+          <option value="자세 유지"
+              <%="자세 유지".equals(category) ? "selected" : ""%>>
+            자세 유지
           </option>
         </select>
       </div>
@@ -257,6 +288,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           지금 대여 가능한 곳만
         </label>
         <input type="hidden" name="available_only" value="N">
+        <label class="fcheck">
+          <input type="checkbox" name="benefit_only" value="Y"
+              <%=benefitOnly ? "checked" : ""%>>
+          장기요양 급여 적용
+        </label>
+        <input type="hidden" name="benefit_only" value="N">
       </div>
     </div>
   </form>
@@ -282,8 +319,16 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.4"/>
       </svg>
       <%
-      // availableOnly 값에 따라 사용자에게 현재 검색 범위를 안내한다.
-      if (availableOnly) {
+      // SCH-04가 적용되면 급여 적용 기관 우선 정렬을 먼저 안내한다.
+      if (prioritizeBenefit) {
+      %>
+        장기요양등급 보유로 등록되어 있어 <b>급여 적용 기관</b>을 먼저 보여드리고 있어요.
+      <%
+      } else if (benefitOnly) {
+      %>
+        장기요양 급여 적용 물품을 보유한 기관만 보여드리고 있어요.
+      <%
+      } else if (availableOnly) {
       %>
         지금 대여 가능한 실물을 보유한 기관을 보여드리고 있어요.
       <%
@@ -299,10 +344,14 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     // 조회된 기관 목록을 하나씩 출력하고, 기관별 물품 집계 정보를 함께 표시한다.
     for (int i = 0; i < vlist.size(); i++) {
       AgencyBean agency = vlist.get(i);
-      // 기관의 대여 가능 수량, 전체 보유 수량, 최저 대여료를 각각 조회한다.
+      // 기관의 물품 수량, 만족도, 누적 대여 횟수, 최저 월 대여료를 각각 조회한다.
       int availableCount = mgr.getAvailableCount(agency.getAgencyNo());
       int totalItemCount = mgr.getTotalItemCount(agency.getAgencyNo());
+      double avgSatisfaction = mgr.getAvgSatisfaction(agency.getAgencyNo());
+      int rentalCount = mgr.getRentalCount(agency.getAgencyNo());
       int minRentFee = mgr.getMinRentFee(agency.getAgencyNo());
+      boolean hasBenefitProduct = mgr.hasBenefitProduct(
+          agency.getAgencyNo(), keyword, category, availableOnly);
     %>
 
     <!-- 기관 상세 페이지로 이동할 수 있도록 agency_no를 링크 파라미터로 전달한다. -->
@@ -328,6 +377,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           <%
           }
           %>
+          <% if (hasBenefitProduct) { %>
+            <span class="tagmini t-benefit">급여 적용</span>
+          <% } %>
         </div>
 
         <div class="addr">
@@ -337,16 +389,16 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
         <div class="stat">
           <span>
-            대여 가능 <b><%=availableCount%>대</b>
-            / 보유 <%=totalItemCount%>대
+            전체 <b><%=totalItemCount%>개</b> · 대여 가능 <b><%=availableCount%>개</b>
           </span>
+          <span>평균 만족도 <b><%=String.format("%.1f", avgSatisfaction)%></b></span>
+          <span>누적 대여 <b><%=rentalCount%>회</b></span>
         </div>
 
       </div>
 
       <div class="right">
         <div class="fee">
-          <small>최저 대여료</small>
           월 <%=String.format("%,d", minRentFee)%>원
         </div>
 
@@ -364,7 +416,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           "&keyword=" + java.net.URLEncoder.encode(keyword, "UTF-8")
           + "&category=" + java.net.URLEncoder.encode(category, "UTF-8")
           + "&gu=" + java.net.URLEncoder.encode(gu, "UTF-8")
-          + "&available_only=" + (availableOnly ? "Y" : "N");
+          + "&available_only=" + (availableOnly ? "Y" : "N")
+          + "&benefit_only=" + (benefitOnly ? "Y" : "N");
 
       if (agencyType != null) {
         for (int i = 0; i < agencyType.length; i++) {
@@ -378,7 +431,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <%
       if (nowPage > 1) {
       %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>">&lt; 이전</a>
+        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>"> 이전</a>
       <%
       }
 
@@ -396,7 +449,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
       if (nowPage < totalPage) {
       %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage + 1%><%=pageParam%>">다음 &gt;</a>
+        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage + 1%><%=pageParam%>">다음 </a>
       <%
       }
       %>

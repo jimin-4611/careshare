@@ -1,0 +1,363 @@
+<%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
+<%@ page import="java.time.LocalDate" %>
+<%
+/* ═════════════════════════════════════════════════════════════
+   대여 처리 — act 값으로 갈라진다
+
+     approve · reject · receive · return · check   기관이 하는 처리 (화면 16 · 쉐어②)
+     cancel                                       이용자의 신청 취소 (아직 없음)
+     act 없음                                      이용자의 대여 신청 (화면 12 · 쉐어①)
+
+   쉐어①과 쉐어②가 같은 파일 이름에 각자 만들어서 합칠 때 충돌이 났다.
+   둘 다 필요한 기능이라 act 로 갈라 모두 살렸다. 들어오는 곳은 셋이다.
+     share/rentalForm.jsp     act 없이 신청값만 보낸다
+     share/rentalManage.jsp   act 를 붙여 보낸다 (폼 5개)
+     mypage/index.jsp         act=cancel 로 보낸다
+   ═════════════════════════════════════════════════════════════ */
+
+	String act = request.getParameter("act");
+
+	/* ───────── ① act 가 있으면 기관 쪽 처리다 ───────── */
+	if (act != null && !"".equals(act)) {
+
+		if ("cancel".equals(act)) {
+			/* TODO (쉐어②) 대여 신청 취소(RNT-09)가 아직 없다.
+			   마이페이지(화면 22)에서 들어오므로 그쪽으로 되돌린다.
+			   만들 때는 본인의 REQUESTED 상태 신청인지 먼저 확인해야 한다. */
+			response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=rental");
+			return;
+		}
+
+		/* 나머지 act 는 기관만 쓴다 */
+		if (!"AGENCY".equals(session.getAttribute("typeKey"))) {
+			response.sendRedirect(request.getContextPath() + "/index.jsp");
+			return;
+		}
+
+	if ("approve".equals(act)) {
+	    String rentalNoStr = request.getParameter("rental_no");
+	    String itemNoStr = request.getParameter("item_no");
+	
+	    /* 필수값 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+	        return;
+	    }
+	
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+	
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.approveRental(rentalNo, itemNo);
+	
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	}else if("reject".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String reason = request.getParameter("reason");
+		
+		/* 대여 번호와 거절 사유 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || reason == null || reason.trim().equals("")) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.rejectRental(rentalNo, reason.trim());
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	} else if("receive".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String itemNoStr = request.getParameter("item_no");
+		
+		/* 대여 번호와 배정된 실물 번호 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.receiveRental(rentalNo, itemNo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	    
+	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
+	    return;
+	}else if("return".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String itemNoStr = request.getParameter("item_no");
+		
+		/* 대여 번호와 실물 번호 확인 */
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
+
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.returnRental(rentalNo, itemNo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+	    );
+	    return;
+	}else if("check".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+	    String itemNoStr = request.getParameter("item_no");
+	    String checkResult = request.getParameter("check_result");
+	    String checkMemo = request.getParameter("check_memo");
+
+	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	        return;
+	    }
+
+	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARDED".equals(checkResult)) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	        return;
+	    }
+
+	    try {
+	        int rentalNo = Integer.parseInt(rentalNoStr);
+	        int itemNo = Integer.parseInt(itemNoStr);
+
+	        RentalMgr rmgr = new RentalMgr();
+	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+
+	    } catch (NumberFormatException e) {
+	        e.printStackTrace();
+	    }
+	    
+	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	    return;
+	}
+
+		/* 위 어느 act 에도 안 걸렸으면 신청 목록으로 */
+	response.sendRedirect(
+	    request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	);
+		return;
+	}
+
+
+/* ───────── ② act 가 없으면 이용자의 대여 신청이다 (화면 12 · 쉐어①) ───────── */
+
+/* =========================================================
+   대여 신청 처리
+   담당 : 쉐어 ①
+   기능 : RNT-01
+   ========================================================= */
+
+/* 1. 로그인 확인 */
+String memberId = (String)session.getAttribute("idKey");
+
+if (memberId == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	return;
+}
+
+
+/* 2. 기본 파라미터 받기 */
+int productNo = 0;
+int periodDays = 0;
+
+try {
+	productNo = Integer.parseInt(request.getParameter("product_no"));
+	periodDays = Integer.parseInt(request.getParameter("period"));
+} catch (Exception e) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
+String startDate = request.getParameter("start_date");
+
+String getType = request.getParameter("get_type");
+
+String userName = request.getParameter("user_name");
+String userRelation = request.getParameter("user_relation");
+String userPhone = request.getParameter("user_phone");
+
+String visitDate = request.getParameter("visit_date");
+String visitTime = request.getParameter("visit_time");
+
+String gradeAgreeYn = request.getParameter("grade_agree_yn");
+String requestMemo = request.getParameter("request_memo");
+
+
+/* 체크박스를 체크하지 않으면 파라미터 자체가 넘어오지 않는다. */
+if (gradeAgreeYn == null) {
+	gradeAgreeYn = "N";
+}
+
+
+/* 3. 기본값 검증 */
+if (productNo <= 0 ||
+	startDate == null || startDate.equals("") ||
+	periodDays <= 0) {
+
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
+	);
+	return;
+}
+
+
+/* 4. 반납 예정일은 서버에서 다시 계산한다.
+      화면의 due_date 값은 믿지 않는다. */
+LocalDate start = null;
+LocalDate due = null;
+
+try {
+	start = LocalDate.parse(startDate);
+	due = start.plusDays(periodDays);
+} catch (Exception e) {
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
+	);
+	return;
+}
+
+
+/* 5. 기관 방문일 경우 방문 정보 검증 */
+String visitDatetime = null;
+
+if ("VISIT".equals(getType)) {
+
+	if (userName == null || userName.trim().equals("") ||
+		userPhone == null || userPhone.trim().equals("") ||
+		visitDate == null || visitDate.equals("") ||
+		visitTime == null || visitTime.equals("")) {
+
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
+		);
+		return;
+	}
+
+	visitDatetime = visitDate + " " + visitTime + ":00";
+}
+
+
+/* 6. 제품 확인 */
+ItemMgr itemMgr = new ItemMgr();
+ProductBean product = itemMgr.getProduct(productNo);
+
+if (product == null) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
+
+/* 7. 최대 대여 기간 확인 */
+if (product.getMaxDays() > 0 && periodDays > product.getMaxDays()) {
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=period"
+	);
+	return;
+}
+
+
+/* 8. 현재 대여 가능한 실물이 있는지 다시 확인 */
+int[] itemCount = itemMgr.getItemCount(productNo);
+
+if (itemCount[1] <= 0) {
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=stock"
+	);
+	return;
+}
+
+
+
+/* 9. 대여 신뢰 등급 확인 */
+MemberMgr memberMgr = new MemberMgr();
+MemberBean member = memberMgr.getMember(memberId);
+
+if (member == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	return;
+}
+
+String rentGrade = member.getRentGrade();
+
+RentalMgr mgr = new RentalMgr();
+
+if ("LIMITED".equals(rentGrade)) {
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo
+		+ "&error=limited"
+	);
+	return;
+}
+
+if ("CAUTION".equals(rentGrade)) {
+	int activeCount = mgr.countActiveRental(memberId);
+
+	if (activeCount >= 1) {
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo
+			+ "&error=caution"
+		);
+		return;
+	}
+}
+
+
+
+
+/* 10. RentalBean에 신청값 담기 */
+RentalBean bean = new RentalBean();
+
+bean.setProductNo(productNo);
+bean.setMemberId(memberId);
+bean.setStartDate(start.toString());
+bean.setPeriodDays(periodDays);
+bean.setDueDate(due.toString());
+
+bean.setVisitDatetime(visitDatetime);
+bean.setUserName(userName);
+bean.setUserRelation(userRelation);
+bean.setUserPhone(userPhone);
+
+bean.setGradeAgreeYn(gradeAgreeYn);
+bean.setRequestMemo(requestMemo);
+
+
+/* 11. DB 저장 */
+mgr.insertRental(bean);
+
+
+/* 12. 처리 후 화면 이동 */
+response.sendRedirect(
+	request.getContextPath() + "/share/search.jsp?rental=ok"
+);

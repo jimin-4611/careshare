@@ -4,14 +4,24 @@
 <%@ page import="java.util.Vector" %>
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
+<%@ page import= "careshare.share.ItemMgr" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
-   기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer
+   기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer, board, rental
    ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
+
+String agencyNoValue = request.getParameter("agency_no");
+if (agencyNoValue == null || agencyNoValue.trim().isEmpty()) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 int agencyNo = 0;
-try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {
+try {
+	agencyNo = Integer.parseInt(agencyNoValue);
+} catch (NumberFormatException e2) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
 	return;
 }
@@ -24,8 +34,15 @@ if (agency == null) {
 	return;
 }
 
+HashMap<String, Number> reviewSummary = agencyMgr.getReviewSummary(agencyNo);
+double agencyAvgSatisfaction = reviewSummary.get("avgSatisfaction").doubleValue();
+int agencyReviewCount = reviewSummary.get("reviewCount").intValue();
+
 ProductMgr productMgr = new ProductMgr();
 Vector<ProductBean> productList = productMgr.getProductList(agencyNo);
+ItemMgr itemMgr = new ItemMgr();
+int[] summary = productMgr.getSummary(agencyNo);
+
 
 /* TODO (쉐어 ①)
    AgencyMgr mgr = new AgencyMgr();
@@ -55,15 +72,19 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 .dl dt{color:var(--sub)}
 .dl dd{margin:0}
 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.pcard{border:1px solid var(--line);background:#fff;border-radius:var(--r-md);padding:16px;
-  text-decoration:none;color:inherit;display:block;box-shadow:0 5px 18px rgba(35,66,61,.035)}
-.pcard:hover{border-color:#c7e2dc}
-.pcard .im{height:96px;border-radius:var(--r-sm);background:#f0f4f3;color:#a8b5b2;
+.pgrid > .empty{grid-column:1/-1}
+.pcard{padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;
+  min-height:100%;transition:transform .15s,border-color .15s}
+a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
+.pcard .im{height:96px;border-radius:var(--r-sm);background:var(--bg);color:var(--sub);
   display:grid;place-items:center;font-size:12px;margin-bottom:11px}
 .pcard h4{margin:0 0 5px;font-size:15px}
-.pcard .ct{font-size:12px;color:#9ba7a4;margin-bottom:9px}
-.pcard .st{display:flex;align-items:center;gap:7px;font-size:13px}
-.pcard .st b{color:var(--mint-dark);font-weight:800}
+.pcard .ct{font-size:12px;color:var(--sub);margin-bottom:12px;min-height:18px}
+.pcard-info{border-top:1px solid var(--line);padding-top:11px;margin-top:auto;display:grid;gap:6px}
+.pcard-line{font-size:13px;color:var(--sub);line-height:1.55}
+.pcard-line b{color:var(--text);font-weight:800}
+.pcard-line .available-count{color:var(--mint-dark)}
+.pcard-fee{margin-top:2px;font-size:15px;font-weight:800;color:var(--text)}
 .qa{border-top:1px solid #eef3f1;padding:16px 0}
 .qa:first-of-type{border-top:0;padding-top:0}
 .qa .q{display:flex;gap:9px;font-size:14px;margin-bottom:9px}
@@ -110,10 +131,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
 		</div>
         <div class="mt">
-          <div><b class="star">4.8</b>평균 평점</div>
-          <div><b>36</b>후기</div>
-          <div><b>24</b>보유 품목</div>
-          <div><b>18</b>빌릴 수 있음</div>
+          <div><b class="star"><%=agencyReviewCount > 0 ? String.format("%.1f", agencyAvgSatisfaction) : "-"%></b>평균 평점</div>
+          <div><b><%=agencyReviewCount%></b>후기</div>
+          <div><b><%=summary[0]%></b>보유 품목</div>
+          <div><b><%=summary[2]%></b>빌릴 수 있음</div>
         </div>
       </div>
     </div>
@@ -121,7 +142,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>이용 안내</h2>
       <dl class="dl">
-        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아 가십니다</dd>
+        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아갑니다</dd>
         <dt>대여 기간</dt><dd>기본 1개월, 최대 6개월까지 연장할 수 있습니다</dd>
         <dt>보증금</dt><dd>품목에 따라 다릅니다. 반납하시면 돌려드립니다</dd>
         <dt>배송</dt><dd>해운대구, 수영구 안에서는 배송해 드립니다 (실비)</dd>
@@ -132,35 +153,95 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>기관 소개</h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
-        <%=agency.getIntro() %>>
+        <%=agency.getIntro() %>
       </p>
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px">24</span></h2>
-      <div class="pgrid">
-        <%-- TODO : for (ProductBean p : plist) { ... } --%>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=12">
-          <div class="im">물품 사진</div>
-          <h4>수동 휠체어</h4>
-          <div class="ct">이동 보조 · 대여 1개월</div>
-          <div class="st"><span class="badge b-mint">빌릴 수 있음</span><b>3대</b></div>
-        </a>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=15">
-          <div class="im">물품 사진</div>
-          <h4>전동 침대</h4>
-          <div class="ct">침대·매트 · 설치 필요</div>
-          <div class="st"><span class="badge b-yellow">1대 남음</span><b>1대</b></div>
-        </a>
-        <a class="pcard" href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=18">
-          <div class="im">물품 사진</div>
-          <h4>보행 보조기 (워커)</h4>
-          <div class="ct">이동 보조</div>
-          <div class="st"><span class="badge b-gray">모두 대여 중</span><b>0대</b></div>
-        </a>
-      </div>
-      <a class="btn btn-ghost btn-sm" style="margin-top:14px"
-         href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">이 기관 물품 모두 보기</a>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개</span></h2>
+
+	<div class="pgrid">
+		<%
+		if (productList.size() == 0) {
+		%>
+			<div class="empty">
+				등록된 물품이 없습니다.
+			</div>
+		<%
+		} else {
+			for (int i = 0; i < productList.size(); i++) {
+				ProductBean product = productList.get(i);
+			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
+		%>
+		
+			
+		<%
+		if (itemCount[1] > 0) {
+		%>
+		
+		<a class="card pcard"
+		   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
+		
+		<%
+		} else {
+		%>
+		
+		<div class="card pcard">
+		
+		<%
+		}
+		%>
+				<div class="im">물품 사진</div>
+		
+				<h4><%=product.getItemName()%></h4>
+		
+				<div class="ct">
+					<%=product.getMaker()%>
+					<%
+					if (product.getModelName() != null
+							&& !product.getModelName().equals("")) {
+					%>
+						· <%=product.getModelName()%>
+					<%
+					}
+					%>
+				</div>
+				
+				<div class="pcard-info">
+					<div class="pcard-line">
+						전체 <b><%=itemCount[0]%>개</b> · 대여 가능
+						<b class="available-count"><%=itemCount[1]%>개</b>
+					</div>
+
+					<div class="pcard-line">
+						평균 만족도 <b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
+						· 누적 대여 <b><%=product.getRentalCount()%>회</b>
+					</div>
+
+					<div class="pcard-fee">
+						월 <%=String.format("%,d", product.getRentFee())%>원
+					</div>
+				</div>
+			
+			
+			<%
+				if (itemCount[1] > 0) {
+				%>
+					</a>
+				<%
+				} else {
+				%>
+					</div>
+				<%
+				}
+				%>
+			
+		<%
+			}
+		}
+		%>
+	</div>
+
     </div>
 
     <div class="blk">
@@ -207,7 +288,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     </div>
     <div class="act">
       <h3>바로 하기</h3>
-      <a class="btn btn-primary" href="<%=request.getContextPath()%>/share/search.jsp?agency_no=<%=agencyNo%>">물품 보고 신청하기</a>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문 남기기</a>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
          style="color:var(--danger)">신고하기</a>

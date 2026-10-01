@@ -64,12 +64,14 @@ public class RecommendMgr {
 			pstmt.close();
 
 			/* 1. 요청서를 읽는다 */
-			sql = "select target_type, gu, day_bit, start_time, end_time, pref_gender from care_request where request_no=?";
+			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender "
+			    + "from care_request where request_no=?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();
 			if (!rs.next()) return;
 
+			String rOwner  = rs.getString("member_id");     /* 요청서를 쓴 사람. 돌보미일 수도 있다 */
 			String rTarget = rs.getString("target_type");
 			String rGu     = rs.getString("gu");
 			String rDay    = rs.getString("day_bit");
@@ -96,10 +98,14 @@ public class RecommendMgr {
 			    + "and    exists (select 1 from caregiver_option o "
 			    + "               where o.member_id = c.member_id and o.kind='TARGET' and o.code_value = ?) "
 			    + "and    exists (select 1 from caregiver_option o "
-			    + "               where o.member_id = c.member_id and o.kind='REGION' and o.code_value = ?)";
+			    + "               where o.member_id = c.member_id and o.kind='REGION' and o.code_value = ?) "
+			    /* 요청서를 쓴 본인은 뺀다. 돌보미도 보호자처럼 요청서를 쓸 수 있는데,
+			       조건이 자기 것 그대로라 그냥 두면 자기가 100점으로 1등이 된다 */
+			    + "and    c.member_id != ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, rTarget);
 			pstmt.setString(2, rGu);
+			pstmt.setString(3, rOwner);
 			rs = pstmt.executeQuery();
 
 			Vector<RecommendBean> list = new Vector<RecommendBean>();
@@ -352,7 +358,12 @@ public class RecommendMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select r.rec_no, r.caregiver_id, r.score, r.reason,"
-			    + "       m.name, m.gu, m.match_grade, m.profile_img,"
+			    + "       m.name, m.gu, m.match_grade,"
+			    /* 사진 — 본인이 올린 것이 있으면 그것, 없으면 시연용.
+			       고르는 규칙은 아래 photoSrc() 한 곳에만 둔다. 화면마다 따로 읽지 않는다. */
+			    + "       (select u.saved_name from upload_file u"
+			    + "         where u.use_kind = 'PROFILE' and u.member_id = m.member_id"
+			    + "         order by u.file_no desc limit 1) as up_img, m.profile_img,"
 			    + "       c.gender, c.age_range, c.career_year,"
 			    + "       c.avg_rating, c.review_count, c.pay, c.pay_nego, c.response_rate"
 			    + "  from recommend r, member m, caregiver c"
@@ -371,7 +382,7 @@ public class RecommendMgr {
 				bean.setCaregiverId(rs.getString("caregiver_id"));
 				bean.setScore(rs.getInt("score"));
 				bean.setReason(rs.getString("reason"));
-				bean.setProfileImg(rs.getString("profile_img"));
+				bean.setPhotoSrc(photoSrc(rs.getString("up_img"), rs.getString("profile_img")));
 				/* 매칭이 확정되기 전에는 실명을 보여 주지 않는다.
 				   화면에서 실수로 내보내는 일이 없도록 여기서 미리 가린다. */
 				bean.setMaskName(maskName(rs.getString("name")));
@@ -476,7 +487,12 @@ public class RecommendMgr {
 			sql = "select c.member_id, m.name, m.gu, m.match_grade,"
 			    + "       c.gender, c.age_range, c.career_year, c.avg_rating, c.review_count,"
 			    + "       c.pay, c.pay_nego, c.response_rate,"
-			    + "       (m.match_grade = 'EXCELLENT') as excellent"
+			    /* ★ 사진 두 칸은 반드시 맨 뒤에 붙인다.
+			          아래 order by 가 컬럼 번호(13·8·12)를 쓰므로 중간에 끼우면 정렬이 조용히 바뀐다 */
+			    + "       (m.match_grade = 'EXCELLENT') as excellent, m.profile_img,"
+			    + "       (select u.saved_name from upload_file u"
+			    + "         where u.use_kind = 'PROFILE' and u.member_id = m.member_id"
+			    + "         order by u.file_no desc limit 1) as up_img"
 			    + "  from caregiver c join member m on c.member_id = m.member_id"
 			    + " where c.approve_status = 'APPROVED'"
 			    + "   and c.active_yn = 'Y'"
@@ -489,6 +505,8 @@ public class RecommendMgr {
 
 			/* memberId 가 null 이면(비회원 · 메인 화면) 지역과 대상 조건 없이 고른다 */
 			if (memberId != null) {
+				/* 본인은 뺀다. 돌보미가 보호자로 쓸 때 자기가 후보에 들어온다 */
+				sql += "   and c.member_id != ?";
 				/* 활동 지역에 보호자의 구가 들어 있다 */
 				sql += "   and exists (select 1 from caregiver_option o, member u"
 				    +  "                where u.member_id = ?"
@@ -507,6 +525,7 @@ public class RecommendMgr {
 			pstmt = con.prepareStatement(sql);
 			int k = 1;
 			if (memberId != null) {
+				pstmt.setString(k++, memberId);   /* 본인 제외 */
 				pstmt.setString(k++, memberId);
 				pstmt.setString(k++, memberId);
 				pstmt.setString(k++, memberId);
@@ -518,6 +537,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(rs.getString("member_id"));
 				bean.setMaskName(maskName(rs.getString("name")));
+				bean.setPhotoSrc(photoSrc(rs.getString("up_img"), rs.getString("profile_img")));
 				bean.setGu(rs.getString("gu"));
 				bean.setMatchGrade(rs.getString("match_grade"));
 				bean.setGender(rs.getString("gender"));
@@ -541,6 +561,26 @@ public class RecommendMgr {
 	/**
 	 * 이름 가운데를 가린다. 김철수 → 김○○ / 남궁민수 → 남○○○ / 이하 → 이○
 	 */
+	/**
+	 * 프로필 사진 주소를 만든다. 앞의 contextPath 는 화면에서 붙인다.
+	 * 본인이 올린 사진이 있으면 그것(/file 서블릿), 없으면 시연용(webapp/img/profile),
+	 * 둘 다 없으면 null 이다. null 이면 화면에서 이니셜이나 아이콘을 보여 준다.
+	 *
+	 * 파일이 두 폴더에 나뉜 것은 배포 방식이 달라서다. 시연용 사진은 git 으로 따라가야
+	 * 팀원 모두가 같은 화면을 보고, 올린 사진은 톰캣 바깥에 쌓이므로 서블릿으로 꺼낸다.
+	 * 데이터는 upload_file 하나다. 고르는 규칙은 여기와 CaregiverMgr.getPhotoSrc 뿐이다.
+	 */
+	private String photoSrc(String upName, String seedName) {
+		try {
+			if (upName != null && upName.length() > 0)
+				return "/file?kind=PROFILE&name=" + java.net.URLEncoder.encode(upName, "UTF-8");
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		}
+		if (seedName != null && seedName.length() > 0) return "/img/profile/" + seedName;
+		return null;
+	}
+
 	private String maskName(String name) {
 		if (name == null || name.length() == 0) return "";
 		StringBuffer sb = new StringBuffer();

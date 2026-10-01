@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
+import careshare.common.UploadFileBean;
 
 public class ProductMgr {
 	private DBConnectionMgr pool;
@@ -483,5 +484,93 @@ public class ProductMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return vlist;
+	}
+	
+	///////////////////////////////////////////////////////////////////////////////////////////////
+	/// 제품 사진 DB 처리
+	///////////////////////////////////////////////////////////////////////////////////////////////
+	
+	/**
+	 * 제품 대표 사진 정보를 upload_file 테이블에 등록
+	 */
+	public void insertProductFile(UploadFileBean bean) {
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('PRODUCT', ?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.setString(2, bean.getOriginName());
+	        pstmt.setString(3, bean.getSavedName());
+	        pstmt.setInt(4, bean.getFileSize());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt);
+	    }
+	}
+	
+	/**
+	 * 제품 번호로 대표 사진 정보를 조회
+	 */
+	public UploadFileBean getProductFile(int productNo) {
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    UploadFileBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select * from upload_file where use_kind = 'PRODUCT' and target_no = ? order by file_no desc limit 1";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new UploadFileBean();
+
+	            bean.setFileNo(rs.getInt("file_no"));
+	            bean.setUseKind(rs.getString("use_kind"));
+	            bean.setTargetNo(rs.getInt("target_no"));
+	            bean.setOriginName(rs.getString("origin_name"));
+	            bean.setSavedName(rs.getString("saved_name"));
+	            bean.setFileSize(rs.getInt("file_size"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 제품 번호에 연결된 대표 사진 정보를 삭제
+	 */
+	public void deleteProductFile(int productNo) {
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "delete from upload_file where use_kind = 'PRODUCT' and target_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt);
+	    }
 	}
 }
