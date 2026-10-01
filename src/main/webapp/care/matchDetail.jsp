@@ -40,11 +40,11 @@
    int linkNo = 0;
    try { linkNo = Integer.parseInt(request.getParameter("link_no")); } catch (Exception e2) {}
 
-   /* TODO (케어 ②)
    MatchMgr mgr = new MatchMgr();
-   CareLinkBean link = mgr.getLink(linkNo);
-   if (!mgr.isMember(linkNo, idKey)) { 접근 차단 } */
-   MatchMgr mgr = new MatchMgr();
+   /* 취소·완료·후기 처리는 요청서 번호로 끝나므로 request_no 로도 들어올 수 있다. 확정된 연결 번호를 다시 찾는다 */
+   if (linkNo == 0) {
+       try { linkNo = mgr.getMatchLinkNo(Integer.parseInt(request.getParameter("request_no")), myId); } catch (Exception e2) {}
+   }
    CareLinkBean link = mgr.getLink(linkNo);
 
    if (link == null || !mgr.isMember(linkNo, myId)) {
@@ -133,6 +133,60 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <p>매칭이 확정되어 서로의 실명과 연락처가 공개되었습니다.</p>
   </div>
 </section>
+
+<%
+   /* 처리 파일(matchProc · reviewProc)이 돌려보낸 결과 안내 */
+   String flash = request.getParameter("msg");
+   String ferr  = request.getParameter("err");
+   String flashTx = null;
+   boolean flashBad = false;
+   if      ("accepted".equals(flash)) flashTx = "제안을 수락해 매칭이 확정되었습니다.";
+   else if ("cancel".equals(flash))   flashTx = "매칭이 취소되었습니다.";
+   else if ("done".equals(flash))     flashTx = "돌봄 완료 처리가 되었습니다. 돌보미 후기를 남겨 주세요.";
+   else if ("reviewed".equals(flash)) flashTx = "후기가 등록되었습니다.";
+   else if ("reason".equals(ferr))    { flashTx = "취소 사유를 꼭 적어 주세요.";                   flashBad = true; }
+   else if ("cancel".equals(ferr))    { flashTx = "취소하지 못했습니다. 이미 처리된 매칭일 수 있습니다."; flashBad = true; }
+   else if ("done".equals(ferr))      { flashTx = "완료 처리하지 못했습니다. 보호자만, 확정된 매칭에서만 할 수 있습니다."; flashBad = true; }
+   else if ("review".equals(ferr))    { flashTx = "평점(1~5점)과 후기 내용을 모두 바르게 입력해 주세요."; flashBad = true; }
+   else if ("reviewdone".equals(ferr)) { flashTx = "이미 후기를 남긴 매칭입니다. 후기는 한 번만 쓸 수 있습니다."; flashBad = true; }
+   else if ("reviewfail".equals(ferr)) { flashTx = "후기를 저장하지 못했습니다. 완료된 매칭에는 한 번만 쓸 수 있습니다."; flashBad = true; }
+   if (flashTx != null) {
+%>
+<div style="width:1200px;margin:20px auto 0">
+  <div class="notice-line" style="margin-bottom:0<%= flashBad ? ";background:#fff;border:1px solid var(--danger);color:var(--danger)" : "" %>"><%=flashTx%></div>
+</div>
+<% } %>
+<%
+   /* CGV-07 : 돌보미 쪽에서 매칭이 확정되면 모집 중인 내 구직 공고를 마감할지 고르게 한다.
+      "계속 모집" 을 누르면 이번 접속에서는 다시 묻지 않는다 */
+   if ("1".equals(request.getParameter("keep"))) session.setAttribute("keepPost", "Y");
+   JobPostBean closeAsk = null;
+   if (!isClient && isMatched && !"Y".equals((String) session.getAttribute("keepPost"))) {
+       for (JobPostBean jp : new JobMgr().listByCaregiver(myId)) if ("OPEN".equals(jp.getStatus())) closeAsk = jp;
+   }
+   boolean postClosed = "pclose".equals(request.getParameter("msg"));
+   if (closeAsk != null || postClosed) {
+%>
+<div style="width:1200px;margin:20px auto 0">
+<%   if (closeAsk != null) { %>
+  <div class="notice-line" style="margin-bottom:0;justify-content:space-between">
+    <span>매칭이 확정되었습니다. 모집 중인 구직 공고도 마감할까요?</span>
+    <span style="display:flex;gap:8px;align-items:center">
+      <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp" style="margin:0">
+        <input type="hidden" name="act" value="close">
+        <input type="hidden" name="post_no" value="<%=closeAsk.getPostNo()%>">
+        <input type="hidden" name="next" value="match">
+        <input type="hidden" name="link_no" value="<%=linkNo%>">
+        <button type="submit" class="btn btn-primary btn-sm">공고 마감</button>
+      </form>
+      <a class="btn btn-ghost btn-sm" href="?link_no=<%=linkNo%>&keep=1">계속 모집</a>
+    </span>
+  </div>
+<%   } else { %>
+  <div class="notice-line" style="margin-bottom:0">구직 공고를 마감했습니다.</div>
+<%   } %>
+</div>
+<% } %>
 
 <main>
   <div class="detail-col">

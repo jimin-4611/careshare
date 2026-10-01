@@ -101,6 +101,23 @@ main{width:1200px;margin:0 auto;padding:26px 0 60px;display:flex;gap:20px;align-
 .warn-line{font-size:12px;color:#b5613a;padding:0 20px 10px}
 </style>
 
+<%
+   /* 처리 파일(matchProc)이 돌려보낸 결과 안내 */
+   String flash = request.getParameter("msg");
+   String ferr  = request.getParameter("err");
+   String flashTx = null;
+   boolean flashBad = false;
+   if      ("rejected".equals(flash)) flashTx = "거절했습니다.";
+   else if ("offered".equals(flash))   flashTx = "제안을 보냈습니다. 보호자가 수락하면 매칭이 확정됩니다.";
+   else if ("requested".equals(flash)) flashTx = "돌봄 요청을 보냈습니다. 돌보미가 수락하면 매칭이 확정됩니다.";
+   else if ("accept".equals(ferr))    { flashTx = "수락하지 못했습니다. 받은 쪽만, 제안 중인 건만 수락할 수 있습니다."; flashBad = true; }
+   else if ("reject".equals(ferr))    { flashTx = "거절하지 못했습니다. 받은 쪽만, 제안 중인 건만 거절할 수 있습니다."; flashBad = true; }
+   if (flashTx != null) {
+%>
+<div style="width:1200px;margin:20px auto 0">
+  <div class="notice-line" style="margin-bottom:0<%= flashBad ? ";background:#fff;border:1px solid var(--danger);color:var(--danger)" : "" %>"><%=flashTx%></div>
+</div>
+<% } %>
 <main>
   <!-- 왼쪽 : 내 대화 목록 -->
   <div class="room-list">
@@ -172,9 +189,16 @@ main{width:1200px;margin:0 auto;padding:26px 0 60px;display:flex;gap:20px;align-
 	  <% } %>
 
       <!-- 제안이 도착하면 -->
-      <% if ("OFFERED".equals(link.getStatus())) { %>
+      <% if ("OFFERED".equals(link.getStatus())) {
+           /* 받은 쪽만 수락·거절한다 (MAT-10). 돌보미가 보낸 제안은 보호자가, 보호자가 보낸 돌봄 요청은 돌보미가 받는다 */
+           MatchMgr offerMgr = new MatchMgr();
+           boolean iAmReceiver = offerMgr.isOfferReceiver(linkNo, myId);
+           boolean caregiverSent = link.getCaregiverId().equals(offerMgr.getOfferer(linkNo));
+           String kindWord = caregiverSent ? "제안" : "돌봄 요청";
+      %>
       <div class="offer">
-        <h4><%= isCaregiver ? "보호자에게 제안을 전송했습니다" : "돌보미가 제안을 보냈습니다" %></h4>
+        <h4><%= iAmReceiver ? (caregiverSent ? "돌보미가 제안을 보냈습니다" : "보호자가 돌봄 요청을 보냈습니다")
+                            : (caregiverSent ? "보호자에게 제안을 전송했습니다" : "돌보미에게 돌봄 요청을 전송했습니다") %></h4>
         <dl>
           <dt>기간</dt><dd><%=link.getOfferStart()%> ~ <%=link.getOfferEnd()%></dd>
           <dt>시간당 금액</dt><dd><%=String.format("%,d", link.getOfferPay())%>원</dd>
@@ -183,11 +207,14 @@ main{width:1200px;margin:0 auto;padding:26px 0 60px;display:flex;gap:20px;align-
           <p style="font-size:13px;color:#555;margin-bottom:12px;"><%=link.getOfferMsg()%></p>
         <% } %>
         <div class="ob">
-          <% if (!isCaregiver) { %>
-            <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/matchProc.jsp?link_no=<%=linkNo%>&act=accept">수락하기</a>
-            <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/matchProc.jsp?link_no=<%=linkNo%>&act=reject">거절</a>
+          <% if (iAmReceiver) { %>
+            <form method="post" action="<%=request.getContextPath()%>/care/matchProc.jsp" style="display:contents">
+              <input type="hidden" name="link_no" value="<%=linkNo%>">
+              <button type="submit" name="act" value="accept" class="btn btn-primary btn-sm" onclick="return confirm('<%=kindWord%>을 수락하면 매칭이 확정되고, 같은 요청서의 다른 문의는 닫힙니다. 수락할까요?');">수락하기</button>
+              <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm" onclick="return confirm('거절할까요?');">거절</button>
+            </form>
           <% } else { %>
-            <span style="font-size:12px;color:var(--mint-dark);font-weight:700;">보호자의 수락을 기다리고 있습니다.</span>
+            <span style="font-size:12px;color:var(--mint-dark);font-weight:700;">상대방의 수락을 기다리고 있습니다.</span>
           <% } %>
         </div>
       </div>

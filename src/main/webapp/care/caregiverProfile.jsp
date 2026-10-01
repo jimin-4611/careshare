@@ -377,7 +377,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <% } else if (!"APPROVED".equals(c.getApproveStatus()) || !"Y".equals(c.getActiveYn())) { %>
       <p class="hide-note" style="margin-top:0">지금은 문의를 받을 수 없는 돌보미입니다.</p>
 <% } %>
-<% if (canAsk) { %>
+<% if (canAsk && job != null) { %>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestSend.jsp?id=<%=h(cgvId)%>">돌봄 요청 보내기</a>
 <% } %>
       <p class="hide-note">
