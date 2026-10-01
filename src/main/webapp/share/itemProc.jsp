@@ -27,15 +27,9 @@ ProductMgr pmgr = new ProductMgr();
 int agencyNo = pmgr.getAgencyNo(memberId);
 
 /* 파일 업로드 폴더 */
-String tempDir = UploadPath.ROOT + "/temp";
 String itemDir = UploadPath.ITEM;
 
-File tempFolder = new File(tempDir);
 File itemFolder = new File(itemDir);
-
-if (!tempFolder.exists()) {
-    tempFolder.mkdirs();
-}
 
 if (!itemFolder.exists()) {
     itemFolder.mkdirs();
@@ -47,7 +41,7 @@ MultipartRequest multi = null;
 try {
     multi = new MultipartRequest(
         request,
-        tempDir,
+        itemDir,
         UploadPath.MAX_SIZE,
         "UTF-8",
         new DefaultFileRenamePolicy()
@@ -79,6 +73,17 @@ String lastCleanDate = multi.getParameter("last_clean_date");
 /* 업로드한 실물 사진 */
 String photoOrigin = multi.getOriginalFileName("photo");
 String photoSaved = multi.getFilesystemName("photo");
+
+if (photoSaved != null) {
+    File uploadedFile = new File(itemDir, photoSaved);
+
+    String renamedName = UploadPath.savedName(photoOrigin);
+    File renamedFile = new File(itemDir, renamedName);
+
+    if (uploadedFile.renameTo(renamedFile)) {
+        photoSaved = renamedName;
+    }
+}
 
 /* 제품 번호 확인 */
 int productNo = 0;
@@ -188,19 +193,15 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     /* 새 사진을 선택한 경우 기존 사진 교체 */
     if (photoSaved != null) {
 
-        File src = new File(tempDir, photoSaved);
+        /* ITEM 폴더에 직접 저장된 새 사진 */
+        File savedFile = new File(itemDir, photoSaved);
 
-        String savedName = UploadPath.savedName(photoSaved);
-        File dest = new File(itemDir, savedName);
+        /* 기존 실물 사진 조회 */
+        UploadFileBean oldFile = imgr.getItemFile(itemNo);
 
-        boolean moved = src.renameTo(dest);
+        if (oldFile != null) {
 
-        if (moved) {
-
-            /* 기존 실물 사진 조회 */
-            UploadFileBean oldFile = imgr.getItemFile(itemNo);
-
-            if (oldFile != null) {
+            if (!oldFile.getSavedName().equals(photoSaved)) {
 
                 File oldPhoto = new File(
                     UploadPath.ITEM,
@@ -210,20 +211,20 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
                 if (oldPhoto.exists()) {
                     oldPhoto.delete();
                 }
-
-                imgr.deleteItemFile(itemNo);
             }
 
-            /* 새 사진 정보 등록 */
-            UploadFileBean fileBean = new UploadFileBean();
-
-            fileBean.setTargetNo(itemNo);
-            fileBean.setOriginName(photoOrigin);
-            fileBean.setSavedName(savedName);
-            fileBean.setFileSize((int) dest.length());
-
-            imgr.insertItemFile(fileBean);
+            imgr.deleteItemFile(itemNo);
         }
+
+        /* 새 사진 정보 등록 */
+        UploadFileBean fileBean = new UploadFileBean();
+
+        fileBean.setTargetNo(itemNo);
+        fileBean.setOriginName(photoOrigin);
+        fileBean.setSavedName(photoSaved);
+        fileBean.setFileSize((int) savedFile.length());
+
+        imgr.insertItemFile(fileBean);
     }
     
     /* ═══════════════════════════════════════
@@ -253,6 +254,12 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
          );
          return;
      }
+     
+     File originalPhoto = null;
+
+     if (photoSaved != null) {
+         originalPhoto = new File(itemDir, photoSaved);
+     }
 
      for (int i = 0; i < quantity; i++) {
 
@@ -276,32 +283,40 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
          /* 사진이 있는 경우 각 실물에 사진 저장 */
          if (photoSaved != null && newItemNo > 0) {
 
-             File src = new File(tempDir, photoSaved);
+             String savedName = photoSaved;
+             File savedFile = originalPhoto;
 
-             String savedName = UploadPath.savedName(photoOrigin);
-             File dest = new File(itemDir, savedName);
+             /*
+              * 첫 번째 실물은 MultipartRequest가 저장한 사진을 그대로 사용하고,
+              * 두 번째 실물부터 별도 파일로 복사한다.
+              */
+             if (i > 0) {
 
-             FileInputStream fis = null;
-             FileOutputStream fos = null;
+                 savedName = UploadPath.savedName(photoOrigin);
+                 savedFile = new File(itemDir, savedName);
 
-             try {
-                 fis = new FileInputStream(src);
-                 fos = new FileOutputStream(dest);
+                 FileInputStream fis = null;
+                 FileOutputStream fos = null;
 
-                 byte[] buffer = new byte[8192];
-                 int length;
+                 try {
+                     fis = new FileInputStream(originalPhoto);
+                     fos = new FileOutputStream(savedFile);
 
-                 while ((length = fis.read(buffer)) != -1) {
-                     fos.write(buffer, 0, length);
-                 }
+                     byte[] buffer = new byte[8192];
+                     int length;
 
-             } finally {
-                 if (fis != null) {
-                     fis.close();
-                 }
+                     while ((length = fis.read(buffer)) != -1) {
+                         fos.write(buffer, 0, length);
+                     }
 
-                 if (fos != null) {
-                     fos.close();
+                 } finally {
+                     if (fis != null) {
+                         fis.close();
+                     }
+
+                     if (fos != null) {
+                         fos.close();
+                     }
                  }
              }
 
@@ -310,7 +325,7 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
              fileBean.setTargetNo(newItemNo);
              fileBean.setOriginName(photoOrigin);
              fileBean.setSavedName(savedName);
-             fileBean.setFileSize((int) dest.length());
+             fileBean.setFileSize((int) savedFile.length());
 
              imgr.insertItemFile(fileBean);
          }

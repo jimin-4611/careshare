@@ -3,10 +3,12 @@ package careshare.community;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
+import careshare.common.UploadFileBean;
 
 /**
  * 게시글 조회 — 커뮤니티 홈(화면 17) · 마이페이지(화면 22)   담당 : 케어 ① (팀장)
@@ -454,5 +456,98 @@ public class BoardMgr {
 		sb.append(name.charAt(0));
 		for (int i = 1; i < name.length(); i++) sb.append("○");
 		return sb.toString();
+	}
+	
+	/* ─────────────────────────────────────────────────────────────
+	   게시글 작성(write.jsp)
+	   ───────────────────────────────────────────────────────────── */
+	
+	/**
+	 * 일반 게시글을 등록
+	 * 등록 후 생성된 게시글 번호를 BoardBean에 저장
+	 */
+	public void insertBoard(BoardBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into board(member_id, category, title, content, gu) values (?, ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+			pstmt.setString(1, bean.getMemberId());
+			pstmt.setString(2, bean.getCategory());
+			pstmt.setString(3, bean.getTitle());
+			pstmt.setString(4, bean.getContent());
+			pstmt.setString(5, bean.getGu());
+			pstmt.executeUpdate();
+
+			rs = pstmt.getGeneratedKeys();
+
+			if (rs.next()) {
+				bean.setBoardNo(rs.getInt(1));
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+	
+	/**
+	 * 게시글에 선택한 태그를 등록
+	 */
+	public void insertBoardTags(int boardNo, String[] tagCodes) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into board_tag(board_no, tag_code) values (?, ?)";
+			pstmt = con.prepareStatement(sql);
+
+			for (int i = 0; i < tagCodes.length; i++) {
+				pstmt.setInt(1, boardNo);
+				pstmt.setString(2, tagCodes[i]);
+				pstmt.addBatch();
+			}
+
+			pstmt.executeBatch();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+	
+	/**
+	 * 게시글 사진 정보를 upload_file 테이블에 등록
+	 */
+	public void insertBoardFile(UploadFileBean bean) {
+		Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('BOARD', ?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.setString(2, bean.getOriginName());
+	        pstmt.setString(3, bean.getSavedName());
+	        pstmt.setInt(4, bean.getFileSize());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
 	}
 }
