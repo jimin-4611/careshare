@@ -1,17 +1,21 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="careshare.care.CareRequestBean" %>
 <%@ page import="careshare.care.MatchMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 8 처리 · 돌보미 후기/평점 등록  담당 : 케어 ②
    기능 : MAT-13
    테이블 : care_request, caregiver
+   ── 처리 파일이라 화면을 내보내지 않는다. 돌아간 매칭 상세(8)가 msg · err 코드로 안내한다.
+   ── 완료된 매칭에 1회만 쓸 수 있다 (Mgr 의 where 절이 막는다). 저장된 뒤 다시 읽어 확인한다.
    ════════════════════════════════════════════════════════════════ */
 
 request.setCharacterEncoding("UTF-8");
+String ctx = request.getContextPath();
 
 String idKey = (String) session.getAttribute("idKey");
 if (idKey == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	response.sendRedirect(ctx + "/member/login.jsp");
 	return;
 }
 
@@ -22,19 +26,29 @@ try { rating = Integer.parseInt(request.getParameter("rating")); } catch (Except
 
 String review = request.getParameter("review");
 
-if (requestNo == 0 || rating < 1 || rating > 5 || review == null || "".equals(review.trim())) {
-	out.println("<script>");
-	out.println("alert('평점(1~5점)과 후기 내용을 모두 바르게 입력해 주세요.');");
-	out.println("history.back();");
-	out.println("</script>");
+MatchMgr mgr = new MatchMgr();
+int linkNo = (requestNo == 0) ? 0 : mgr.getMatchLinkNo(requestNo, idKey);     // 당사자인지도 함께 확인된다
+if (linkNo == 0) {
+	response.sendRedirect(ctx + "/care/home.jsp");
+	return;
+}
+String backUrl = ctx + "/care/matchDetail.jsp?link_no=" + linkNo;
+
+if (rating < 1 || rating > 5 || review == null || "".equals(review.trim())) {
+	response.sendRedirect(backUrl + "&err=review");
+	return;
+}
+if (review.trim().length() > 1000) review = review.trim().substring(0, 1000);
+
+// 이미 후기를 쓴 매칭이면 저장하지 않고 알려 준다 (후기는 1회만, MAT-13)
+CareRequestBean before = mgr.getRequest(requestNo);
+if (before != null && before.getRating() > 0) {
+	response.sendRedirect(backUrl + "&err=reviewdone");
 	return;
 }
 
-MatchMgr mgr = new MatchMgr();
 mgr.insertReview(requestNo, idKey, rating, review.trim());
 
-out.println("<script>");
-out.println("alert('돌보미 후기가 등록되었습니다.');");
-out.println("location.href='" + request.getContextPath() + "/care/matchDetail.jsp?request_no=" + requestNo + "';");
-out.println("</script>");
+CareRequestBean q = mgr.getRequest(requestNo);
+response.sendRedirect(backUrl + (q != null && q.getRating() > 0 ? "&msg=reviewed" : "&err=reviewfail"));
 %>

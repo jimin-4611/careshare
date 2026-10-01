@@ -175,6 +175,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)">
       등록이 반려되었습니다.<%= (me.getRejectReason() == null || "".equals(me.getRejectReason())) ? "" : " 사유 : " + h(me.getRejectReason()) %> 내용을 고쳐 다시 내 주세요.
     </div>
+<% } else if ("pclose".equals(msg)) { %>
+    <div class="notice-line">공고를 마감했습니다.</div>
 <% } else if ("rest".equals(msg)) { %>
     <div class="notice-line">쉬어가기로 바꿨습니다. 다시 활동하기 전까지 추천과 검색에 나오지 않습니다.</div>
 <% } else if ("active".equals(msg)) { %>
@@ -182,6 +184,29 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <% } else if (!"Y".equals(me.getActiveYn())) { %>
     <div class="notice-line">지금은 쉬는 중이라 추천과 검색에 나오지 않습니다.</div>
 <% } %>
+
+<%
+   /* CGV-07 : 진행 중인 매칭이 있는데 모집 중인 구직 공고가 남아 있으면 마감할지 묻는다. "계속 모집" 은 이번 접속에서 다시 묻지 않는다 */
+   if ("1".equals(request.getParameter("keep"))) session.setAttribute("keepPost", "Y");
+   if (cntLink > 0 && !"Y".equals((String) session.getAttribute("keepPost"))) {
+       JobPostBean askPost = null;
+       for (JobPostBean jp : new JobMgr().listByCaregiver(myId)) if ("OPEN".equals(jp.getStatus())) askPost = jp;
+       if (askPost != null) {
+%>
+    <div class="notice-line" style="justify-content:space-between">
+      <span>매칭이 확정된 건이 있습니다. 모집 중인 구직 공고도 마감할까요?</span>
+      <span style="display:flex;gap:8px;align-items:center">
+        <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp" style="margin:0">
+          <input type="hidden" name="act" value="close">
+          <input type="hidden" name="post_no" value="<%=askPost.getPostNo()%>">
+          <input type="hidden" name="next" value="mypage">
+          <button type="submit" class="btn btn-primary btn-sm">공고 마감</button>
+        </form>
+        <a class="btn btn-ghost btn-sm" href="?tab=<%=tab%>&keep=1">계속 모집</a>
+      </span>
+    </div>
+<%     }
+   } %>
 
     <div class="tabs" style="margin-bottom:16px">
       <a class="<%= "link".equals(tab)?"on":"" %>" href="?tab=link">진행 중 매칭<span class="n"><%=cntLink%></span></a>

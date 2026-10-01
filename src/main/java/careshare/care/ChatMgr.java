@@ -286,19 +286,46 @@ public class ChatMgr {
 
 			// 2) 돌보미가 답장한 경우: 응답률 갱신 체크
 			// 해당 연결의 caregiver_id 확인
-			sql = "select caregiver_id, started_by from care_link where link_no = ?";
+			sql = "select l.caregiver_id, l.started_by, r.member_id"
+			    + "  from care_link l join care_request r on r.request_no = l.request_no"
+			    + " where l.link_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			rs = pstmt.executeQuery();
 
 			String caregiverId = null;
 			String startedBy = null;
+			String guardianId = null;
 			if (rs.next()) {
 				caregiverId = rs.getString(1);
 				startedBy = rs.getString(2);
+				guardianId = rs.getString(3);
 			}
 			rs.close();
 			pstmt.close();
+
+			// 상대방에게 새 메시지 알림 (NTF-02). 같은 대화방의 안 읽은 알림이 이미 있으면 또 만들지 않는다
+			String partnerId = (caregiverId != null && caregiverId.equals(senderId)) ? guardianId : caregiverId;
+			if (partnerId != null && !partnerId.equals(senderId)) {
+				String url = "/care/chat.jsp?link_no=" + linkNo;
+				sql = "select count(*) from alarm where member_id = ? and link_url = ? and read_yn = 'N'";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, partnerId);
+				pstmt.setString(2, url);
+				rs = pstmt.executeQuery();
+				boolean already = rs.next() && rs.getInt(1) > 0;
+				rs.close();
+				pstmt.close();
+				if (!already) {
+					sql = "insert into alarm (member_id, alarm_kind, content, link_url, read_yn, reg_date)"
+					    + " values (?, 'MATCH', '새 문의·메시지가 도착했습니다.', ?, 'N', now())";
+					pstmt = con.prepareStatement(sql);
+					pstmt.setString(1, partnerId);
+					pstmt.setString(2, url);
+					pstmt.executeUpdate();
+					pstmt.close();
+				}
+			}
 
 			// 보호자가 시작(USER)한 문의에 돌보미가 첫 메시지를 남긴 경우 응답률 재계산
 			if (caregiverId != null && caregiverId.equals(senderId) && "USER".equals(startedBy)) {
