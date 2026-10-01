@@ -7,7 +7,7 @@
 <%@ page import= "careshare.share.ItemMgr" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
-   기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer
+   기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer, board, rental
    ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
@@ -33,6 +33,10 @@ if (agency == null) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
 	return;
 }
+
+HashMap<String, Number> reviewSummary = agencyMgr.getReviewSummary(agencyNo);
+double agencyAvgSatisfaction = reviewSummary.get("avgSatisfaction").doubleValue();
+int agencyReviewCount = reviewSummary.get("reviewCount").intValue();
 
 ProductMgr productMgr = new ProductMgr();
 Vector<ProductBean> productList = productMgr.getProductList(agencyNo);
@@ -127,8 +131,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
 		</div>
         <div class="mt">
-          <div><b class="star"><strong>-</strong></b>평균 평점</div> <!-- 다른  -->
-          <div><b><strong>-</strong></b>후기</div>
+          <div><b class="star"><%=agencyReviewCount > 0 ? String.format("%.1f", agencyAvgSatisfaction) : "-"%></b>평균 평점</div>
+          <div><b><%=agencyReviewCount%></b>후기</div>
           <div><b><%=summary[0]%></b>보유 품목</div>
           <div><b><%=summary[2]%></b>빌릴 수 있음</div>
         </div>
@@ -138,7 +142,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     <div class="blk">
       <h2>이용 안내</h2>
       <dl class="dl">
-        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아 가십니다</dd>
+        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아갑니다</dd>
         <dt>대여 기간</dt><dd>기본 1개월, 최대 6개월까지 연장할 수 있습니다</dd>
         <dt>보증금</dt><dd>품목에 따라 다릅니다. 반납하시면 돌려드립니다</dd>
         <dt>배송</dt><dd>해운대구, 수영구 안에서는 배송해 드립니다 (실비)</dd>
