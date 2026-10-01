@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 5 · 추천 목록      담당 : 케어 ① (팀장)
@@ -22,14 +23,41 @@ if (sort == null) sort = "score";
    이 화면은 그것을 읽기만 한다. 화면을 열 때마다 다시 계산하지 않는다. */
 RecommendMgr    mgr  = new RecommendMgr();
 RequestMgr      rMgr = new RequestMgr();
+
+/* ★ 이 화면은 요청서를 쓴 사람만 본다 (기능설계서 11장 화면 5 · 접근 권한 : 이용자).
+     추천 결과에는 돌보미의 점수와 추천 이유가 들어 있어서, request_no 만 바꿔
+     남의 요청서를 들여다보는 일을 막아야 한다. requestForm.jsp 와 같은 모양이다. */
+
+/* 로그인부터. 로그인을 마치면 이 화면으로 돌아온다 (MEM-04) */
+if (session.getAttribute("idKey") == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp?url="
+	    + java.net.URLEncoder.encode("/care/recommend.jsp?request_no=" + reqNo, "UTF-8"));
+	return;
+}
+
+/* 본인이 쓴 요청서인지 본다. 작성자를 알려면 요청서를 먼저 읽어야 한다.
+   없는 번호도 여기서 같이 걸러진다 (req == null) */
 CareRequestBean req  = rMgr.getRequest(reqNo);
+if (req == null || !req.getMemberId().equals(session.getAttribute("idKey"))) {
+	response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=request&msg=e1");
+	return;
+}
 
 Vector<RecommendBean> list = mgr.listRecommend(reqNo, sort);
 int linked = mgr.countLink(reqNo);            // 지금 문의 중인 수 (최대 5)
 
-/* 요청서의 필요한 도움·상황 태그는 request_option 에 따로 들어 있다 */
+/* 요청서의 필요한 도움·상황 태그는 request_option 에 따로 들어 있다.
+   ★ kind 는 HELP 와 SITUATION 두 가지뿐이다 (table.sql 의 request_option 주석).
+     requestProc.jsp 120줄이 SITUATION 으로 넣으므로 여기서도 그 이름으로 읽는다.
+     TAG 로 읽으면 늘 빈 목록이 되어 상황 칸이 "지정 없음" 으로 나온다. */
 Vector<String> helpList = rMgr.getOption(reqNo, "HELP");
-Vector<String> tagList  = rMgr.getOption(reqNo, "TAG");
+Vector<String> tagList  = rMgr.getOption(reqNo, "SITUATION");
+
+/* 상황 태그는 요청서에 코드(S01 …)로만 들어 있다. 화면에는 이름으로 보여야 하므로
+   tag 표에서 코드-이름 사전을 만들어 둔다 (requestList.jsp 88줄과 같은 방식).
+   사전에 없는 코드는 태그를 지운 경우이므로 코드를 그대로 보여 준다. */
+Map<String, String> tagName = new HashMap<String, String>();
+for (TagBean tb : new TagMgr().listTag("SITUATION")) tagName.put(tb.getTagCode(), tb.getTagName());
 
 /* 코드값을 사람이 읽는 말로 바꾼다 */
 String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
@@ -214,9 +242,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
   <div class="side-col">
     <div class="req-box">
       <h3>요청서 내용</h3>
-<% if (req == null) { %>
-      <p class="muted">요청서를 찾을 수 없습니다.</p>
-<% } else { %>
+      <%-- req 는 위에서 본인 것인지 확인하고, 없거나 남의 것이면 돌려보냈다.
+           그러니 여기서는 반드시 있다 --%>
       <dl>
         <dt>대상</dt>
         <dd><%
@@ -267,14 +294,14 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
              if (tagList.size() == 0) out.print("지정 없음");
              for (int g = 0; g < tagList.size(); g++) {
                  if (g > 0) out.print(", ");
-                 out.print(tagList.get(g));
+                 String tn = tagName.get(tagList.get(g));
+                 out.print(tn == null ? tagList.get(g) : tn);
              }
            %></dd>
 
         <dt>금액</dt>
         <dd><%= req.getPay() > 0 ? "시간당 " + String.format("%,d", req.getPay()) + "원" : "협의" %></dd>
       </dl>
-<% } %>
       <a class="btn btn-ghost btn-sm"
          href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%=reqNo%>">요청서 고치기</a>
     </div>

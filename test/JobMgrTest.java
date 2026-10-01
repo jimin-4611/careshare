@@ -139,10 +139,22 @@ public class JobMgrTest {
 		Vector<CareRequestBean> ol = rMgr.listOpenSearch("해운대구", "SENIOR", "REGULAR", null, null, null, "new", CGV, 0, 100000);
 		boolean found = false;
 		for (CareRequestBean x : ol) if (x.getRequestNo() == reqNo) found = true;
-		check("열린 요청서 검색에 나옴", found && rMgr.countOpenSearch("해운대구", "SENIOR", "REGULAR", null, null, null) >= 1, ol.size() + "건");
-		int fit = rMgr.countOpenSearch(null, null, null, null, CGV, "1010100");
-		int fitOther = rMgr.countOpenSearch(null, null, null, null, OTH, "1010100");
+		check("열린 요청서 검색에 나옴", found && rMgr.countOpenSearch("해운대구", "SENIOR", "REGULAR", null, null, null, CGV) >= 1, ol.size() + "건");
+		int fit = rMgr.countOpenSearch(null, null, null, null, CGV, "1010100", CGV);
+		int fitOther = rMgr.countOpenSearch(null, null, null, null, OTH, "1010100", OTH);
 		check("내 조건과 맞는 것만: 내 지역·대상이 있어야 나옴", fit >= 1 && fitOther == 0, "나 " + fit + " / 남 " + fitOther);
+
+		CareRequestBean mine2 = new CareRequestBean();            // 돌보미가 쓴 자기 요청서
+		mine2.setMemberId(CGV); mine2.setTargetType("SENIOR"); mine2.setGu("해운대구"); mine2.setCareType("REGULAR");
+		mine2.setStartDate("2099-01-01"); mine2.setDayBit("1010100"); mine2.setStartTime("09:00:00"); mine2.setEndTime("14:00:00");
+		mine2.setPay(15000); mine2.setPayNego("Y"); mine2.setSituation("내 가족 돌봄"); mine2.setOfferYn("Y"); mine2.setStatus("RECRUIT");
+		rMgr.insertRequest(mine2);
+		boolean seeOwn = false;
+		for (CareRequestBean x : rMgr.listOpenSearch(null, null, null, null, null, null, "new", CGV, 0, 100000)) if (x.getRequestNo() == mine2.getRequestNo()) seeOwn = true;
+		boolean seeByOther = false;
+		for (CareRequestBean x : rMgr.listOpenSearch(null, null, null, null, null, null, "new", OTH, 0, 100000)) if (x.getRequestNo() == mine2.getRequestNo()) seeByOther = true;
+		check("내가 쓴 요청서는 열린 요청서에서 빠짐(남에게는 보임)", !seeOwn && seeByOther, "내 목록 " + seeOwn + " / 남 목록 " + seeByOther);
+		check("돌보미도 자기 요청서로 문의 가능(유형 무관)", chat.checkInquiry(mine2.getRequestNo(), CGV) == 0, "");
 
 		check("모집 중 내 요청서는 문의 가능(0)", chat.checkInquiry(reqNo, USER) == 0, "");
 		check("남의 요청서로는 문의 불가(1)", chat.checkInquiry(reqNo, OTH) == 1, "");
@@ -181,7 +193,7 @@ public class JobMgrTest {
 			jMgr.listByCaregiver(CGV);
 			jMgr.countOpen(CGV);
 			rMgr.listOpenSearch(null, null, null, null, null, null, "near", CGV, 0, 10);
-			rMgr.countOpenSearch(null, null, null, null, CGV, "1010100");
+			rMgr.countOpenSearch(null, null, null, null, CGV, "1010100", CGV);
 			chat.checkInquiry(reqNo, USER);
 			chat.getLinkNo(reqNo, CGV);
 		}

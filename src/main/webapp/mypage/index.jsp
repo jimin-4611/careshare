@@ -75,6 +75,7 @@ if (msg != null) {
 	else if ("c1".equals(msg)) msgText = "요청서를 취소했습니다. 진행 중이던 문의도 함께 닫혔습니다.";
 	else if ("c0".equals(msg)) { msgText = "취소하지 못했습니다. 모집 중인 요청서만 취소할 수 있습니다."; msgOk = false; }
 	else if ("e0".equals(msg)) { msgText = "모집 중인 본인의 요청서만 고칠 수 있습니다."; msgOk = false; }
+	else if ("e1".equals(msg)) { msgText = "본인이 쓰신 요청서의 추천 결과만 보실 수 있습니다."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
