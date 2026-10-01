@@ -492,7 +492,7 @@ if (itemCount[1] > 0) {
       </dl>
     </div>
     <div class="act">
-      <h3>바로 하기</h3>
+      <h3>바로 가기</h3>
       <%
 		if ("USER".equals(loginType)) {
 		%>
@@ -503,8 +503,8 @@ if (itemCount[1] > 0) {
 		<%
 		}
 		%>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
-         style="color:var(--danger)">신고하기</a>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp?type=AGENCY&no=<%=agencyNo%>"
+         style="color:var(--danger)">검색창으로 돌아가기</a>
     </div>
   </div>
 </main>
