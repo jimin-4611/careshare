@@ -72,6 +72,7 @@ public class ProductMgr {
 				bean.setProductNo(rs.getInt("product_no"));
 				bean.setAgencyNo(rs.getInt("agency_no"));
 				bean.setCategory(rs.getString("category"));
+				bean.setTargetType(rs.getString("target_type"));
 				bean.setItemName(rs.getString("item_name"));
 				bean.setMaker(rs.getString("maker"));
 				bean.setModelName(rs.getString("model_name"));
@@ -132,6 +133,7 @@ public class ProductMgr {
 	            bean.setProductNo(rs.getInt("product_no"));
 	            bean.setAgencyNo(rs.getInt("agency_no"));
 	            bean.setCategory(rs.getString("category"));
+	            bean.setTargetType(rs.getString("target_type"));
 	            bean.setItemName(rs.getString("item_name"));
 	            bean.setMaker(rs.getString("maker"));
 	            bean.setModelName(rs.getString("model_name"));
@@ -178,6 +180,7 @@ public class ProductMgr {
 				bean.setProductNo(rs.getInt("product_no"));
 				bean.setAgencyNo(rs.getInt("agency_no"));
 				bean.setCategory(rs.getString("category"));
+				bean.setTargetType(rs.getString("target_type"));
 				bean.setItemName(rs.getString("item_name"));
 				bean.setMaker(rs.getString("maker"));
 				bean.setModelName(rs.getString("model_name"));
@@ -211,26 +214,21 @@ public class ProductMgr {
 
 	    try {
 	        con = pool.getConnection();
-
 	        sql = "insert into product "
-	            + "(agency_no, category, item_name, maker, model_name, spec, "
+	            + "(agency_no, category, target_type, item_name, maker, model_name, spec, "
 	            + "rent_fee, max_days, benefit_yn) "
-	            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-	        pstmt = con.prepareStatement(
-	            sql,
-	            PreparedStatement.RETURN_GENERATED_KEYS
-	        );
-
+	            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
 	        pstmt.setInt(1, bean.getAgencyNo());
 	        pstmt.setString(2, bean.getCategory());
-	        pstmt.setString(3, bean.getItemName());
-	        pstmt.setString(4, bean.getMaker());
-	        pstmt.setString(5, bean.getModelName());
-	        pstmt.setString(6, bean.getSpec());
-	        pstmt.setInt(7, bean.getRentFee());
-	        pstmt.setInt(8, bean.getMaxDays());
-	        pstmt.setString(9, bean.getBenefitYn());
+	        pstmt.setString(3,bean.getTargetType());
+	        pstmt.setString(4, bean.getItemName());
+	        pstmt.setString(5, bean.getMaker());
+	        pstmt.setString(6, bean.getModelName());
+	        pstmt.setString(7, bean.getSpec());
+	        pstmt.setInt(8, bean.getRentFee());
+	        pstmt.setInt(9, bean.getMaxDays());
+	        pstmt.setString(10, bean.getBenefitYn());
 
 	        pstmt.executeUpdate();
 
@@ -260,19 +258,20 @@ public class ProductMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "update product set category = ?, item_name = ?, maker = ?, model_name = ?, spec = ?, rent_fee = ?, max_days = ?, "
+			sql = "update product set category = ?, target_type = ?, item_name = ?, maker = ?, model_name = ?, spec = ?, rent_fee = ?, max_days = ?, "
 					+ "benefit_yn = ? where product_no = ? and agency_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, bean.getCategory());
-			pstmt.setString(2, bean.getItemName());
-			pstmt.setString(3, bean.getMaker());
-			pstmt.setString(4, bean.getModelName());
-			pstmt.setString(5, bean.getSpec());
-			pstmt.setInt(6, bean.getRentFee());
-			pstmt.setInt(7, bean.getMaxDays());
-			pstmt.setString(8, bean.getBenefitYn());
-			pstmt.setInt(9, bean.getProductNo());
-			pstmt.setInt(10, bean.getAgencyNo());
+			pstmt.setString(2, bean.getTargetType());
+			pstmt.setString(3, bean.getItemName());
+			pstmt.setString(4, bean.getMaker());
+			pstmt.setString(5, bean.getModelName());
+			pstmt.setString(6, bean.getSpec());
+			pstmt.setInt(7, bean.getRentFee());
+			pstmt.setInt(8, bean.getMaxDays());
+			pstmt.setString(9, bean.getBenefitYn());
+			pstmt.setInt(10, bean.getProductNo());
+			pstmt.setInt(11, bean.getAgencyNo());
 			pstmt.executeUpdate();
 
 		} catch (Exception e) {
@@ -398,25 +397,27 @@ public class ProductMgr {
 	}
 	
 	/**
-	 * product 테이블에 등록된 카테고리 목록을 조회
-	 * 중복된 카테고리는 제외하고 카테고리명 순으로 반환
+	 * 사용 중인 물품 카테고리 목록을 조회
 	 * 제품 등록 화면의 카테고리 선택 목록에서 사용
 	 * (참고) 기타 카테고리가 없을 경우 추가
 	 */
 	public Vector<String> getCategoryList() {
-	    Connection con = null;
+		Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
+	    String sql = null;
 	    Vector<String> vlist = new Vector<String>();
 
 	    try {
 	        con = pool.getConnection();
-	        String sql = "select distinct category from product order by category";
+	        sql = "select tag_name from tag where tag_kind = ? and use_yn = ? order by sort_no";
 	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, "ITEM");
+	        pstmt.setString(2, "Y");
 	        rs = pstmt.executeQuery();
 
 	        while (rs.next()) {
-	            vlist.add(rs.getString("category"));
+	            vlist.add(rs.getString("tag_name"));
 	        }
 
 	        if (!vlist.contains("기타")) {
@@ -466,6 +467,7 @@ public class ProductMgr {
 	            bean.setProductNo(rs.getInt("product_no"));
 	            bean.setAgencyNo(rs.getInt("agency_no"));
 	            bean.setCategory(rs.getString("category"));
+	            bean.setTargetType(rs.getString("target_type"));
 	            bean.setItemName(rs.getString("item_name"));
 	            bean.setMaker(rs.getString("maker"));
 	            bean.setModelName(rs.getString("model_name"));
