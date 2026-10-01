@@ -91,6 +91,7 @@ public class RentalMgr {
 		return count;
 	}
 	
+	///// 아래부터는 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 기관에 접수된 대여 신청 및 대여 목록을 제품을 기준으로 조회
 	 * 실물이 아직 배정되지 않은 신청 건 포함
@@ -351,7 +352,7 @@ public class RentalMgr {
 	
 	/**
 	 * 기관의 반납 예정 대여 목록을 조회
-	 * 대여 중이거나 연체된 건을 반납 예정일이 가까운 순서로 조회
+	 * 대여 중이거나 연체된 건을 반납 예정일이 가까운 순서로 5건 조회
 	 */
 	public Vector<RentalBean> getReturnSchedule(int agencyNo) {
 	    Connection con = null;
@@ -367,7 +368,7 @@ public class RentalMgr {
 	                + "where p.agency_no = ? "
 	                + "and r.status in ('RENTED', 'OVERDUE') "
 	                + "and r.due_date is not null "
-	                + "order by r.due_date asc";
+	                + "order by r.due_date asc limit 5";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
 	        rs = pstmt.executeQuery();
@@ -666,6 +667,136 @@ public class RentalMgr {
 
 	        while (rs.next()) {
 	            vlist.add(rs.getString(1));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 해당 기관의 승인 대기 중인 대여 신청 건수를 조회
+	 */
+	public int countRequestedRental(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from rental r join product p on r.product_no = p.product_no "
+	            + "where p.agency_no = ? and r.status = 'REQUESTED'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 해당 기관의 오늘 반납 예정 대여 건수를 조회
+	 */
+	public int countTodayReturn(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from rental r join product p on r.product_no = p.product_no "
+	            + "where p.agency_no = ? and r.status = 'RENTED' and r.due_date = curdate()";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 해당 기관의 연체 중인 대여 건수를 조회
+	 */
+	public int countOverdueRental(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from rental r join product p on r.product_no = p.product_no "
+	            + "where p.agency_no = ? and r.status = 'OVERDUE'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 해당 기관의 최근 대여 신청 5건을 조회
+	 */
+	public Vector<RentalBean> getRecentRentalList(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select r.*, p.item_name from rental r join product p on r.product_no = p.product_no "
+	            + "where p.agency_no = ? order by r.rental_no desc limit 5";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setUserName(rs.getString("user_name"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
 	        }
 
 	    } catch (Exception e) {
