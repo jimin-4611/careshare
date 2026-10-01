@@ -15,83 +15,7 @@ public class RentalMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
-	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */
-	/**
-	 * 대여 신청 등록 (RNT-01)
-	 * 신청 시에는 제품만 정해지고 실물은 아직 배정하지 않는다.
-	 */
-	public void insertRental(RentalBean bean) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		String sql = null;
-		
-		try {
-			con = pool.getConnection();
-			
-			sql = "insert into rental "
-				+ "(product_no, item_no, member_id, start_date, period_days, due_date, "
-				+ "visit_datetime, user_name, user_relation, user_phone, "
-				+ "grade_agree_yn, request_memo, status, reg_date) "
-				+ "values (?, null, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
-			
-			pstmt = con.prepareStatement(sql);
-			
-			pstmt.setInt(1, bean.getProductNo());
-			pstmt.setString(2, bean.getMemberId());
-			pstmt.setString(3, bean.getStartDate());
-			pstmt.setInt(4, bean.getPeriodDays());
-			pstmt.setString(5, bean.getDueDate());
-			pstmt.setString(6, bean.getVisitDatetime());
-			pstmt.setString(7, bean.getUserName());
-			pstmt.setString(8, bean.getUserRelation());
-			pstmt.setString(9, bean.getUserPhone());
-			pstmt.setString(10, bean.getGradeAgreeYn());
-			pstmt.setString(11, bean.getRequestMemo());
-			
-			pstmt.executeUpdate();
-			
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt);
-		}
-	}
-	
-	/**
-	 * 회원의 현재 진행 중 대여 건수를 조회한다.
-	 */
-	public int countActiveRental(String memberId) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		ResultSet rs = null;
-		String sql = null;
-		int count = 0;
-
-		try {
-			con = pool.getConnection();
-
-			sql = "select count(*) from rental "
-				+ "where member_id = ? "
-				+ "and status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')";
-
-			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, memberId);
-			rs = pstmt.executeQuery();
-
-			if (rs.next()) {
-				count = rs.getInt(1);
-			}
-
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt, rs);
-		}
-
-		return count;
-	}
-	
-	///// 아래부터는 쉐어② 담당 ///////////////////////////////////////////////////
+	///// 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 기관에 접수된 대여 신청 및 대여 목록을 제품을 기준으로 조회
 	 * 실물이 아직 배정되지 않은 신청 건 포함
@@ -805,6 +729,82 @@ public class RentalMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return vlist;
+	}
+	
+	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */
+	/**
+	 * 대여 신청 등록 (RNT-01)
+	 * 신청 시에는 제품만 정해지고 실물은 아직 배정하지 않는다.
+	 */
+	public void insertRental(RentalBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+		
+		try {
+			con = pool.getConnection();
+			
+			sql = "insert into rental "
+				+ "(product_no, item_no, member_id, start_date, period_days, due_date, "
+				+ "visit_datetime, user_name, user_relation, user_phone, "
+				+ "grade_agree_yn, request_memo, status, reg_date) "
+				+ "values (?, null, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
+			
+			pstmt = con.prepareStatement(sql);
+			
+			pstmt.setInt(1, bean.getProductNo());
+			pstmt.setString(2, bean.getMemberId());
+			pstmt.setString(3, bean.getStartDate());
+			pstmt.setInt(4, bean.getPeriodDays());
+			pstmt.setString(5, bean.getDueDate());
+			pstmt.setString(6, bean.getVisitDatetime());
+			pstmt.setString(7, bean.getUserName());
+			pstmt.setString(8, bean.getUserRelation());
+			pstmt.setString(9, bean.getUserPhone());
+			pstmt.setString(10, bean.getGradeAgreeYn());
+			pstmt.setString(11, bean.getRequestMemo());
+			
+			pstmt.executeUpdate();
+			
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+	
+	/**
+	 * 회원의 현재 진행 중 대여 건수를 조회한다.
+	 */
+	public int countActiveRental(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+
+			sql = "select count(*) from rental "
+				+ "where member_id = ? "
+				+ "and status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				count = rs.getInt(1);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
 	}
 }
 

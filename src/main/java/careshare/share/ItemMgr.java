@@ -15,6 +15,7 @@ public class ItemMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
+	///// 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 실물 번호로 개별 실물 정보를 조회한다.
 	 */

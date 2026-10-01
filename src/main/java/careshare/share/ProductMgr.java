@@ -17,6 +17,7 @@ public class ProductMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
+	///// 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 기간 회원의 member_id를 이용하여 agency_no를 조회
 	 * 제품 등록 및 기간별 제품 조회 시 사용

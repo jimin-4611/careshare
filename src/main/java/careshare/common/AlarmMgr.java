@@ -12,6 +12,7 @@ public class AlarmMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
+	///// 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 회원에게 새로운 알림을 생성
 	 */
