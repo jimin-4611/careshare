@@ -78,7 +78,6 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/community/boardProc.jsp">
   <% if (isEdit) { %><input type="hidden" name="board_no" value="<%=boardNo%>"><% } %>
-  <input type="hidden" name="act" value="<%= isEdit ? "update" : "insert" %>">
 
   <div class="form-sec">
     <h2>어떤 글인가요<span class="req">*</span></h2>
@@ -141,8 +140,13 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="foot-bar">
     <div class="fi">
       <span class="msg">올리신 글은 언제든 고치거나 지우실 수 있습니다.</span>
+      	<%if(isEdit){ %>
+      		<button type="submit" class="btn btn-ghost" name="act" value="delete" formnovalidate onclick="return confirm('글을 삭제하시겠습니까?');">
+      			삭제
+      		</button>
+      	<%}%>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/list.jsp">취소</a>
-      <button type="submit" class="btn btn-primary"><%= isEdit ? "고치기" : "올리기" %></button>
+      <button type="submit" class="btn btn-primary" name="act" value="<%= isEdit ? "update" : "insert" %>"><%= isEdit ? "고치기" : "올리기" %></button>
     </div>
   </div>
 </form>
