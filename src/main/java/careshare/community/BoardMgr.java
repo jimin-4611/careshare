@@ -474,13 +474,15 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into board(member_id, category, title, content, gu) values (?, ?, ?, ?, ?)";
+			sql = "insert into board(member_id, category, title, content, gu, agency_no) "
+					+ "values (?, ?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
 			pstmt.setString(1, bean.getMemberId());
 			pstmt.setString(2, bean.getCategory());
 			pstmt.setString(3, bean.getTitle());
 			pstmt.setString(4, bean.getContent());
 			pstmt.setString(5, bean.getGu());
+			pstmt.setInt(6, bean.getAgencyNo());
 			pstmt.executeUpdate();
 
 			rs = pstmt.getGeneratedKeys();

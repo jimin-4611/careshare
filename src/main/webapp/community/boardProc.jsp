@@ -44,6 +44,7 @@
 	String title = multi.getParameter("title");
 	String content = multi.getParameter("content");
 	String[] tagCodes = multi.getParameterValues("tag");
+	String agencyNoStr = multi.getParameter("agency_no");
 	
 	/* 현재는 신규 등록만 처리 */
 	if (!"insert".equals(act)) {
@@ -79,6 +80,10 @@
 	bean.setTitle(title.trim());
 	bean.setContent(content.trim());
 	bean.setGu(guKey);
+	
+	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr)) {
+		bean.setAgencyNo(Integer.parseInt(agencyNoStr));
+	}
 	
 	BoardMgr mgr = new BoardMgr();
 	
