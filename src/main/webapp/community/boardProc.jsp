@@ -47,6 +47,7 @@
 	String title = multi.getParameter("title");
 	String content = multi.getParameter("content");
 	String[] tagCodes = multi.getParameterValues("tag");
+	String[] deleteFiles = multi.getParameterValues("delete_file");
 	
 	if (!"insert".equals(act) && !"update".equals(act) && !"delete".equals(act)) {
 		response.sendRedirect(request.getContextPath() + "/community/list.jsp");
@@ -146,6 +147,83 @@
 	        /* 현재 선택한 태그 다시 등록 */
 	        if (tagCodes != null) {
 	            mgr.insertBoardTags(no, tagCodes);
+	        }
+	        
+	        /* 선택한 기존 게시글 사진 삭제 */
+	        if (deleteFiles != null) {
+
+	            for (int i = 0; i < deleteFiles.length; i++) {
+
+	                try {
+	                    int fileNo = Integer.parseInt(deleteFiles[i]);
+
+	                    UploadFileBean fileBean = mgr.getBoardFile(fileNo);
+
+	                    /* 현재 게시글에 등록된 사진인지 다시 확인 */
+	                    if (fileBean != null && fileBean.getTargetNo() == no) {
+
+	                        File file = new File(boardDir, fileBean.getSavedName());
+
+	                        /* DB 파일 정보 삭제 */
+	                        mgr.deleteBoardFile(fileNo, no, idKey);
+
+	                        /* 실제 저장 파일 삭제 */
+	                        if (file.exists() && file.isFile()) {
+	                            file.delete();
+	                        }
+	                    }
+
+	                } catch (NumberFormatException e) {
+	                    /* 잘못된 파일 번호는 무시 */
+	                }
+	            }
+	        }
+	        
+	        /* 삭제 후 남아 있는 게시글 사진 수 */
+	        int currentFileCount = mgr.getBoardFiles(no).size();
+
+	        /* 수정하면서 새로 선택한 사진 처리 */
+	        for (int i = 1; i <= 3; i++) {
+
+	            String fieldName = "upfile" + i;
+
+	            String originName = multi.getOriginalFileName(fieldName);
+	            String saveName = multi.getFilesystemName(fieldName);
+
+	            /* 새로 선택하지 않은 파일 */
+	            if (saveName == null) {
+	                continue;
+	            }
+
+	            File uploadedFile = new File(boardDir, saveName);
+
+	            /* 기존 사진과 합쳐 최대 3장 */
+	            if (currentFileCount >= 3) {
+	                if (uploadedFile.exists() && uploadedFile.isFile()) {
+	                    uploadedFile.delete();
+	                }
+	                continue;
+	            }
+
+	            String renamedName = UploadPath.savedName(originName);
+	            File renamedFile = new File(boardDir, renamedName);
+
+	            if (uploadedFile.renameTo(renamedFile)) {
+	                saveName = renamedName;
+	            }
+
+	            File savedFile = new File(boardDir, saveName);
+
+	            UploadFileBean fileBean = new UploadFileBean();
+
+	            fileBean.setTargetNo(no);
+	            fileBean.setOriginName(originName);
+	            fileBean.setSavedName(saveName);
+	            fileBean.setFileSize((int) savedFile.length());
+
+	            mgr.insertBoardFile(fileBean);
+
+	            currentFileCount++;
 	        }
 
 	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");

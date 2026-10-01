@@ -703,4 +703,110 @@ public class BoardMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	}
+	
+	/**
+	 * 게시글에 등록된 사진 목록 조회
+	 */
+	public Vector<UploadFileBean> getBoardFiles(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<UploadFileBean> vlist = new Vector<UploadFileBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select file_no, use_kind, target_no, origin_name, saved_name, file_size, reg_date from upload_file "
+	            + "where use_kind = 'BOARD' and target_no = ? order by 1";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            UploadFileBean bean = new UploadFileBean();
+
+	            bean.setFileNo(rs.getInt("file_no"));
+	            bean.setUseKind(rs.getString("use_kind"));
+	            bean.setTargetNo(rs.getInt("target_no"));
+	            bean.setOriginName(rs.getString("origin_name"));
+	            bean.setSavedName(rs.getString("saved_name"));
+	            bean.setFileSize(rs.getInt("file_size"));
+	            bean.setRegDate(rs.getString("reg_date"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 게시글 사진 번호로 사진 정보 한 건 조회
+	 */
+	public UploadFileBean getBoardFile(int fileNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    UploadFileBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select file_no, use_kind, target_no, origin_name, saved_name, file_size, reg_date from upload_file "
+	            + "where file_no = ? and use_kind = 'BOARD'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, fileNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new UploadFileBean();
+
+	            bean.setFileNo(rs.getInt("file_no"));
+	            bean.setUseKind(rs.getString("use_kind"));
+	            bean.setTargetNo(rs.getInt("target_no"));
+	            bean.setOriginName(rs.getString("origin_name"));
+	            bean.setSavedName(rs.getString("saved_name"));
+	            bean.setFileSize(rs.getInt("file_size"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 본인 게시글에 등록된 사진 삭제
+	 */
+	public void deleteBoardFile(int fileNo, int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "delete from upload_file where file_no = ? and use_kind = 'BOARD' and target_no = ? and exists "
+	            + "(select 1 from board where board_no = ? and member_id = ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, fileNo);
+	        pstmt.setInt(2, boardNo);
+	        pstmt.setInt(3, boardNo);
+	        pstmt.setString(4, memberId);
+
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
 }
