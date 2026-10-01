@@ -377,7 +377,7 @@ DROP TABLE IF EXISTS `board`;
 CREATE TABLE `board` (
   `board_no` INT NOT NULL AUTO_INCREMENT  COMMENT '게시글 번호',
   `member_id` VARCHAR(20) NOT NULL  COMMENT '작성자. 이용자만 작성할 수 있다',
-  `category` VARCHAR(10) NOT NULL  COMMENT 'REVIEW(사용 후기) / RECOMMEND(제품 추천) / INFO(돌봄 정보) / QNA(질문과 답변)',
+  `category` VARCHAR(10) NOT NULL  COMMENT '분류 코드. 목록은 board_category 표를 본다 (fk_board_category)',
   `title` VARCHAR(100) NOT NULL  COMMENT '제목',
   `content` TEXT NOT NULL  COMMENT '내용',
   `gu` VARCHAR(20) NULL  COMMENT '작성 시점의 작성자 구. 우리 동네 필터에 쓴다',
