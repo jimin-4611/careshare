@@ -223,7 +223,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <h2>회원 탈퇴</h2>
       <p class="sh">진행 중인 매칭이나 반납하지 않은 물품이 있으면 탈퇴하실 수 없습니다.
         쓰신 글과 후기는 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</p>
-      <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴하러 가기</a>
+      <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴</a>
     </div>
 
   <% } else if ("profile".equals(tab)) { %>
