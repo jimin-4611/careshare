@@ -68,15 +68,19 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 .dl dt{color:var(--sub)}
 .dl dd{margin:0}
 .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.pcard{border:1px solid var(--line);background:#fff;border-radius:var(--r-md);padding:16px;
-  text-decoration:none;color:inherit;display:block;box-shadow:0 5px 18px rgba(35,66,61,.035)}
-.pcard:hover{border-color:#c7e2dc}
-.pcard .im{height:96px;border-radius:var(--r-sm);background:#f0f4f3;color:#a8b5b2;
+.pgrid > .empty{grid-column:1/-1}
+.pcard{padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;
+  min-height:100%;transition:transform .15s,border-color .15s}
+a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
+.pcard .im{height:96px;border-radius:var(--r-sm);background:var(--bg);color:var(--sub);
   display:grid;place-items:center;font-size:12px;margin-bottom:11px}
 .pcard h4{margin:0 0 5px;font-size:15px}
-.pcard .ct{font-size:12px;color:#9ba7a4;margin-bottom:9px}
-.pcard .st{display:flex;align-items:center;gap:7px;font-size:13px}
-.pcard .st b{color:var(--mint-dark);font-weight:800}
+.pcard .ct{font-size:12px;color:var(--sub);margin-bottom:12px;min-height:18px}
+.pcard-info{border-top:1px solid var(--line);padding-top:11px;margin-top:auto;display:grid;gap:6px}
+.pcard-line{font-size:13px;color:var(--sub);line-height:1.55}
+.pcard-line b{color:var(--text);font-weight:800}
+.pcard-line .available-count{color:var(--mint-dark)}
+.pcard-fee{margin-top:2px;font-size:15px;font-weight:800;color:var(--text)}
 .qa{border-top:1px solid #eef3f1;padding:16px 0}
 .qa:first-of-type{border-top:0;padding-top:0}
 .qa .q{display:flex;gap:9px;font-size:14px;margin-bottom:9px}
@@ -171,14 +175,14 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 		if (itemCount[1] > 0) {
 		%>
 		
-		<a class="pcard"
+		<a class="card pcard"
 		   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
 		
 		<%
 		} else {
 		%>
 		
-		<div class="pcard">
+		<div class="card pcard">
 		
 		<%
 		}
@@ -199,17 +203,20 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 					%>
 				</div>
 				
-				<div>
-					전체 <%=itemCount[0]%>개 · 대여 가능 <%=itemCount[1]%>개
-				</div>
-				
-				<div>
-					평균 만족도 <%=product.getAvgSatisfaction() %>
-					· 누적 대여 <%=product.getRentalCount() %>회
-				</div>
-				
-				<div>
-					월 <%=String.format("%,d", product.getRentFee())%>원
+				<div class="pcard-info">
+					<div class="pcard-line">
+						전체 <b><%=itemCount[0]%>개</b> · 대여 가능
+						<b class="available-count"><%=itemCount[1]%>개</b>
+					</div>
+
+					<div class="pcard-line">
+						평균 만족도 <b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
+						· 누적 대여 <b><%=product.getRentalCount()%>회</b>
+					</div>
+
+					<div class="pcard-fee">
+						월 <%=String.format("%,d", product.getRentFee())%>원
+					</div>
 				</div>
 			
 			
