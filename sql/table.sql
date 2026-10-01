@@ -287,7 +287,8 @@ DROP TABLE IF EXISTS `product`;
 CREATE TABLE `product` (
   `product_no` INT NOT NULL AUTO_INCREMENT  COMMENT '제품 번호',
   `agency_no` INT NOT NULL  COMMENT '보유 기관',
-  `category` VARCHAR(10) NOT NULL  COMMENT 'SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품)',
+  `category` VARCHAR(20) NOT NULL  COMMENT '물품 분류. tag 표의 ITEM 태그 이름과 같은 값을 쓴다 (이동 보조 · 보행 보조 · 침대 · 침구 · 목욕 관련 · 배변 관련 · 자세 유지 · 수유 · 이유 · 아기 이동 · 아기 위생 · 의사소통 · 학습 보조)',
+  `target_type` VARCHAR(10) NOT NULL DEFAULT 'SENIOR'  COMMENT '취급 대상 — SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품). 설계서 1.4. 급여 적용 표시는 SENIOR 에만 쓴다',
   `item_name` VARCHAR(50) NOT NULL  COMMENT '품목명. 물품 태그와 이름을 맞춘다',
   `maker` VARCHAR(50) NULL  COMMENT '제조사',
   `model_name` VARCHAR(50) NULL  COMMENT '모델명',

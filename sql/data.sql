@@ -743,29 +743,40 @@ FROM (SELECT member_id, name, zipcode, addr1, addr2, gu, phone,
       FROM member WHERE member_type='AGENCY') m;
 
 -- 제품 : 기관마다 4~9종
-INSERT INTO product (agency_no, category, item_name, maker, model_name, spec,
+INSERT INTO product (agency_no, category, target_type, item_name, maker, model_name, spec,
                      rent_fee, max_days, benefit_yn, avg_satisfaction, rental_count)
-SELECT a.agency_no, p.cat, p.nm,
+SELECT a.agency_no, p.cat, p.tgt, p.nm,
        elt(mod(crc32(concat('제조사',p.n,'_',a.agency_no)),5)+1,'대세엠케어','영원메디칼','한솔케어','미래케어','디에스메디)'),
        concat(elt(mod(crc32(concat('모델',p.n,'_',a.agency_no)),3)+1,'DS','YW','HS'), '-', 100 + mod(crc32(concat('모델번호',p.n,'_',a.agency_no)),900)),
        p.spec,
        p.fee, elt(mod(crc32(concat('최대일',p.n,'_',a.agency_no)),3)+1, 30, 90, 180),
-       if(mod(crc32(concat('급여',p.n,'_',a.agency_no)),10) < 7,'Y','N'),
+       if(p.tgt = 'SENIOR', if(mod(crc32(concat('급여',p.n,'_',a.agency_no)),10) < 7,'Y','N'), 'N'),   -- 급여 적용은 어르신 복지용구에만 (설계서 1.4)
        0.0, 0
 FROM agency a
 CROSS JOIN (
-  SELECT 1 n,'이동 보조' cat,'수동 휠체어' nm,'접이식 · 최대 하중 100kg' spec, 30000 fee UNION ALL
-  SELECT 2,'이동 보조','전동 휠체어','충전식 · 1회 충전 20km', 90000 UNION ALL
-  SELECT 3,'보행 보조','보행기(워커)','높이 조절 · 바퀴 4개', 15000 UNION ALL
-  SELECT 4,'보행 보조','실버카','좌석 겸용 · 장바구니 포함', 20000 UNION ALL
-  SELECT 5,'침대 · 침구','전동 침대','3모터 · 매트리스 포함', 120000 UNION ALL
-  SELECT 6,'침대 · 침구','욕창 예방 매트리스','교대 부양식 · 자동 펌프', 45000 UNION ALL
-  SELECT 7,'목욕 관련','목욕 의자','미끄럼 방지 · 등받이', 12000 UNION ALL
-  SELECT 8,'목욕 관련','이동 욕조','접이식 · 배수 호스 포함', 25000 UNION ALL
-  SELECT 9,'배변 관련','이동 변기','팔걸이 · 소변통 분리', 18000 UNION ALL
-  SELECT 10,'배변 관련','간이 변기','경량 · 세척 편리', 10000 UNION ALL
-  SELECT 11,'자세 유지','자세 변환 쿠션','체위 변경용 · 커버 세탁 가능', 14000 UNION ALL
-  SELECT 12,'이동 보조','이동 리프트','전동식 · 최대 하중 150kg', 150000) p
+  -- n · 분류(cat) · 대상(tgt) · 품목(nm) · 규격(spec) · 월 대여료(fee)
+  SELECT  1 n,'이동 보조' cat,'SENIOR'   tgt,'수동 휠체어' nm,'접이식 · 최대 하중 100kg' spec,  30000 fee UNION ALL
+  SELECT  2,'이동 보조','DISABLED','전동 휠체어','충전식 · 1회 충전 20km',                      90000 UNION ALL
+  SELECT  3,'보행 보조','SENIOR','보행기(워커)','높이 조절 · 바퀴 4개',                         15000 UNION ALL
+  SELECT  4,'보행 보조','SENIOR','실버카','좌석 겸용 · 장바구니 포함',                          20000 UNION ALL
+  SELECT  5,'침대 · 침구','SENIOR','전동 침대','3모터 · 매트리스 포함',                        120000 UNION ALL
+  SELECT  6,'침대 · 침구','SENIOR','욕창 예방 매트리스','교대 부양식 · 자동 펌프',              45000 UNION ALL
+  SELECT  7,'목욕 관련','SENIOR','목욕 의자','미끄럼 방지 · 등받이',                            12000 UNION ALL
+  SELECT  8,'목욕 관련','SENIOR','이동 욕조','접이식 · 배수 호스 포함',                         25000 UNION ALL
+  SELECT  9,'배변 관련','SENIOR','이동 변기','팔걸이 · 소변통 분리',                            18000 UNION ALL
+  SELECT 10,'배변 관련','SENIOR','간이 변기','경량 · 세척 편리',                                10000 UNION ALL
+  SELECT 11,'자세 유지','SENIOR','자세 변환 쿠션','체위 변경용 · 커버 세탁 가능',               14000 UNION ALL
+  SELECT 12,'이동 보조','SENIOR','이동 리프트','전동식 · 최대 하중 150kg',                     150000 UNION ALL
+  -- 영유아 용품 (설계서 1.4). 품목은 설계서의 예시를 그대로 쓴다
+  SELECT 13,'수유 · 이유','INFANT','유축기','전동식 · 2단계 흡입',                              25000 UNION ALL
+  SELECT 14,'수유 · 이유','INFANT','젖병 소독기','UV 살균 · 건조 겸용',                          15000 UNION ALL
+  SELECT 15,'아기 이동','INFANT','카시트','신생아 겸용 · ISOFIX',                                35000 UNION ALL
+  SELECT 16,'아기 위생','INFANT','아기 욕조','접이식 · 온도계 포함',                             12000 UNION ALL
+  SELECT 17,'아기 위생','INFANT','아기 체중계','0.01kg 단위 · 신장 측정 겸용',                   18000 UNION ALL
+  -- 장애인 보조기기 (설계서 1.4). 전동 휠체어는 위 2번
+  SELECT 18,'이동 보조','DISABLED','이동식 경사로','알루미늄 · 길이 120cm',                      22000 UNION ALL
+  SELECT 19,'의사소통 · 학습 보조','DISABLED','의사소통 보조기기','버튼형 · 음성 출력',          40000 UNION ALL
+  SELECT 20,'의사소통 · 학습 보조','DISABLED','확대독서기','휴대형 · 최대 15배',                 55000) p
 WHERE mod(crc32(concat('제품',p.n,'_',a.agency_no)),100) < 50;
 
 -- 실물 : 제품마다 1~5대
