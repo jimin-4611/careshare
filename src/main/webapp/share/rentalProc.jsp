@@ -1,3 +1,4 @@
+<%@page import="careshare.share.RentalBean"%>
 <%@page import="careshare.share.RentalMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
@@ -24,11 +25,24 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 	
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.approveRental(rentalNo, itemNo);
+	        
+	        /* 반납 대상 회원 조회 */
+	        RentalBean rental = rmgr.getRental(rentalNo);
+	        
+	        /* 반납 처리 */
+	        rmgr.returnRental(rentalNo, itemNo);
+	        
+	        /* 대여 신뢰등급 재산정 */
+	        if(rental != null){
+	        	rmgr.updateRentGrade(rental.getMemberId());
+	        }
 	
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
+	    
+	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
+	    return;
 	}else if("reject".equals(act)){
 		String rentalNoStr = request.getParameter("rental_no");
 		String reason = request.getParameter("reason");
@@ -77,7 +91,6 @@
 		
 		/* 대여 번호와 실물 번호 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
-
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
 	        return;
 	    }
@@ -102,6 +115,12 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
+	    String cleanYn = request.getParameter("clean_yn");
+	    
+	    if(!"Y".equals(cleanYn)){
+	    	response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	    	return;
+	    }
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -128,7 +147,5 @@
 	    return;
 	}
 	
-	response.sendRedirect(
-	    request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
-	);
+	response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
 %>

@@ -18,6 +18,18 @@ ProductMgr pmgr = new ProductMgr();
 ItemMgr imgr = new ItemMgr();
 
 int agencyNo = pmgr.getAgencyNo((String)session.getAttribute("idKey"));
+
+/* 해당 기관의 연체 상태 갱신 */
+rmgr.updateOverdueRental(agencyNo);
+
+/* 연체 회원 신뢰등급 재산정 */
+Vector<String> overdueMembers = rmgr.getOverdueMemberList(agencyNo);
+
+for(String memberId : overdueMembers){
+	rmgr.updateRentGrade(memberId);
+}
+
+/* 대여 목록 조회 */
 Vector<RentalBean> rlist = rmgr.getRentalList(agencyNo);
    // 승인 : mgr.approve(rentalNo, itemNo) 안에서 rental.status='RENT', item.status='RENT' 를 함께 바꾼다
    // 반납 : mgr.doReturn(rentalNo, itemStatus)
@@ -436,7 +448,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
             </div>
             <div class="field">
                 <label>
-                    <input type="checkbox" name="clean_yn" value="Y">
+                    <input type="checkbox" name="clean_yn" value="Y" required>
                     <span>소독 완료</span>
                 </label>
             </div>
