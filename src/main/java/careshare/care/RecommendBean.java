@@ -31,7 +31,7 @@ public class RecommendBean {
 	private String payNego;		// 금액 협의 가능 Y/N
 	private String matchGrade;		// 매칭 신뢰 등급
 	private int responseRate;
-	private String profileImg;		// 프로필 사진 파일명. 없으면 화면에서 이니셜을 보여 준다		// 문의 응답률(%)
+	private String photoSrc;		// 프로필 사진 주소(contextPath 뒤에 붙일 부분). 없으면 null
 
 	public int getRecNo() { return recNo; }
 	public void setRecNo(int recNo) { this.recNo = recNo; }
@@ -73,10 +73,10 @@ public class RecommendBean {
 	public int getResponseRate() { return responseRate; }
 	public void setResponseRate(int responseRate) { this.responseRate = responseRate; }
 
-	public String getProfileImg() {
-		return profileImg;
+	public String getPhotoSrc() {
+		return photoSrc;
 	}
-	public void setProfileImg(String profileImg) {
-		this.profileImg = profileImg;
+	public void setPhotoSrc(String photoSrc) {
+		this.photoSrc = photoSrc;
 	}
 }

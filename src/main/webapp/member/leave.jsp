@@ -22,6 +22,12 @@ String msg = request.getParameter("msg");
 <%@ include file="/inc/top.jsp" %>
 
 <style>
+/* 내용이 짧아서 꼬리말이 화면 가운데에 떠 보인다.
+   이 화면에서만 본문을 늘려 꼬리말을 화면 맨 아래로 내린다 (로그인 화면과 같은 처리).
+   .page 는 머리말·본문·꼬리말을 감싸는 공통 상자다 (inc/top.jsp). */
+.page{min-height:100vh;display:flex;flex-direction:column}
+.page > main{flex:1 0 auto}
+.page > footer{margin-top:0}
 main{width:560px;margin:0 auto;padding:44px 0 100px}
 .card2{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:30px 32px;
   box-shadow:0 5px 18px rgba(35,66,61,.035)}
