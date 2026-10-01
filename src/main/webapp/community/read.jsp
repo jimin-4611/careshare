@@ -12,6 +12,8 @@ request.setAttribute("menu",  "community");
 request.setAttribute("title", "게시글");
 int boardNo = 0;
 try { boardNo = Integer.parseInt(request.getParameter("board_no")); } catch (Exception e2) {}
+BoardMgr mgr = new BoardMgr();
+HashMap<String, String> catMap = mgr.getCategoryMap();
 /* TODO (쉐어 ①)
    BoardMgr mgr = new BoardMgr();
    mgr.updateHit(boardNo);                              // 조회수 1 올리기
@@ -187,11 +189,11 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="box">
       <h3>이 상황의 다른 글</h3>
       <a class="rel" href="#">같은 말씀을 계속 하실 때 어떻게 받아 드리나요
-        <small>겪은 이야기 · 도움됨 23</small></a>
-      <a class="rel" href="#">치매 초기에 병원을 어디로 가야 하나요
-        <small>질문 · 답변 5</small></a>
-      <a class="rel" href="#">약을 자꾸 안 드시려고 할 때
-        <small>질문 · 답변 9</small></a>
+	  <small><%=catMap.get("STORY")%> · 도움됨 23</small></a>
+		<a class="rel" href="#">치매 초기에 병원을 어디로 가야 하나요
+	  <small><%=catMap.get("QNA")%> · 답변 5</small></a>
+		<a class="rel" href="#">약을 자꾸 안 드시려고 할 때
+	  <small><%=catMap.get("QNA")%> · 답변 9</small></a>
     </div>
 
     <div class="box">
