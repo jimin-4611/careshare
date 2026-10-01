@@ -503,8 +503,8 @@ if (itemCount[1] > 0) {
 		<%
 		}
 		%>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp?type=AGENCY&no=<%=agencyNo%>"
-         style="color:var(--danger)">검색창으로 돌아가기</a>
+      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
+         style="color:var(--danger)">신고하기</a> 
     </div>
   </div>
 </main>
