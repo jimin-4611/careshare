@@ -65,7 +65,8 @@ String reqType = request.getParameter("req_type");
 String fit     = request.getParameter("fit");
 String tag     = request.getParameter("tag");
 String sort    = request.getParameter("sort");
-if (!"pay".equals(sort) && !"near".equals(sort)) sort = "new";
+/* 정렬 : match(나에게 맞는 순, 처음 들어오면 이것) / new / pay / near */
+if (!"pay".equals(sort) && !"near".equals(sort) && !"new".equals(sort)) sort = "match";
 
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e) {}
@@ -78,12 +79,36 @@ String fitId  = "Y".equals(fit) ? myId : null;
 String fitDay = (me == null) ? null : me.getDayBit();
 
 RequestMgr mgr = new RequestMgr();
-int total     = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay, myId);
+int total;
+Vector<CareRequestBean> list = new Vector<CareRequestBean>();
+Map<Integer, RecommendBean> recMap = new HashMap<Integer, RecommendBean>();    // 나에게 맞는 순일 때 요청서별 점수·이유
+
+if ("match".equals(sort)) {
+	/* CGV-04 — 구직 공고(없으면 프로필) 조건과 맞는 요청서를 점수 순으로. 위쪽 조건(지역·대상·형태·태그)도 함께 건다 */
+	Vector<RecommendBean> recs = new RequestRecommendMgr().listForCaregiver(myId, 200);
+	Vector<CareRequestBean> all = new Vector<CareRequestBean>();
+	for (RecommendBean rb : recs) {
+		CareRequestBean q = mgr.getRequest(rb.getRequestNo());
+		if (q == null) continue;
+		if (region  != null && !"".equals(region)  && !region.equals(q.getGu())) continue;
+		if (target  != null && !"".equals(target)  && !target.equals(q.getTargetType())) continue;
+		if (reqType != null && !"".equals(reqType) && !reqType.equals(q.getCareType())) continue;
+		if (tag != null && !"".equals(tag) && !mgr.getOption(q.getRequestNo(), "SITUATION").contains(tag)) continue;
+		all.add(q);
+		recMap.put(Integer.valueOf(q.getRequestNo()), rb);
+	}
+	total = all.size();
+	int from0 = Math.min((Math.max(nowPage, 1) - 1) * PER, total);
+	for (int i = from0; i < total && i < from0 + PER; i++) list.add(all.get(i));
+} else {
+	total = mgr.countOpenSearch(region, target, reqType, tag, fitId, fitDay, myId);
+}
 int totalPage = Math.max(1, (total + PER - 1) / PER);
 if (nowPage < 1) nowPage = 1;
 if (nowPage > totalPage) nowPage = totalPage;
-Vector<CareRequestBean> list = mgr.listOpenSearch(region, target, reqType, tag, fitId, fitDay, sort, myId,
-                                                  (nowPage - 1) * PER, PER);
+if (!"match".equals(sort)) {
+	list = mgr.listOpenSearch(region, target, reqType, tag, fitId, fitDay, sort, myId, (nowPage - 1) * PER, PER);
+}
 
 /* 상황 태그 이름 사전 — 요청서에는 코드만 저장돼 있다 */
 Vector<TagBean> sitTags = new TagMgr().listTag("SITUATION");
@@ -196,6 +221,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
   <div class="ch">
     <span class="cnt">열린 요청 <b><%=total%></b>건</span>
     <div class="tabs">
+      <a class="<%= "match".equals(sort) ? "on" : "" %>" href="?sort=match<%=cond%><%=tagQ%>">나에게 맞는 순</a>
       <a class="<%= "new".equals(sort) ? "on" : "" %>"  href="?sort=new<%=cond%><%=tagQ%>">최신 순</a>
       <a class="<%= "pay".equals(sort) ? "on" : "" %>"  href="?sort=pay<%=cond%><%=tagQ%>">금액 높은 순</a>
       <a class="<%= "near".equals(sort) ? "on" : "" %>" href="?sort=near<%=cond%><%=tagQ%>">가까운 순</a>
@@ -241,6 +267,10 @@ for (CareRequestBean r : list) {
 <% for (String code : sits) { if (tagName.get(code) != null) { %><span class="sit"><%=h(tagName.get(code))%></span><% } } %>
 <% for (String hp : helps) { %><span><%=h(hp)%></span><% } %>
       </div>
+<%   RecommendBean rcm = recMap.get(Integer.valueOf(r.getRequestNo()));
+     if (rcm != null) { %>
+      <div class="m" style="margin:11px 0 0"><span class="badge b-mint">추천 <%=rcm.getScore()%>점</span> &nbsp;<%=h(rcm.getReason())%></div>
+<%   } %>
     </div>
     <div class="side">
       <div class="pay"><% if (r.getPay() > 0) { %><%= String.format("%,d", r.getPay()) %>원<small>시간당<%= "Y".equals(r.getPayNego()) ? " · 협의 가능" : "" %></small><% } else { %>협의<small>금액을 적지 않음</small><% } %></div>

@@ -4,6 +4,13 @@
 <%@ page import="careshare.care.CaregiverMgr" %>
 <%@ page import="careshare.care.JobMgr" %>
 <%@ page import="careshare.care.JobPostBean" %>
+<%@ page import="careshare.care.CareRequestBean" %>
+<%@ page import="careshare.care.RecommendBean" %>
+<%@ page import="careshare.care.RequestMgr" %>
+<%@ page import="careshare.care.RequestRecommendMgr" %>
+<%@ page import="careshare.common.AlarmBean" %>
+<%@ page import="careshare.common.AlarmMgr" %>
+<%@ page import="java.util.Vector" %>
 <%@ page import="careshare.common.MemberMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
@@ -13,6 +20,9 @@
    ── act = insert(등록) / update(고치기) / close(마감)
    ── 승인된 돌보미만 올릴 수 있고, 동시에 모집 중인 공고는 1개다.
    ── 고치기·마감은 번호와 함께 작성자도 본다 (Mgr 의 where 절).
+   ── 올리면 조건이 맞는 모집 중 요청서의 보호자에게 알림을 만든다 (CGV-06, NTF-02).
+   ── 마감 뒤 돌아갈 곳은 next 로 정한다 : mypage(돌보미 마이페이지 내 공고) / match(매칭 상세, link_no 필요).
+      매칭이 확정되면 공고를 마감할지 고르게 하는 화면(CGV-07)이 쓴다.
    ════════════════════════════════════════════════════════════════ */
 
 request.setCharacterEncoding("UTF-8");
@@ -43,7 +53,15 @@ try { postNo = Integer.parseInt(request.getParameter("post_no")); } catch (Excep
 // 2. 마감 (CGV-07)
 if ("close".equals(act)) {
 	mgr.closePost(postNo, memberId);
-	response.sendRedirect(base + "?msg=close");
+	String next = request.getParameter("next");
+	String lno  = request.getParameter("link_no");
+	if ("mypage".equals(next)) {
+		response.sendRedirect(request.getContextPath() + "/care/caregiverMypage.jsp?tab=post&msg=pclose");
+	} else if ("match".equals(next) && lno != null && lno.matches("[0-9]+")) {
+		response.sendRedirect(request.getContextPath() + "/care/matchDetail.jsp?link_no=" + lno + "&msg=pclose");
+	} else {
+		response.sendRedirect(base + "?msg=close");
+	}
 	return;
 }
 if (!"insert".equals(act) && !"update".equals(act)) {
@@ -162,6 +180,20 @@ if (update) {
 	if (mgr.countOpen(memberId) == 0) {
 		response.sendRedirect(back + "save");
 	} else {
+		// 조건이 맞는 모집 중 요청서(제안 받기 켜짐)의 보호자에게 알린다
+		Vector<RecommendBean> recs = new RequestRecommendMgr().listForCaregiver(memberId, 20);
+		RequestMgr rMgr = new RequestMgr();
+		AlarmMgr aMgr = new AlarmMgr();
+		for (int i = 0; i < recs.size(); i++) {
+			CareRequestBean q = rMgr.getRequest(recs.get(i).getRequestNo());
+			if (q == null) continue;
+			AlarmBean a = new AlarmBean();
+			a.setMemberId(q.getMemberId());
+			a.setAlarmKind("MATCH");
+			a.setContent("내 요청서에 조건이 맞는 구직 공고가 올라왔습니다.");
+			a.setLinkUrl("/care/caregiverProfile.jsp?id=" + memberId + "&request_no=" + q.getRequestNo());
+			aMgr.insertAlarm(a);
+		}
 		response.sendRedirect(base + "?msg=ok");
 	}
 }
