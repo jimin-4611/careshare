@@ -9,7 +9,7 @@ public class BoardBean {
 
 	private int boardNo;		// 게시글 번호
 	private String memberId;		// 작성자. 이용자만 작성할 수 있다
-	private String category;		// REVIEW(사용 후기) / RECOMMEND(제품 추천) / INFO(돌봄 정보) / QNA(질문과 답변)
+	private String category;		// 분류 코드. 어떤 분류가 있는지는 board_category 표를 본다
 	private String title;		// 제목
 	private String content;		// 내용
 	private String gu;		// 작성 시점의 작성자 구. 우리 동네 필터에 쓴다

@@ -29,7 +29,12 @@ request.setAttribute("title", "돌보미 마이페이지");
 
 String myId = (String) session.getAttribute("idKey");
 if (myId == null) {
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
+	/* 로그인한 뒤 이 화면으로 돌아오게 한다 (MEM-04). tab 은 정해진 값일 때만 붙인다 */
+	String back = "/care/caregiverMypage.jsp";
+	String btab = request.getParameter("tab");
+	if (btab != null && btab.matches("link|wait|done|post|review")) back += "?tab=" + btab;
+	response.sendRedirect(request.getContextPath()
+	    + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
 if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {
@@ -146,6 +151,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <input type="hidden" name="st" value="<%= "Y".equals(me.getActiveYn()) ? "REST" : "ACTIVE" %>">
         <button type="submit" class="btn btn-ghost btn-sm"><%= "Y".equals(me.getActiveYn()) ? "쉬어가기로 바꾸기" : "다시 활동하기" %></button>
       </form>
+<% } %>
+<% if (approved) { %>
+      <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%=h(myId)%>">내 공개 프로필 보기</a>
 <% } %>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/member/caregiverJoin.jsp<%= "REJECTED".equals(appr) ? "" : "?mode=edit" %>"><%= "REJECTED".equals(appr) ? "내용 고쳐 다시 내기" : "프로필 고치기" %></a>
     </div>
