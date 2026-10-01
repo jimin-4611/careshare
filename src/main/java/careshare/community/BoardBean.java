@@ -19,6 +19,7 @@ public class BoardBean {
 	private int hit;		// 조회수
 	private int pickAnswerNo;		// 채택된 답변 번호 (CMU-08)
 	private String regDate;		// 작성 일시
+	private int agencyNo;		// 기관 질문일 때 연결된 기관 번호
 
 	/* ── 아래는 board 테이블의 컬럼이 아니다.
 	      커뮤니티 홈(화면 17)과 마이페이지(화면 22)의 글 목록에서 작성자·태그·숫자를
@@ -63,4 +64,6 @@ public class BoardBean {
 	public void setCommentCount(int commentCount) { this.commentCount = commentCount; }
 	public int getHelpfulCount() { return helpfulCount; }
 	public void setHelpfulCount(int helpfulCount) { this.helpfulCount = helpfulCount; }
+	public int getAgencyNo() { return agencyNo; }
+	public void setAgencyNo(int agencyNo) { this.agencyNo = agencyNo; }
 }

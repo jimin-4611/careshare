@@ -416,4 +416,39 @@ public class ItemMgr {
 
 	    return bean;
 	}
+	
+	/**
+	 * 제품에 현재 대여 중인 실물이 있는지 확인
+	 */
+	public boolean hasRentedItem(int productNo) {
+
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		boolean flag = false;
+
+		try {
+			con = pool.getConnection();
+
+			sql = "select item_no from item "
+					+ "where product_no = ? "
+					+ "and status = 'RENTED' "
+					+ "limit 1";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, productNo);
+
+			rs = pstmt.executeQuery();
+
+			flag = rs.next();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return flag;
+	}
 }

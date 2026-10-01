@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
+
 <%
 request.setAttribute("menu", "share");
 request.setAttribute("title", "질문하기");
@@ -7,9 +8,18 @@ if (session.getAttribute("idKey") == null) {
 	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
 	return;
 }
+
+String agencyNo = request.getParameter("agency_no");
+
+if (agencyNo == null || agencyNo.trim().equals("")) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 %>
 
 <%@ include file="/inc/top.jsp" %>
+
 
 <section class="page-head">
 	<div class="page-head-inner">
@@ -24,10 +34,12 @@ if (session.getAttribute("idKey") == null) {
 <main class="wrap">
 
 	<form method="post"
-		  action="<%=request.getContextPath()%>/community/boardProc.jsp">
+      action="<%=request.getContextPath()%>/community/boardProc.jsp"
+      enctype="multipart/form-data">
 
 		<input type="hidden" name="act" value="insert">
 		<input type="hidden" name="category" value="QNA">
+		<input type="hidden" name="agency_no" value="<%=agencyNo%>">
 
 		<div class="form-sec">
 			<h2>제목<span class="req">*</span></h2>

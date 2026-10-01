@@ -1,3 +1,4 @@
+<%@page import="careshare.community.BoardMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
@@ -18,6 +19,7 @@ ProductMgr pmgr = new ProductMgr();
 ItemMgr imgr = new ItemMgr();
 RentalMgr rmgr = new RentalMgr();
 AgencyMgr amgr = new AgencyMgr();
+BoardMgr bmgr = new BoardMgr();
 
 int agencyNo = pmgr.getAgencyNo(loginId);
 AgencyBean agency = amgr.getAgency(agencyNo);
@@ -25,6 +27,7 @@ AgencyBean agency = amgr.getAgency(agencyNo);
 int requestedCount = rmgr.countRequestedRental(agencyNo);
 int todayReturnCount = rmgr.countTodayReturn(agencyNo);
 int overdueCount = rmgr.countOverdueRental(agencyNo);
+int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
 
 Vector<ProductBean> plist = pmgr.getProductList(agencyNo); // 물품 현황 리스트
 Vector<RentalBean> rlist = rmgr.getReturnSchedule(agencyNo); // 반납 예정 리스트
@@ -102,7 +105,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
     </a>
     <a class="k" href="<%=request.getContextPath()%>/share/qnaManage.jsp">
       <div class="lb">답 없는 질문</div>
-      <div class="nm">-<small>건</small></div>
+      <div class="nm"><%=unansweredCount%><small>건</small></div>
       <div class="go">답변하기</div>
     </a>
   </div>
@@ -155,7 +158,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
      </div>
     
 	<div class="panel">
-		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURN">모두 보기</a></h2>
+		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURNED">모두 보기</a></h2>
 			<%if (rlist.isEmpty()) {%>
 					<div class="empty2">반납 예정인 대여가 없습니다.</div>
 			<%} else {
