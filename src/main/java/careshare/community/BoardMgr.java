@@ -966,7 +966,7 @@ public class BoardMgr {
 		return result;
 	}
 
-	/** 게시글 또는 답변에 도움됐어요를 한 번 등록한다 (10월 2일 추가). */
+	/** 게시글 또는 답변에 도움됐어요를 한 번 등록한다 */
 	public void insertHelpful(String targetKind, int targetNo, String memberId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -1503,7 +1503,7 @@ public class BoardMgr {
 	    }
 	}
 
-	/** 본인 댓글만 댓글 번호와 작성자 ID로 삭제한다 (10월 2일 추가). */
+	/** 본인 댓글만 댓글 번호와 작성자 ID로 삭제한다  */
 	public void deleteComment(int commentNo, String memberId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
