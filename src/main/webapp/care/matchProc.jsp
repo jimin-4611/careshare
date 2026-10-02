@@ -10,6 +10,8 @@
    ── 처리 파일이라 화면을 내보내지 않는다. 결과는 sendRedirect 로 알려 주고,
       돌아간 화면(chat.jsp · matchDetail.jsp)이 msg(성공) · err(실패) 코드를 읽어 안내한다.
    ── Mgr 는 실패해도 예외를 밖으로 던지지 않으므로, 처리한 뒤 상태를 다시 읽어 정말 바뀌었는지 본다.
+   ── 수락은 ver(수락하려는 사람이 본 제안의 버전)을 함께 받는다. 돌보미가 그 사이 제안을 고쳤으면 수락하지 않는다.
+   ── 취소는 계약 종료일 전까지, 완료는 계약 종료일이 지난 뒤에만 한다.
    ════════════════════════════════════════════════════════════════ */
 
 request.setCharacterEncoding("UTF-8");
@@ -37,15 +39,22 @@ if ("accept".equals(act) || "reject".equals(act)) {
 		return;
 	}
 	boolean accept = "accept".equals(act);
-	if (accept) mgr.acceptOffer(linkNo, idKey);
-	else        mgr.rejectOffer(linkNo, idKey);
+	String ver = request.getParameter("ver");
+	boolean changed = false;
+	if (accept) {
+		CareLinkBean cur = mgr.getLink(linkNo);
+		changed = ver != null && cur != null && "OFFERED".equals(cur.getStatus()) && !ver.equals(MatchMgr.offerVersion(cur));
+		if (!changed) mgr.acceptOffer(linkNo, idKey, ver);
+	} else {
+		mgr.rejectOffer(linkNo, idKey);
+	}
 
 	CareLinkBean after = mgr.getLink(linkNo);
 	String want = accept ? "ACCEPTED" : "REJECTED";
 	boolean done = after != null && want.equals(after.getStatus());
 	if (accept) {
 		response.sendRedirect(ctx + (done ? "/care/matchDetail.jsp?link_no=" + linkNo + "&msg=accepted"
-		                                  : "/care/chat.jsp?link_no=" + linkNo + "&err=accept"));
+		                                  : "/care/chat.jsp?link_no=" + linkNo + (changed ? "&err=changed" : "&err=accept")));
 	} else {
 		response.sendRedirect(ctx + "/care/chat.jsp?link_no=" + linkNo + (done ? "&msg=rejected" : "&err=reject"));
 	}
@@ -74,10 +83,18 @@ if ("accept".equals(act) || "reject".equals(act)) {
 			return;
 		}
 		if (reason.trim().length() > 200) reason = reason.trim().substring(0, 200);
+		if (!mgr.canCancel(requestNo)) {                             // 계약 종료일이 지났으면 취소가 아니라 완료로 마무리한다
+			response.sendRedirect(backUrl + "&err=cancelLate");
+			return;
+		}
 		mgr.cancelMatch(requestNo, idKey, reason.trim());
 		CareRequestBean q = mgr.getRequest(requestNo);
 		response.sendRedirect(backUrl + (q != null && "CANCELED".equals(q.getStatus()) ? "&msg=cancel" : "&err=cancel"));
 	} else {
+		if (!mgr.canComplete(requestNo)) {                           // 돌봄 기간(계약 종료일)이 지난 뒤에만 완료할 수 있다
+			response.sendRedirect(backUrl + "&err=doneEarly");
+			return;
+		}
 		mgr.completeCare(requestNo, idKey);
 		CareRequestBean q = mgr.getRequest(requestNo);
 		response.sendRedirect(backUrl + (q != null && "DONE".equals(q.getStatus()) ? "&msg=done" : "&err=done"));

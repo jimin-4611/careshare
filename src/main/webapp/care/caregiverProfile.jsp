@@ -24,19 +24,6 @@
 	String cgvId  = request.getParameter("id");
 	String reqNo  = request.getParameter("request_no");   // 추천 결과에서 들어온 경우
 	
-	/* TODO (케어 ②)
-	   CaregiverMgr mgr = new CaregiverMgr();
-	   CaregiverBean c   = mgr.getCaregiver(cgvId);
-	   Vector<String> targets = mgr.listOption(cgvId, "TARGET");
-	   Vector<String> tasks   = mgr.listOption(cgvId, "TASK");
-	   Vector<String> regions = mgr.listOption(cgvId, "REGION");
-	   Vector<String> exps    = mgr.listOption(cgvId, "EXP");     // 경험 태그 + 횟수
-	   Vector<CareRequestBean> reviews = mgr.listReview(cgvId);   // 완료 매칭의 후기
-	
-	   // 매칭이 확정된 보호자에게만 실명·연락처를 보여준다 (3.9 정보 공개 원칙)
-	   boolean matched = mgr.isMatched(idKey, cgvId);
-	*/
-	
 	if (cgvId == null || "".equals(cgvId)) {
 	    response.sendRedirect(request.getContextPath() + "/care/home.jsp");
 	    return;
@@ -321,15 +308,19 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
              for (int s = 1; s <= 5; s++) {
                stars.append(s <= starCount ? "★" : "☆");
              }
-             String rWriter = r.getWriterName();
-             if (rWriter != null && rWriter.length() > 1) {
-               rWriter = rWriter.substring(0, 1) + "○○";
+             /* 보호자 이름은 첫 글자만 보인다. 탈퇴한 회원은 이름 대신 "탈퇴한 회원" (MEM-07) */
+             String rWriter;
+             if ("WITHDRAWN".equals(r.getWriterStatus())) {
+               rWriter = "탈퇴한 회원";
+             } else {
+               String wn = r.getWriterName();
+               rWriter = (wn == null || wn.length() == 0) ? "보호자" : "보호자 " + wn.substring(0, 1) + "○○";
              }
              String rDate = r.getReviewDate() != null && r.getReviewDate().length() >= 10 ? r.getReviewDate().substring(0, 10) : "";
       %>
         <div class="review">
           <div class="rh">
-            <b>보호자 <%= rWriter %></b>
+            <b><%= h(rWriter) %></b>
             <span class="star"><%= stars.toString() %></span>
             <span><%= rDate %></span>
           </div>
