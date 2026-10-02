@@ -1,3 +1,4 @@
+<%@page import="careshare.community.CommentBean"%>
 <%@page import="careshare.community.AnswerBean"%>
 <%@page import="careshare.community.AnswerMgr"%>
 <%@page import="careshare.community.BoardBean"%>
@@ -58,8 +59,26 @@ if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
 
 int start = (nowPage - 1) * numPerPage;
 
-Vector<BoardBean> qlist = bmgr.listAgencyQna(agencyNo, start, numPerPage);
-Vector<BoardBean> reviewList = bmgr.listAgencyReview(agencyNo);
+Vector<BoardBean> qlist = bmgr.listAgencyQnaPage(agencyNo, start, numPerPage);
+
+// 후기 목록 페이징
+int reviewPage = 1;
+
+try {
+	reviewPage = Integer.parseInt(request.getParameter("reviewPage"));
+} catch (Exception e) {}
+
+int totalReview = bmgr.countAgencyReview(agencyNo);
+int totalReviewPage =
+		(int)Math.ceil((double)totalReview / numPerPage);
+
+if (reviewPage < 1) reviewPage = 1;
+if (totalReviewPage > 0 && reviewPage > totalReviewPage) {
+	reviewPage = totalReviewPage;
+}
+
+int reviewStart = (reviewPage - 1) * numPerPage;
+Vector<BoardBean> reviewList = bmgr.listAgencyReviewPage(agencyNo, reviewStart, numPerPage);
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -117,6 +136,17 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   				for(int i = 0; i < reviewList.size(); i++){
   					BoardBean review = reviewList.get(i);
   		%>
+  				<% 
+  					Vector<CommentBean> commentList = bmgr.getCommentList("BOARD", review.getBoardNo());
+  					CommentBean agencyComment = null;
+  					
+  					for(CommentBean comment : commentList){
+  						if(memberId.equals(comment.getMemberId())){
+  							agencyComment = comment;
+  							break;
+  						}
+  					}
+  				%>
   					<div class="item">
   						<div class="ih">
   							<div>
@@ -145,6 +175,24 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 	  						</div>		
   						</div>
   						<div class="ic"><%=review.getContent()%></div>
+  						<%if(agencyComment != null){ %>
+    						<div class="ans">
+	        					<i>기관</i>
+	        					<span>
+	            					<%=agencyComment.getContent()%>
+	            					<span class="tm2"><%=agencyComment.getRegDate()%></span>
+	        					</span>
+    						</div>
+						<%}else { %>
+    						<form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
+        						<input type="hidden" name="target_no" value="<%=review.getBoardNo()%>">
+        						<input type="hidden" name="type" value="review">
+								<textarea name="content" placeholder="후기에 답글을 작성해 주세요."></textarea>
+        						<div class="bl">
+            						<button type="submit" class="btn btn-primary btn-sm">답글 등록</button>
+        						</div>
+    						</form>
+						<%} %>
   					</div>
   		<%
   				}
@@ -186,9 +234,9 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     				</span>
     			</div>
     		<%}else { %>
-	    		<form class="wf" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-	    			<input type="hidden" name="board_no" value="<%=qbean.getBoardNo()%>">
-	    			<input type="hidden" name="from" value="agency">
+	    		<form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
+	    			<input type="hidden" name="target_no" value="<%=qbean.getBoardNo()%>">
+	    			<input type="hidden" name="type" value="qna">
 	    			<textarea name="content" placeholder="답변을 적어 주세요."></textarea>
 	    			<div class="bl">
 	    				<button type="submit" class="btn btn-primary btn-sm">답변 등록</button>
@@ -230,6 +278,37 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 			<% } %>
 		</div>
 	<% } %>
+	<%
+		int reviewTotalBlock = (int)Math.ceil((double)totalReviewPage / pagePerBlock);
+		int reviewNowBlock = (int)Math.ceil((double)reviewPage / pagePerBlock);
+		int reviewPageStart = (reviewNowBlock - 1) * pagePerBlock + 1;
+		int reviewPageEnd = Math.min(reviewPageStart + pagePerBlock - 1, totalReviewPage);
+	%>
+	<% if ("review".equals(tab) && totalReviewPage > 0) { %>
+		<div class="pager">
+			<%-- 이전 페이지 블록 --%>
+			<% if (reviewNowBlock > 1) { %>
+				<a href="qnaManage.jsp?tab=review&reviewPage=<%=reviewPageStart - 1%>">
+					이전
+				</a>
+			<% } %>
+	
+			<%-- 페이지 번호 --%>
+			<% for (int p = reviewPageStart; p <= reviewPageEnd; p++) { %>
+				<a class="<%=p == reviewPage ? "on" : ""%>"
+				   href="qnaManage.jsp?tab=review&reviewPage=<%=p%>">
+					<%=p%>
+				</a>
+			<% } %>
+	
+			<%-- 다음 페이지 블록 --%>
+			<% if (reviewNowBlock < reviewTotalBlock) { %>
+				<a href="qnaManage.jsp?tab=review&reviewPage=<%=reviewPageEnd + 1%>">
+					다음
+				</a>
+			<% } %>
+		</div>
+	<%}%>
 </main>
 
 <%@ include file="/inc/bottom.jsp" %>
