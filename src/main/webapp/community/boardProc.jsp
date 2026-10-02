@@ -1,3 +1,5 @@
+<%@page import="careshare.share.RentalBean"%>
+<%@page import="careshare.share.RentalMgr"%>
 <%@page import="careshare.community.BoardCategoryBean"%>
 <%@page import="java.util.Vector"%>
 <%@page import="careshare.common.UploadFileBean"%>
@@ -50,6 +52,10 @@
 	String agencyNoStr = multi.getParameter("agency_no");
 	String[] deleteFiles = multi.getParameterValues("delete_file");
 	
+	/* 이용 후기 */
+	String rentalNoStr = multi.getParameter("rental_no");
+	String satisfactionStr = multi.getParameter("satisfaction");
+	
 	if (!"insert".equals(act) && !"update".equals(act) && !"delete".equals(act)) {
 		response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 		return;
@@ -74,7 +80,29 @@
 	            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	            return;
 	        }
+	        
+	        /* 게시글에 등록된 사진 전체 삭제 */
+	        Vector<UploadFileBean> boardFiles = mgr.getBoardFiles(no);
 
+	        for (int i = 0; i < boardFiles.size(); i++) {
+
+	            UploadFileBean fileBean = boardFiles.get(i);
+
+	            File file = new File(boardDir, fileBean.getSavedName());
+
+	            /* DB 파일 정보 삭제 */
+	            mgr.deleteBoardFile(fileBean.getFileNo(), no, idKey);
+
+	            /* 실제 저장 파일 삭제 */
+	            if (file.exists() && file.isFile()) {
+	                file.delete();
+	            }
+	        }
+	        
+	        /* 게시글에 등록된 상황 태그 연결 삭제 */
+	        mgr.deleteBoardTags(no);
+
+	        /* 게시글 삭제 */ 
 	        mgr.deleteBoard(no, idKey);
 
 	        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
@@ -90,6 +118,62 @@
 	if (category == null || title == null || "".equals(title.trim()) || content == null || "".equals(content.trim())) {
 		response.sendRedirect(request.getContextPath() + "/community/write.jsp");
 		return;
+	}
+	
+	/* 이용 후기 검증 */
+	int rentalNo = 0;
+	int satisfaction = 0;
+	boolean isReview = rentalNoStr != null && !"".equals(rentalNoStr.trim());
+
+	if (isReview) {
+	    try {
+	        rentalNo = Integer.parseInt(rentalNoStr);
+	        satisfaction = Integer.parseInt(satisfactionStr);
+
+	        // 만족도는 1~5점만 허용
+	        if (satisfaction < 1 || satisfaction > 5) {
+	            throw new NumberFormatException();
+	        }
+
+	        RentalMgr rentalMgr = new RentalMgr();
+	        RentalBean rental = rentalMgr.getRental(rentalNo);
+
+	        // 본인의 반납 완료 대여 건인지 확인
+	        if (rental == null
+	                || !idKey.equals(rental.getMemberId())
+	                || !"RETURNED".equals(rental.getStatus())) {
+	%>
+	<script>
+	    alert("후기를 작성할 수 없는 대여 건입니다.");
+	    history.back();
+	</script>
+	<%
+	            return;
+	        }
+	        
+	     // 신규 작성 시 이미 작성된 후기가 있는지 확인
+	        if ("insert".equals(act) && mgr.existsReview(rentalNo)) {
+	        %>
+	        <script>
+	            alert("후기를 작성하실 수 없습니다.");
+	            history.back();
+	        </script>
+	        <%
+	            return;
+	        }
+
+	        // 후기 분류는 서버에서도 REVIEW로 강제
+	        category = "REVIEW";
+
+	    } catch (Exception e) {
+	%>
+	<script>
+	    alert("잘못된 후기 정보입니다.");
+	    history.back();
+	</script>
+	<%
+	        return;
+	    }
 	}
 	
 	/* 상황 태그는 최대 3개 */
@@ -139,6 +223,13 @@
 	        updateBean.setTitle(title.trim());
 	        updateBean.setContent(content.trim());
 	        updateBean.setGu(guKey);
+	        
+	     	// 후기 수정인 경우 대여번호와 만족도 저장
+	        if (isReview) {
+	            updateBean.setRentalNo(rentalNo);
+	            updateBean.setSatisfaction(satisfaction);
+	        }
+
 
 	        mgr.updateBoard(updateBean);
 	        
@@ -242,6 +333,12 @@
 	bean.setTitle(title.trim());
 	bean.setContent(content.trim());
 	bean.setGu(guKey);
+	
+	/* 후기인 경우 대여번호와 만족도 저장 */
+	if(isReview){
+		bean.setRentalNo(rentalNo);
+		bean.setSatisfaction(satisfaction);
+	}
 	
 	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr)) {
 		bean.setAgencyNo(Integer.parseInt(agencyNoStr));

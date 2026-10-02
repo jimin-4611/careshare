@@ -1,3 +1,5 @@
+<%@page import="careshare.share.RentalBean"%>
+<%@page import="careshare.share.RentalMgr"%>
 <%@page import="careshare.common.UploadFileBean"%>
 <%@page import="careshare.common.TagBean"%>
 <%@page import="careshare.common.TagMgr"%>
@@ -20,6 +22,7 @@ if (cat == null) cat = "QNA";
 
 String boardTitle = "";
 String boardContent = "";
+int satisfaction = 5;
 
 BoardMgr bmgr = new BoardMgr();
 Vector<BoardCategoryBean> categoryList = bmgr.getCategoryList();
@@ -31,6 +34,56 @@ Vector<UploadFileBean> boardFiles = new Vector<UploadFileBean>();
 %>
 <%@ include file="/inc/top.jsp" %>
 <%
+/* 후기 작성 모드 */
+String rentalNoParam = request.getParameter("rental_no");
+boolean isReview = false;
+int rentalNo = 0;
+
+if (rentalNoParam != null && !rentalNoParam.trim().equals("")) {
+    try {
+        rentalNo = Integer.parseInt(rentalNoParam);
+
+        RentalMgr rentalMgr = new RentalMgr();
+        RentalBean rental = rentalMgr.getRental(rentalNo);
+
+        // 본인의 반납 완료 대여 건만 후기 작성 가능
+        if (rental != null && idKey.equals(rental.getMemberId()) && "RETURNED".equals(rental.getStatus())) {
+			
+        	// 이미 후기를 작성한 대여 건인지 확인
+        	if(bmgr.existsReview(rentalNo)){
+%>
+<script>
+	alert("이미 후기를 작성한 대여 건입니다.");
+	history.back();
+</script>
+<%
+        return;
+    }
+
+    isReview = true;
+    cat = "REVIEW";
+
+} else {
+%>
+<script>
+    alert("후기를 작성할 수 없는 대여 건입니다.");
+    history.back();
+</script>
+<%
+            return;
+        }
+
+    } catch (NumberFormatException e) {
+%>
+<script>
+    alert("잘못된 대여 번호입니다.");
+    history.back();
+</script>
+<%
+        return;
+    }
+}
+
 /* 수정인 경우 본인이 작성한 게시글 조회 */
 if(isEdit){
 	try{
@@ -46,6 +99,13 @@ if(isEdit){
         cat = bean.getCategory();
         boardTitle = bean.getTitle();
         boardContent = bean.getContent();
+        
+     	// 후기 게시글 수정인 경우 후기 모드로 전환
+        if ("REVIEW".equals(bean.getCategory())) {
+            isReview = true;
+            rentalNo = bean.getRentalNo();
+            satisfaction = bean.getSatisfaction();
+        }
         
         selectedTags = bmgr.getBoardTagCodes(no);
         boardFiles = bmgr.getBoardFiles(no);
@@ -172,38 +232,64 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">커뮤니티 &nbsp;›&nbsp; <b><%= isEdit ? "글 고치기" : "글 쓰기" %></b></div>
-    <h1><%= isEdit ? "글 고치기" : "글 쓰기" %></h1>
-    <p>겪어 보신 것을 나눠 주시면 같은 상황의 다른 분들에게 큰 도움이 됩니다.</p>
+    <div class="crumb">커뮤니티 &nbsp;›&nbsp; 
+    <b><%= isReview ? "이용 후기 작성" : (isEdit ? "글 고치기" : "글 쓰기") %></b></div>
+    <h1><%= isReview ? "이용 후기 작성" : (isEdit ? "글 고치기" : "글 쓰기") %></h1>
+    <p><%= isReview
+            ? "대여하신 복지용구의 이용 경험을 남겨 주세요."
+            : "겪어 보신 것을 나눠 주시면 같은 상황의 다른 분들에게 큰 도움이 됩니다." %>
+   </p>
   </div>
 </section>
 
 <main>
   <div class="tipbox">
-    상황 태그를 붙여 주시면 같은 상황을 겪는 분들이 이 글을 찾을 수 있고,
-    그 상황의 돌보미와 복지용구로도 이어집니다.
+     <% if (isReview) { %>
+        대여하신 복지용구를 직접 사용한 경험과 만족도를 남겨 주세요.
+    <% } else { %>
+        상황 태그를 붙여 주시면 같은 상황을 겪는 분들이 이 글을 찾을 수 있고,
+        그 상황의 돌보미와 복지용구로도 이어집니다.
+    <% } %>
   </div>
 
 <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/community/boardProc.jsp">
   <% if (isEdit) { %><input type="hidden" name="board_no" value="<%=boardNo%>"><% } %>
 
-  <div class="form-sec">
-    <h2>어떤 글인가요<span class="req">*</span></h2>
-    <div class="seg">
-      <%for(BoardCategoryBean cbean : categoryList){ %>
-      		<label>
-      			<input type="radio" name="category" value="<%=cbean.getCategory()%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
-      			<span><%=cbean.getCatName()%></span>
-      		</label>
-      <%}%>
-    </div>
-  </div>
+	<% if (isReview) { %>
+		    <!-- 후기 작성 -->
+		    <input type="hidden" name="category" value="REVIEW">
+		    <input type="hidden" name="rental_no" value="<%=rentalNo%>">
+	    	<div class="form-sec">
+	        	<h2>만족도<span class="req">*</span></h2>
+	        	<div class="seg">
+	            	<% for (int i = 1; i <= 5; i++) { %>
+	                	<label>
+	                    	<input type="radio" name="satisfaction" value="<%=i%>" <%= i == satisfaction ? "checked" : "" %>>
+	                    	<span><%=i%>점</span>
+	                	</label>
+	            	<% } %>
+	        	</div>
+	    	</div>
+	<% } else { %>
+    		<!-- 기존 일반 게시글 작성 -->
+    		<div class="form-sec">
+        		<h2>어떤 글인가요<span class="req">*</span></h2>
+        		<div class="seg">
+            		<% for (BoardCategoryBean cbean : categoryList) { %>
+                			<label>
+	                    		<input type="radio" name="category" value="<%=cbean.getCategory()%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
+	                    		<span><%=cbean.getCatName()%></span>
+                			</label>
+            		<% } %>
+        		</div>
+    		</div>
+	<% } %>
 
   <div class="form-sec">
-    <h2>제목<span class="req">*</span></h2>
+    <h2><%= isReview ? "후기 제목" : "제목" %><span class="req">*</span></h2>
     <div class="field">
       <input type="text" name="title" maxlength="100" id="ti" value="<%=boardTitle%>"
-             placeholder="예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" required>
+             placeholder="<%= isReview ? "예 : 직접 사용해 보니 이동할 때 편리했어요" : "예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" %>" required>
       <div class="cnt2"><span id="tc">0</span> / 100</div>
     </div>
   </div>
@@ -223,11 +309,11 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       <%} %>
     </div>
   </div>
-
+	
   <div class="form-sec">
-    <h2>내용<span class="req">*</span></h2>
+    <h2><%= isReview ? "후기 내용" : "내용" %><span class="req">*</span></h2>
     <div class="field">
-      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required><%=boardContent%></textarea>
+      <textarea name="content" id="ct" placeholder="<%= isReview ? "복지용구를 사용하면서 좋았던 점이나 아쉬웠던 점을 적어 주세요." : "어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요."%>" required><%=boardContent%></textarea>
       <div class="cnt2"><span id="cc">0</span>자</div>
     </div>
   </div>

@@ -95,13 +95,21 @@ document.addEventListener("DOMContentLoaded", function() {
     const isBranch = <%=isBranch%>;
 
     function updateBenefit() {
+        // BRANCH + SENIOR일 때만 급여 적용 선택 가능
         const canUseBenefit =
             isBranch && targetType.value === "SENIOR";
 
-        benefitY.disabled = !canUseBenefit;
+        if (canUseBenefit) {
+            // 적용/미적용 둘 다 선택 가능
+            benefitY.disabled = false;
+            benefitN.disabled = false;
+        } else {
+            // 그 외에는 미적용으로 강제
+            benefitY.checked = false;
+            benefitY.disabled = true;
 
-        if (!canUseBenefit) {
             benefitN.checked = true;
+            benefitN.disabled = false;
         }
     }
 
@@ -378,17 +386,15 @@ document.addEventListener("DOMContentLoaded", function() {
                         <label>급여 적용</label>
                         <div class="radio-box">
                             <label>
-                                <input type="radio"
+                                <input type="radio" id="benefitY"
                                        name="benefit_yn"
-                                       value="Y" <%=isEdit && isBranch && "SENIOR".equals(pbean.getTargetType())
-             												&& "Y".equals(pbean.getBenefitYn()) ? "checked" : ""%>
-       												<%=!isBranch ? "disabled" : ""%>>
+                                       value="Y" <%=isEdit && "Y".equals(pbean.getBenefitYn()) ? "checked" : ""%>>
                                 적용
                             </label>
                             <label>
-                                <input type="radio"
+                                <input type="radio" id="benefitN"
                                        name="benefit_yn"
-                                       value="N" <%=!isEdit || !"Y".equals(pbean.getBenefitYn()) || !isBranch ? "checked" : ""%>>
+                                       value="N" <%=!isEdit || "N".equals(pbean.getBenefitYn()) ? "checked" : ""%>>
                                 미적용
                             </label>
                         </div>
