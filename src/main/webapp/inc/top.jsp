@@ -18,6 +18,21 @@
 
   /* 미확인 알림 개수 — AlarmMgr.getUnreadCount(idKey) 로 바꾼다 */
   int unread = 0;
+
+  /* 신고 버튼이 갈 곳 — 글 · 기관 · 매칭 상세 화면에서는 그 대상의 신고 폼으로,
+     그 밖의 화면에서는 신고 안내(report.jsp)로 간다. 변수 이름은 각 화면과 겹치지 않게 rpt 로 시작한다. */
+  String rptUri  = request.getRequestURI();
+  String rptType = null, rptParam = null;
+  if (rptUri.endsWith("/community/read.jsp"))         { rptType = "BOARD";  rptParam = "board_no"; }
+  else if (rptUri.endsWith("/share/agencyDetail.jsp")) { rptType = "AGENCY"; rptParam = "agency_no"; }
+  else if (rptUri.endsWith("/care/matchDetail.jsp") || rptUri.endsWith("/care/chat.jsp")) { rptType = "LINK";   rptParam = "link_no"; }
+  String rptHref = request.getContextPath() + "/community/report.jsp";
+  if (rptType != null) {
+      try {
+          int rptNo = Integer.parseInt(request.getParameter(rptParam));
+          if (rptNo > 0) rptHref += "?type=" + rptType + "&no=" + rptNo;
+      } catch (Exception rptEx) {}
+  }
 %>
 <!DOCTYPE html>
 <html lang="ko">
@@ -39,6 +54,9 @@
       <a class="<%= "care".equals(menu) ? "active" : "" %>"      href="<%=request.getContextPath()%>/care/home.jsp">돌봄 찾기</a>
       <a class="<%= "share".equals(menu) ? "active" : "" %>"     href="<%=request.getContextPath()%>/share/search.jsp">용품 찾기</a>
       <a class="<%= "community".equals(menu) ? "active" : "" %>" href="<%=request.getContextPath()%>/community/home.jsp">커뮤니티</a>
+<% if (login && ("USER".equals(typeKey) || "CAREGIVER".equals(typeKey))) { %>
+      <a class="<%= "chat".equals(menu) ? "active" : "" %>"      href="<%=request.getContextPath()%>/care/chatList.jsp">매칭 대화방</a>
+<% } %>
 <% if (login) { %>
       <a class="<%= "mypage".equals(menu) ? "active" : "" %>"    href="<%=request.getContextPath()%>/mypage/index.jsp">나의 이용</a>
 <% } %>
@@ -55,6 +73,11 @@
       <a href="<%=request.getContextPath()%>/member/join.jsp">회원가입</a>
       <a class="login" href="<%=request.getContextPath()%>/member/login.jsp">로그인</a>
 <% } else { %>
+      <a class="bell" href="<%= rptHref %>" title="신고하기">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 22V4"/><path d="M4 4h13l-2 4.5 2 4.5H4"/>
+        </svg>
+      </a>
       <a class="bell" href="<%=request.getContextPath()%>/alarm/list.jsp" title="알림">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>
