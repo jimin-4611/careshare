@@ -247,7 +247,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="blk">
       <h2>후기 남기기</h2>
       <% if (hasReview) { %>
-        <p style="font-size:14px; margin:0 0 10px;"><b>작성한 평점:</b> ⭐ <%= req.getRating() %> / 5점</p>
+        <p style="font-size:14px; margin:0 0 10px;"><b><%= isClient ? "작성한 평점" : "받은 평점" %>:</b> ⭐ <%= req.getRating() %> / 5점</p>
         <p style="font-size:14px; color:#444; line-height:1.6; background:var(--bg); padding:14px 16px; border-radius:var(--r-sm); margin:0 0 8px;"><%= req.getReview() %></p>
         <small style="color:var(--sub)">작성일시: <%= req.getReviewDate() %></small>
       <% } else if (isDone && isClient) { %>
@@ -270,14 +270,16 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
           <button type="submit" class="btn btn-primary">후기 등록 완료</button>
         </form>
       <% } else { %>
+        <%-- 후기는 요청서를 쓴 보호자만 쓴다. 돌보미 쪽에서는 별점을 고를 수 없고 버튼도 눌리지 않는다 --%>
         <p style="font-size:13px;color:var(--sub);margin:0 0 14px">
-          돌봄이 끝난 뒤에 쓰실 수 있습니다. 후기는 상대방의 평점에 반영됩니다.</p>
+          <%= isClient ? "돌봄이 끝난 뒤에 쓰실 수 있습니다. 후기는 상대방의 평점에 반영됩니다."
+                       : "후기는 돌봄을 요청한 보호자만 작성할 수 있습니다. 보호자가 쓴 후기는 내 평점에 반영됩니다." %></p>
         <div class="field">
           <div class="stars" style="opacity:0.5; cursor:default;">
             <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
           </div>
         </div>
-        <button type="button" class="btn btn-primary" style="margin-top:14px;" disabled>돌봄이 끝난 뒤에 쓰실 수 있습니다</button>
+        <button type="button" class="btn btn-primary" style="margin-top:14px;" disabled><%= isClient ? "돌봄이 끝난 뒤에 쓰실 수 있습니다" : "보호자만 작성할 수 있습니다" %></button>
       <% } %>
     </div>
   </div>
@@ -288,7 +290,11 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=<%=linkNo%>">대화방 열기</a>
 
       <% if (isMatched && isClient) { %>
-        <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/matchProc.jsp?link_no=<%=linkNo%>&act=done" onclick="return confirm('돌봄 기간이 종료되어 돌봄 완료로 변경하시겠습니까?');">돌봄 완료로 바꾸기</a>
+        <form method="post" action="<%=request.getContextPath()%>/care/matchProc.jsp" style="margin:0">
+          <input type="hidden" name="link_no" value="<%=linkNo%>">
+          <input type="hidden" name="act" value="done">
+          <button type="submit" class="btn btn-primary" style="width:100%" onclick="return confirm('돌봄 기간이 종료되어 돌봄 완료로 변경하시겠습니까?');">돌봄 완료로 바꾸기</button>
+        </form>
       <% } %>
 
       <% if (isMatched) { %>

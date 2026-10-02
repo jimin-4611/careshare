@@ -321,7 +321,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
              for (int s = 1; s <= 5; s++) {
                stars.append(s <= starCount ? "★" : "☆");
              }
-             String rWriter = r.getMemberId();
+             String rWriter = r.getWriterName();
              if (rWriter != null && rWriter.length() > 1) {
                rWriter = rWriter.substring(0, 1) + "○○";
              }

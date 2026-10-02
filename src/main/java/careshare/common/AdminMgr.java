@@ -268,7 +268,42 @@ public class AdminMgr {
 		}
 	}
 
-	/** 처리하지 않은 게시글 신고 목록 조회 (ADM-05). */
+	/* ── 신고 (ADM-05) ────────────────────────────────────────────
+	   신고 대상은 게시글 · 기관 · 매칭 상대 세 가지다 (target_kind + target_no).
+	   대상이 세 표로 갈려서 외래키를 걸 수 없으므로 목록을 읽을 때
+	   case 로 대상 이름을 같이 가져온다. 화면에서 한 줄마다 또 읽지 않게 하려는 것이다.
+	   ────────────────────────────────────────────────────────── */
+
+	/** 신고 목록에서 대상 이름까지 같이 읽는 select 문. listReport · getReport 가 같이 쓴다. */
+	private static final String REPORT_SQL =
+		  "select r.report_no, r.target_kind, r.target_no, r.member_id, r.reason, "
+		+ "       r.process_result, r.process_date, r.reg_date, "
+		+ "       case r.target_kind "
+		+ "         when 'BOARD'  then (select b.title       from board  b where b.board_no  = r.target_no) "
+		+ "         when 'AGENCY' then (select a.agency_name from agency a where a.agency_no = r.target_no) "
+		+ "         when 'LINK'   then (select concat(m.name, ' 돌보미') "
+		+ "                               from care_link l, member m "
+		+ "                              where m.member_id = l.caregiver_id "
+		+ "                                and l.link_no = r.target_no) "
+		+ "       end as target_name "
+		+ "  from report r ";
+
+	/** 읽은 한 줄을 ReportBean 에 담는다. listReport · getReport 가 같이 쓴다. */
+	private ReportBean bindReport(ResultSet rs) throws Exception {
+		ReportBean bean = new ReportBean();
+		bean.setReportNo(rs.getInt("report_no"));
+		bean.setTargetKind(rs.getString("target_kind"));
+		bean.setTargetNo(rs.getInt("target_no"));
+		bean.setMemberId(rs.getString("member_id"));
+		bean.setReason(rs.getString("reason"));
+		bean.setProcessResult(rs.getString("process_result"));
+		bean.setProcessDate(rs.getString("process_date"));
+		bean.setRegDate(rs.getString("reg_date"));
+		bean.setTargetName(rs.getString("target_name"));
+		return bean;
+	}
+
+	/** 아직 처리하지 않은 신고 목록 조회 (ADM-05). 오래된 신고가 아래로 가게 최근 순으로 읽는다. */
 	public Vector<ReportBean> listReport() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -278,19 +313,11 @@ public class AdminMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select report_no, board_no, member_id, reason, process_yn, reg_date"
-				+ " from report where process_yn = 'N' order by 6 desc, 1 desc";
+			sql = REPORT_SQL + " where r.process_result = 'WAIT' order by 8 desc, 1 desc";
 			pstmt = con.prepareStatement(sql);
 			rs = pstmt.executeQuery();
 			while (rs.next()) {
-				ReportBean bean = new ReportBean();
-				bean.setReportNo(rs.getInt("report_no"));
-				bean.setBoardNo(rs.getInt("board_no"));
-				bean.setMemberId(rs.getString("member_id"));
-				bean.setReason(rs.getString("reason"));
-				bean.setProcessYn(rs.getString("process_yn"));
-				bean.setRegDate(rs.getString("reg_date"));
-				vlist.addElement(bean);
+				vlist.addElement(bindReport(rs));
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -300,7 +327,7 @@ public class AdminMgr {
 		return vlist;
 	}
 
-	/** 신고 처리 전 현재 상태를 확인할 신고 한 건 조회 (ADM-05). */
+	/** 신고 한 건 조회 (ADM-05). 처리 전후 상태를 확인할 때 쓴다. */
 	public ReportBean getReport(int reportNo) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -310,19 +337,12 @@ public class AdminMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select report_no, board_no, member_id, reason, process_yn, reg_date"
-				+ " from report where report_no = ?";
+			sql = REPORT_SQL + " where r.report_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, reportNo);
 			rs = pstmt.executeQuery();
 			if (rs.next()) {
-				bean = new ReportBean();
-				bean.setReportNo(rs.getInt("report_no"));
-				bean.setBoardNo(rs.getInt("board_no"));
-				bean.setMemberId(rs.getString("member_id"));
-				bean.setReason(rs.getString("reason"));
-				bean.setProcessYn(rs.getString("process_yn"));
-				bean.setRegDate(rs.getString("reg_date"));
+				bean = bindReport(rs);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -332,80 +352,116 @@ public class AdminMgr {
 		return bean;
 	}
 
-	/** 신고 화면에 보일 게시글의 기본 정보 조회 (BoardMgr에 단건 조회가 없어 ADM-05에서만 사용). */
-	public BoardBean getReportBoard(int boardNo) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		ResultSet rs = null;
-		String sql = null;
-		BoardBean bean = null;
-
-		try {
-			con = pool.getConnection();
-			sql = "select board_no, member_id, category, title, status, reg_date"
-				+ " from board where board_no = ?";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setInt(1, boardNo);
-			rs = pstmt.executeQuery();
-			if (rs.next()) {
-				bean = new BoardBean();
-				bean.setBoardNo(rs.getInt("board_no"));
-				bean.setMemberId(rs.getString("member_id"));
-				bean.setCategory(rs.getString("category"));
-				bean.setTitle(rs.getString("title"));
-				bean.setStatus(rs.getString("status"));
-				bean.setRegDate(rs.getString("reg_date"));
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt, rs);
-		}
-		return bean;
-	}
-
-	/** 게시글을 숨기거나 그대로 둔 뒤 신고를 처리 완료한다 (ADM-05). */
+	/**
+	 * 신고를 처리한다 (ADM-05).
+	 *
+	 * act :
+	 *   hide = 숨기기   게시글은 HIDDEN, 기관은 승인 대기로 되돌린다.
+	 *                   매칭 상대는 숨기기가 없다 — 사람을 바로 정지시키면
+	 *                   진행 중인 매칭과 대여까지 한꺼번에 끊기기 때문이다.
+	 *                   정지는 관리자가 회원 관리(ADM-04)에서 따로 한다.
+	 *   warn = 경고     신고당한 쪽에 알림만 남긴다.
+	 *   pass = 문제없음 아무것도 바꾸지 않고 처리만 끝낸다.
+	 *
+	 * 대상 상태 변경 · 알림 · 처리 결과를 한 덩어리로 묶는다. 중간에 끊기면 전부 되돌린다.
+	 * 알림은 AlarmMgr 를 쓰지 않고 직접 넣는다. AlarmMgr 는 제 연결을 따로 열어서
+	 * 이 트랜잭션 밖으로 빠져나가기 때문이다.
+	 */
 	public void processReport(int reportNo, String act) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
-		int boardNo = 0;
+		String targetKind = null;
+		String ownerId = null;
+		int targetNo = 0;
 		boolean oldAutoCommit = true;
+		String result = null;
 
-		if (!"hide".equals(act) && !"dismiss".equals(act)) {
-			return;
-		}
+		if ("hide".equals(act))      result = "HIDE";
+		else if ("warn".equals(act)) result = "WARN";
+		else if ("pass".equals(act)) result = "PASS";
+		else return;
 
 		try {
 			con = pool.getConnection();
 			oldAutoCommit = con.getAutoCommit();
 			con.setAutoCommit(false);
 
-			sql = "select board_no from report where report_no = ? and process_yn = 'N' for update";
+			/* 1. 아직 처리하지 않은 신고인지 확인하고 잠근다.
+			      두 관리자가 같은 신고를 동시에 눌러도 한 번만 처리되게 한다. */
+			sql = "select target_kind, target_no from report"
+				+ " where report_no = ? and process_result = 'WAIT' for update";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, reportNo);
 			rs = pstmt.executeQuery();
-			if (rs.next()) boardNo = rs.getInt("board_no");
+			if (rs.next()) {
+				targetKind = rs.getString("target_kind");
+				targetNo   = rs.getInt("target_no");
+			}
 			rs.close();
 			rs = null;
 			pstmt.close();
 			pstmt = null;
 
-			if (boardNo > 0) {
-				if ("hide".equals(act)) {
-					sql = "update board set status = 'HIDDEN' where board_no = ?";
+			/* 매칭 상대는 숨길 수 없다. 화면에서도 단추를 보여 주지 않지만 여기서도 막는다. */
+			if ("HIDE".equals(result) && "LINK".equals(targetKind)) {
+				targetKind = null;
+			}
+
+			if (targetKind != null) {
+				/* 2. 숨기기 — 대상에 따라 뜻이 다르다 */
+				if ("HIDE".equals(result)) {
+					if ("BOARD".equals(targetKind)) {
+						sql = "update board set status = 'HIDDEN' where board_no = ? and status != 'DELETED'";
+					} else {
+						sql = "update agency set approve_status = 'PENDING' where agency_no = ?";
+					}
 					pstmt = con.prepareStatement(sql);
-					pstmt.setInt(1, boardNo);
+					pstmt.setInt(1, targetNo);
 					pstmt.executeUpdate();
 					pstmt.close();
 					pstmt = null;
 				}
 
-				sql = "update report set process_yn = 'Y'"
-					+ " where report_no = ? and process_yn = 'N'";
+				/* 3. 신고당한 쪽을 찾는다. 문제없음이면 알릴 일이 없다. */
+				if (!"PASS".equals(result)) {
+					if ("BOARD".equals(targetKind)) {
+						sql = "select member_id from board where board_no = ?";
+					} else if ("AGENCY".equals(targetKind)) {
+						sql = "select member_id from agency where agency_no = ?";
+					} else {
+						sql = "select caregiver_id from care_link where link_no = ?";
+					}
+					pstmt = con.prepareStatement(sql);
+					pstmt.setInt(1, targetNo);
+					rs = pstmt.executeQuery();
+					if (rs.next()) ownerId = rs.getString(1);
+					rs.close();
+					rs = null;
+					pstmt.close();
+					pstmt = null;
+				}
+
+				/* 4. 알림을 남긴다 */
+				if (ownerId != null) {
+					sql = "insert into alarm (member_id, alarm_kind, content, link_url)"
+						+ " values (?, 'ADMIN', ?, ?)";
+					pstmt = con.prepareStatement(sql);
+					pstmt.setString(1, ownerId);
+					pstmt.setString(2, alarmContent(result, targetKind));
+					pstmt.setString(3, alarmLink(targetKind, targetNo));
+					pstmt.executeUpdate();
+					pstmt.close();
+					pstmt = null;
+				}
+
+				/* 5. 처리 결과를 적는다 */
+				sql = "update report set process_result = ?, process_date = now()"
+					+ " where report_no = ? and process_result = 'WAIT'";
 				pstmt = con.prepareStatement(sql);
-				pstmt.setInt(1, reportNo);
+				pstmt.setString(1, result);
+				pstmt.setInt(2, reportNo);
 				pstmt.executeUpdate();
 				con.commit();
 			} else {
@@ -418,6 +474,24 @@ public class AdminMgr {
 			try { if (con != null) con.setAutoCommit(oldAutoCommit); } catch (Exception e2) {}
 			pool.freeConnection(con, pstmt, rs);
 		}
+	}
+
+	/** 신고당한 쪽에 보낼 알림 문구. 화면에 글자를 박아 두지 않으려고 여기 모아 둔다. */
+	private String alarmContent(String result, String targetKind) {
+		if ("HIDE".equals(result)) {
+			if ("BOARD".equals(targetKind)) return "작성하신 게시글이 신고 처리되어 비공개로 전환되었습니다.";
+			return "신고 처리로 기관 승인이 보류되었습니다. 관리자에게 문의해 주세요.";
+		}
+		if ("BOARD".equals(targetKind))  return "작성하신 게시글에 신고가 접수되어 관리자 경고가 발송되었습니다.";
+		if ("AGENCY".equals(targetKind)) return "기관에 신고가 접수되어 관리자 경고가 발송되었습니다.";
+		return "매칭 상대에 대한 신고가 접수되어 관리자 경고가 발송되었습니다.";
+	}
+
+	/** 알림을 눌렀을 때 갈 주소. */
+	private String alarmLink(String targetKind, int targetNo) {
+		if ("BOARD".equals(targetKind))  return "/community/read.jsp?board_no=" + targetNo;
+		if ("AGENCY".equals(targetKind)) return "/share/agencyDetail.jsp?agency_no=" + targetNo;
+		return "/care/matchDetail.jsp?link_no=" + targetNo;
 	}
 
 	/**

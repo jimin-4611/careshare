@@ -16,7 +16,8 @@
       기본값은 돌보미 등록 내용에서 가져오고, 이 공고에서만 다르게 할 부분을 고친다.
    ── 대상·업무·지역·경험 태그는 프로필 값을 그대로 쓰므로 여기서 묻지 않고 아래에 보여만 준다.
    ── 동시에 올릴 수 있는 공고는 1개다. ?post_no= 로 열면 그 공고를 고친다. */
-request.setAttribute("menu",  "care");
+// 나의 이용 > 내 공고에서 들어오면(?from=my) "나의 이용", 돌봄 찾기에서 들어오면 "돌봄 찾기" 메뉴가 켜진다 (top.jsp)
+request.setAttribute("menu",  "my".equals(request.getParameter("from")) ? "mypage" : "care");
 request.setAttribute("title", "구직 공고");
 
 String myId = (String) session.getAttribute("idKey");

@@ -742,6 +742,22 @@ FROM (SELECT member_id, name, zipcode, addr1, addr2, gu, phone,
              cast(substring(member_id,4) AS unsigned) i
       FROM member WHERE member_type='AGENCY') m;
 
+-- 기관 이름이 겹치지 않게 한다
+--   위 식은 "구 이름 + 꼬리 다섯 가지" 라서 같은 구에 기관이 둘이면 이름이 겹친다
+--   (30곳 중 이름이 다른 건 25개였다). 물품 검색에 같은 이름이 두 번 나오지 않도록
+--   번호가 뒤인 쪽을 기관 유형에 맞는 이름으로 바꾼다. 기관 회원 이름(member.name)도 같은 값이다.
+--     공단 지정 사업소 → ○○ 복지용구사업소   일반 렌탈 업체 → ○○ 렌탈   공공기관 → ○○ 대여센터
+UPDATE agency a
+  JOIN member m ON m.member_id = a.member_id
+  JOIN (SELECT 'agn21' id, '금정구 복지용구대여소' old_name, '금정 늘봄 복지용구사업소' new_name UNION ALL
+        SELECT 'agn29',    '금정구케어센터',                  '금정 메디렌탈'                     UNION ALL
+        SELECT 'agn28',    '부산진구 복지용구',               '부산진 의료기 렌탈'                UNION ALL
+        SELECT 'agn12',    '사상구 복지용구대여소',           '사상구 보조기기 대여센터'          UNION ALL
+        SELECT 'agn11',    '서구 복지용구',                   '서구 한빛 복지용구사업소') n
+    ON n.id = a.member_id AND n.old_name = a.agency_name
+   SET a.agency_name = n.new_name,
+       m.name        = n.new_name;
+
 -- 제품 : 기관마다 4~9종
 INSERT INTO product (agency_no, category, target_type, item_name, maker, model_name, spec,
                      rent_fee, max_days, benefit_yn, avg_satisfaction, rental_count)
@@ -750,7 +766,7 @@ SELECT a.agency_no, p.cat, p.tgt, p.nm,
        concat(elt(mod(crc32(concat('모델',p.n,'_',a.agency_no)),3)+1,'DS','YW','HS'), '-', 100 + mod(crc32(concat('모델번호',p.n,'_',a.agency_no)),900)),
        p.spec,
        p.fee, elt(mod(crc32(concat('최대일',p.n,'_',a.agency_no)),3)+1, 30, 90, 180),
-       if(p.tgt = 'SENIOR', if(mod(crc32(concat('급여',p.n,'_',a.agency_no)),10) < 7,'Y','N'), 'N'),   -- 급여 적용은 어르신 복지용구에만 (설계서 1.4)
+       if(p.tgt = 'SENIOR' AND a.agency_type = 'BRANCH', 'Y', 'N'),   -- 급여는 공단 지정 사업소의 어르신 복지용구에만 (설계서 1.4 · 4.2)
        0.0, 0
 FROM agency a
 CROSS JOIN (
@@ -892,6 +908,35 @@ LEFT JOIN (SELECT i.product_no, count(*) cnt FROM rental r JOIN item i ON i.item
 SET p.rental_count = ifnull(s.cnt,0),
     p.avg_satisfaction = if(ifnull(s.cnt,0) = 0, 0.0,
                             round(3.5 + mod(crc32(concat('만족도',p.product_no)),16)/10.0, 1));
+-- ════════ 배송 수령 시연 데이터 ════════
+--  화면 12 대여 신청에서 "배송(실비)" 을 고르면 받는 분 정보를 받는다.
+--  신청 965건 가운데 일부를 배송 건으로 바꿔 둔다.
+--    · 휠체어·침대처럼 부피가 큰 것(이동 보조 · 침대 · 침구)은 방문만 둔다.
+--    · 배송이면 방문 일시가 없으므로 visit_datetime 을 비운다.
+--    · 10건 중 7건은 신청하신 분이 직접 받고, 3건은 실제 쓰실 분이 받는다.
+--    · 10건 중 8건은 회원 주소 그대로, 2건은 같은 구의 다른 집으로 보낸다
+--      (따로 사시는 부모님 댁으로 보내는 경우).
+UPDATE rental r
+  JOIN member  m ON m.member_id  = r.member_id
+  JOIN product p ON p.product_no = r.product_no
+   SET r.get_type       = 'DELIVERY',
+       r.visit_datetime = NULL,
+       r.recv_name  = if(mod(crc32(concat('받는분', r.rental_no)), 10) < 7, m.name,  r.user_name),
+       r.recv_phone = if(mod(crc32(concat('받는분', r.rental_no)), 10) < 7, m.phone, r.user_phone),
+       r.recv_addr  = if(mod(crc32(concat('받는주소', r.rental_no)), 10) < 8,
+                         concat(m.addr1, ' ', m.addr2),
+                         ifnull((SELECT concat(z.area1, ' ', z.area2, ' ', z.area3, ' ',
+                                               mod(crc32(concat('번지', r.rental_no)), 80) + 1, ' ',
+                                               mod(crc32(concat('호수', r.rental_no)), 15) + 1, '0',
+                                               mod(crc32(concat('호수2', r.rental_no)), 9) + 1, '호')
+                                   FROM zipcode z
+                                  WHERE z.area2 = m.gu
+                                  ORDER BY crc32(concat(z.zip_no, r.rental_no))
+                                  LIMIT 1),
+                                concat(m.addr1, ' ', m.addr2)))
+ WHERE p.category NOT IN ('이동 보조', '침대 · 침구')
+   AND mod(crc32(concat('배송여부', r.rental_no)), 100) < 20;
+
 -- ════════ 커뮤니티 ════════
 
 -- 게시글 320건
@@ -1014,44 +1059,80 @@ WHERE mod(crc32(concat('도움여부',n.k,'_',b.board_no)),100) < 35
 ON DUPLICATE KEY UPDATE helpful.reg_date = helpful.reg_date;
 
 -- 신고 (드물게). 대상은 게시글 · 기관 · 매칭 상대 세 가지다 (CMU-15)
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'BOARD', b.board_no,
        concat('usr', lpad(mod(crc32(concat('신고자',b.board_no)),300)+1,3,'0')),
        elt(mod(crc32(concat('신고사유',b.board_no)),4)+1,
            '광고성 글로 보입니다.','같은 글이 여러 번 올라왔습니다.',
-           '내용이 사실과 다른 것 같습니다.','불쾌한 표현이 있습니다.'),
-       if(mod(crc32(concat('신고처리',b.board_no)),10) < 4,'Y','N')
+           '내용이 사실과 다른 것 같습니다.','불쾌한 표현이 있습니다.')
 FROM board b
 WHERE mod(crc32(concat('신고여부',b.board_no)),100) < 4;
 
 -- 기관 신고 (화면 11)
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'AGENCY', a.agency_no,
        concat('usr', lpad(mod(crc32(concat('기관신고자', a.agency_no)),300)+1, 3, '0')),
        elt(mod(crc32(concat('기관신고사유', a.agency_no)),4)+1,
            '전화를 받지 않습니다.',
            '올라온 물품과 실제 상태가 다릅니다.',
            '운영 시간이 안내와 다릅니다.',
-           '예약을 해 두고 갔는데 물품이 없었습니다.'),
-       if(mod(crc32(concat('기관신고처리', a.agency_no)),10) < 3, 'Y', 'N')
+           '예약을 해 두고 갔는데 물품이 없었습니다.')
 FROM agency a
 WHERE a.approve_status = 'APPROVED'
   AND mod(crc32(concat('기관신고여부', a.agency_no)),100) < 30;
 
 -- 매칭 상대 신고 (화면 8). 신고하는 사람은 요청서를 쓴 보호자다.
 --   care_link 에는 보호자 아이디가 없어 request_no 를 타고 care_request 에서 가져온다
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'LINK', l.link_no, cr.member_id,
        elt(mod(crc32(concat('매칭신고사유', l.link_no)),4)+1,
            '약속한 시간에 오지 않으셨습니다.',
            '연락이 되지 않습니다.',
            '대화에서 불쾌한 말을 들었습니다.',
-           '처음 이야기한 조건과 다릅니다.'),
-       if(mod(crc32(concat('매칭신고처리', l.link_no)),10) < 2, 'Y', 'N')
+           '처음 이야기한 조건과 다릅니다.')
 FROM care_link l
 JOIN care_request cr ON cr.request_no = l.request_no
 WHERE l.status IN ('ACCEPTED', 'CLOSED')
   AND mod(crc32(concat('매칭신고여부', l.link_no)),100) < 6;
+
+-- 신고 일시를 흩뜨린다. 그냥 두면 reg_date 기본값 때문에
+--   35건이 전부 "스크립트 돌린 그 시각" 으로 똑같이 찍혀서 목록이 어색해진다.
+--   게시글 신고는 그 글이 올라온 뒤, 매칭 상대 신고는 문의가 열린 뒤에 들어온다.
+UPDATE report r
+  LEFT JOIN board     b ON r.target_kind = 'BOARD'  AND b.board_no  = r.target_no
+  LEFT JOIN agency    a ON r.target_kind = 'AGENCY' AND a.agency_no = r.target_no
+  LEFT JOIN care_link l ON r.target_kind = 'LINK'   AND l.link_no   = r.target_no
+   SET r.reg_date = CASE r.target_kind
+         WHEN 'BOARD'  THEN date_add(b.reg_date,
+                           interval mod(crc32(concat('신고일시', b.board_no)),
+                                        greatest(timestampdiff(hour, b.reg_date, '2026-09-27 23:00:00') - 1, 1))
+                                  + 1 hour)
+         WHEN 'AGENCY' THEN date_sub('2026-09-27 20:00:00',
+                                  interval mod(crc32(concat('기관신고일시', a.agency_no)), 2160) hour)
+         WHEN 'LINK'   THEN date_add(l.reg_date,
+                           interval mod(crc32(concat('매칭신고일시', l.link_no)), 480) + 24 hour)
+       END;
+
+-- 신고 처리 결과 (ADM-05)
+--   10건 중 4건은 관리자가 이미 처리한 것으로 둔다.
+--   게시글은 숨김 · 경고 · 문제없음 세 가지, 기관과 매칭 상대는 경고 · 문제없음 두 가지다.
+--     · 기관을 숨기면(승인 대기로 되돌리면) 그 기관 물품이 검색에서 통째로 빠져
+--       다른 화면 시연이 흔들린다. 그래서 시연 데이터에는 숨김을 두지 않는다.
+--     · 매칭 상대는 설계상 숨김이 없다. 경고만 남기고 정지는 회원 관리에서 따로 한다.
+UPDATE report
+   SET process_result = if(target_kind = 'BOARD',
+                           elt(mod(crc32(concat('처리결과', report_no)), 3) + 1, 'HIDE', 'WARN', 'PASS'),
+                           elt(mod(crc32(concat('처리결과', report_no)), 2) + 1, 'WARN', 'PASS')),
+       process_date   = date_add(reg_date,
+                                 interval mod(crc32(concat('처리시각', report_no)), 48) + 2 hour)
+ WHERE mod(crc32(concat('처리여부', report_no)), 10) < 4;
+
+-- 숨김으로 처리한 게시글은 실제로 가린다. 처리 결과와 글 상태가 어긋나면 안 된다.
+UPDATE board b
+  JOIN report r ON r.target_kind = 'BOARD' AND r.target_no = b.board_no
+   SET b.status = 'HIDDEN'
+ WHERE r.process_result = 'HIDE';
+
 -- ════════ 구직 공고 · 알림 · 알림 설정 ════════
 
 -- 돌보미 구직 공고 (활동 중인 돌보미의 일부가 올린다)

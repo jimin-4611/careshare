@@ -42,9 +42,7 @@
 <% if (login) { %>
       <a class="<%= "mypage".equals(menu) ? "active" : "" %>"    href="<%=request.getContextPath()%>/mypage/index.jsp">나의 이용</a>
 <% } %>
-<% if ("CAREGIVER".equals(typeKey)) { %>
-      <a href="<%=request.getContextPath()%>/care/jobPost.jsp">구직 공고</a>
-<% } else if ("AGENCY".equals(typeKey)) { %>
+<% if ("AGENCY".equals(typeKey)) { %>
       <a href="<%=request.getContextPath()%>/share/itemList.jsp">물품 관리</a>
 <% } else if ("ADMIN".equals(typeKey)) { %>
       <a href="<%=request.getContextPath()%>/admin/index.jsp">관리자</a>
