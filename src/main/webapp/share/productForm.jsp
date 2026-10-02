@@ -1,3 +1,5 @@
+<%@page import="careshare.share.AgencyBean"%>
+<%@page import="careshare.share.AgencyMgr"%>
 <%@page import="careshare.share.ProductBean"%>
 <%@page import="java.util.Vector"%>
 <%@page import="careshare.share.ProductMgr"%>
@@ -23,6 +25,14 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 <%
 	ProductMgr pmgr = new ProductMgr();
 	Vector<String> categoryList = pmgr.getCategoryList();
+	
+	String memberId = (String)session.getAttribute("idKey");
+	int agencyNo = pmgr.getAgencyNo(memberId);
+	
+	AgencyMgr agencyMgr = new AgencyMgr();
+	AgencyBean agency = agencyMgr.getAgency(agencyNo);
+	
+	boolean isBranch = agency != null && "BRANCH".equals(agency.getAgencyType());
 
 	int productNo = 0;
 	ProductBean pbean = null;
@@ -75,6 +85,28 @@ document.addEventListener("DOMContentLoaded", function() {
             ? Number(value).toLocaleString("ko-KR")
             : "";
     });
+});
+
+document.addEventListener("DOMContentLoaded", function() {
+    const targetType = document.getElementById("targetType");
+    const benefitY = document.getElementById("benefitY");
+    const benefitN = document.getElementById("benefitN");
+
+    const isBranch = <%=isBranch%>;
+
+    function updateBenefit() {
+        const canUseBenefit =
+            isBranch && targetType.value === "SENIOR";
+
+        benefitY.disabled = !canUseBenefit;
+
+        if (!canUseBenefit) {
+            benefitN.checked = true;
+        }
+    }
+
+    targetType.addEventListener("change", updateBenefit);
+    updateBenefit();
 });
 </script>
 
@@ -319,7 +351,8 @@ document.addEventListener("DOMContentLoaded", function() {
 								inputmode="numeric" 
 								value="<%=isEdit ? String.format("%,d", pbean.getRentFee()) : ""%>"
 								placeholder="0" 
-								autocomplete="off"> 
+								autocomplete="off"
+								required> 
 							
 							<!-- 서버로 전송되는 실제 숫자 -->
 							<input type="hidden" id="rentFee" name="rent_fee" value="<%=isEdit ? pbean.getRentFee() : ""%>"> 
@@ -335,24 +368,27 @@ document.addEventListener("DOMContentLoaded", function() {
                     			name="max_days" 
                     			min="1"  
                     			value="<%=isEdit ? pbean.getMaxDays() : ""%>" 
-                    			placeholder="30">
+                    			placeholder="30"
+                    			required>
                     		<span>일</span>
                     	</div>
                     </div>
 
-                    <div class="form-row">
+                    <div class="form-row" id="benefitRow">
                         <label>급여 적용</label>
                         <div class="radio-box">
                             <label>
                                 <input type="radio"
                                        name="benefit_yn"
-                                       value="Y" <%=!isEdit || "Y".equals(pbean.getBenefitYn()) ? "checked" : ""%>>
+                                       value="Y" <%=isEdit && isBranch && "SENIOR".equals(pbean.getTargetType())
+             												&& "Y".equals(pbean.getBenefitYn()) ? "checked" : ""%>
+       												<%=!isBranch ? "disabled" : ""%>>
                                 적용
                             </label>
                             <label>
                                 <input type="radio"
                                        name="benefit_yn"
-                                       value="N" <%=isEdit && "N".equals(pbean.getBenefitYn()) ? "checked" : ""%>>
+                                       value="N" <%=!isEdit || !"Y".equals(pbean.getBenefitYn()) || !isBranch ? "checked" : ""%>>
                                 미적용
                             </label>
                         </div>
