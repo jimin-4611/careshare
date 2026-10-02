@@ -17,6 +17,7 @@ String gu = request.getParameter("gu");
 String[] agencyType = request.getParameterValues("agency_type");
 String availableOnlyParam = request.getParameter("available_only");
 String benefitOnlyParam = request.getParameter("benefit_only");
+String rentalResult = request.getParameter("rental"); /* 10월 2일 추가 */
 
 // 검색 조건 파라미터가 없을 때 사용할 기본값을 설정한다.
 if (keyword == null) keyword = "";
@@ -481,6 +482,37 @@ document.querySelectorAll('#filterForm select, #filterForm input').forEach(funct
 document.getElementById('resetBtn').addEventListener('click', function(){
   window.location.href = '<%=request.getContextPath()%>/share/search.jsp';
 });
+
+// 모달을 닫고 새로고침해을 때 모달이 다시 뜨도록 막음 (10월 2일 추가)
+function closeRentalModal() {
+    document.getElementById('rentalSuccessModal').style.display = 'none';
+
+    history.replaceState(
+        null,
+        '',
+        '<%=request.getContextPath()%>/share/search.jsp'
+    );
+}
 </script>
+
+<!--  10월 2일 추가, rentalForm에서 대여 신청 완료시 모달이 뜸 -->
+<% if ("ok".equals(rentalResult)) { %>
+
+<div id="rentalSuccessModal" class="rental-modal-bg">
+    <div class="rental-modal">
+        <h3>대여 신청 완료</h3>
+
+        <p>
+            대여 신청이 접수되었습니다.<br>
+            기관 확인 후 승인 여부를 알려드립니다.
+        </p>
+
+        <button type="button" class="btn btn-primary"
+                onclick="closeRentalModal()">
+            확인
+        </button>
+    </div>
+</div>
+<% } %>
 
 <%@ include file="/inc/bottom.jsp" %>

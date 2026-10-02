@@ -218,6 +218,11 @@ if (gradeAgreeYn == null) {
 	gradeAgreeYn = "N";
 }
 
+/* 테스트용으로 잠시 넣음 */
+System.out.println("productNo = " + productNo);
+System.out.println("periodDays = " + periodDays);
+System.out.println("startDate = " + startDate);
+System.out.println("getType = " + getType);
 
 /* 3. 기본값 검증 */
 if (productNo <= 0 ||
@@ -298,7 +303,7 @@ ItemMgr itemMgr = new ItemMgr();
 ProductBean product = itemMgr.getProduct(productNo);
 
 if (product == null) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp?rental=ok"); /*10월 2일 수정  */
 	return;
 }
 

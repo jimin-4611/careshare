@@ -19,9 +19,12 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
    
  ItemMgr itemMgr = new ItemMgr();
  AgencyMgr agencyMgr = new AgencyMgr();
-
+ 
  ProductBean product = itemMgr.getProduct(productNo);
 
+ int rentFee = product != null ? product.getRentFee() : 0;
+ int deposit = 50000;
+ 
  AgencyBean agency = null;
  int able = 0;
 
@@ -241,12 +244,18 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       <div class="ag">
 		  <%=agency != null ? agency.getAgencyName() : ""%>
 		</div>
-      <dl>
-        <dt>대여료 (1개월)</dt><dd><%=product != null ? String.format("%,d", product.getRentFee()) : "0" %>원</dd>
-        <dt>보증금</dt><dd>50,000원</dd>
-        <dt>배송비</dt><dd>0원</dd>
-      </dl>
-      <div class="tot"><span>합계</span><b>80,000원</b></div>
+		<dl>
+		    <dt>대여료</dt>
+		    <dd id="rentFeeText"><%=String.format("%,d", rentFee)%>원</dd>
+		
+		    <dt>보증금</dt>
+		    <dd><%=String.format("%,d", deposit)%>원</dd>
+		</dl>
+		
+		<div class="tot">
+		    <span>합계</span>
+		    <b id="totalPrice"><%=String.format("%,d", rentFee + deposit)%>원</b>
+		</div>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
         보증금은 물품 반환 시 돌려드립니다. 결제는 기관에서 직접 합니다.
       </p>
@@ -283,8 +292,13 @@ function calcEnd(){
 document.querySelector('[name=start_date]').addEventListener('change', calcEnd);
 
 document.querySelectorAll('[name=period]').forEach(function(r){
-  r.addEventListener('change', calcEnd);
+    r.addEventListener('change', function(){
+        calcEnd();
+        calcPrice();
+    });
 });
+
+calcPrice();
 
 document.querySelectorAll('[name=get_type]').forEach(function(r){
 	  r.addEventListener('change', changeGetType);
@@ -339,6 +353,26 @@ changeGetType();
 	    document.getElementById('recv_addr2').focus();
 	}
 
+	// 개월 수마다 대여 비용 변하는 함수 (10월 2일 추가)
+	function calcPrice() {
+	    var days = parseInt(
+	        document.querySelector('[name=period]:checked').value
+	    );
+
+	    var month = days / 30;
+
+	    var rentFee = <%=rentFee%>;
+	    var deposit = <%=deposit%>;
+
+	    var rentalPrice = rentFee * month;
+	    var totalPrice = rentalPrice + deposit;
+
+	    document.getElementById('rentFeeText').innerText =
+	        rentalPrice.toLocaleString() + '원';
+
+	    document.getElementById('totalPrice').innerText =
+	        totalPrice.toLocaleString() + '원';
+	}
 
 </script>
 
