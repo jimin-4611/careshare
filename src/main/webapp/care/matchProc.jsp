@@ -52,6 +52,10 @@ if ("accept".equals(act) || "reject".equals(act)) {
 
 } else if ("cancel".equals(act) || "done".equals(act)) {
 	// 2) 확정 뒤 취소(MAT-11) · 돌봄 완료(MAT-12) — 요청서 번호로 일한다
+	if (requestNo == 0 && linkNo > 0 && mgr.isMember(linkNo, idKey)) {   // 매칭 상세는 연결 번호만 보낸다
+		CareLinkBean lk = mgr.getLink(linkNo);
+		if (lk != null) requestNo = lk.getRequestNo();
+	}
 	if (requestNo == 0) {
 		response.sendRedirect(ctx + "/care/home.jsp");
 		return;
