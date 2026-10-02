@@ -24,7 +24,7 @@
    기능 : CGV-03, CGV-05, MYP-10 / 테이블 : caregiver, job_post, care_link, care_request
    ── 보호자용 마이페이지(화면 22)와 쓰는 테이블이 달라서 화면을 나눴다.
    ── 상대 보호자의 이름은 매칭이 확정되기 전에는 성만 보인다. */
-request.setAttribute("menu",  "care");
+request.setAttribute("menu",  "mypage");
 request.setAttribute("title", "돌보미 마이페이지");
 
 String myId = (String) session.getAttribute("idKey");
@@ -144,7 +144,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       </div>
       <h3><%=h(nm)%></h3>
       <div class="sub2">돌보미<%= regionTx.length() > 0 ? " · " + h(regionTx) : "" %></div>
-      <div class="sw">지금 상태 &nbsp;<b><%= "PENDING".equals(appr) ? "승인 대기" : "REJECTED".equals(appr) ? "반려됨"
+      <div class="sw">지금 상태 &nbsp;<b<%= approved && !"Y".equals(me.getActiveYn()) ? " style=\"color:var(--danger)\"" : "" %>><%= "PENDING".equals(appr) ? "승인 대기" : "REJECTED".equals(appr) ? "반려됨"
                                             : "Y".equals(me.getActiveYn()) ? "활동 중" : "쉬는 중" %></b></div>
 <% if (approved) { %>
       <form method="post" action="<%=request.getContextPath()%>/care/statusProc.jsp">
@@ -175,14 +175,15 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)">
       등록이 반려되었습니다.<%= (me.getRejectReason() == null || "".equals(me.getRejectReason())) ? "" : " 사유 : " + h(me.getRejectReason()) %> 내용을 고쳐 다시 내 주세요.
     </div>
-<% } else if ("pclose".equals(msg)) { %>
+<% } else { %>
+<%   if ("pclose".equals(msg)) { %>
     <div class="notice-line">공고를 마감했습니다.</div>
-<% } else if ("rest".equals(msg)) { %>
-    <div class="notice-line">쉬어가기로 바꿨습니다. 다시 활동하기 전까지 추천과 검색에 나오지 않습니다.</div>
-<% } else if ("active".equals(msg)) { %>
-    <div class="notice-line">다시 활동을 시작합니다. 조건에 맞는 요청서의 추천에 다시 들어갑니다.</div>
-<% } else if (!"Y".equals(me.getActiveYn())) { %>
-    <div class="notice-line">지금은 쉬는 중이라 추천과 검색에 나오지 않습니다.</div>
+<%   } %>
+<%   if ("Y".equals(me.getActiveYn())) { %>
+    <div class="notice-line">활동 상태 입니다. 조건에 맞는 요청서의 추천에 공고가 노출됩니다.</div>
+<%   } else { %>
+    <div class="notice-line" style="color:var(--danger)">쉬어가기 상태입니다. 다시 활동하기 전까지 추천과 검색에 공고가 나오지 않습니다.</div>
+<%   } %>
 <% } %>
 
 <%
@@ -218,7 +219,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
 <% if ("post".equals(tab)) { %>
     <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
-      <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/jobPost.jsp">공고 올리기</a>
+      <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/jobPost.jsp?from=my">구직 공고 올리기</a>
     </div>
 <%   if (posts.size() == 0) { %>
     <div class="empty"><p>올린 공고가 없습니다</p><span>공고를 올리시면 보호자가 조건을 보고 먼저 요청을 보낼 수 있습니다.</span></div>
@@ -234,7 +235,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <%= p.getPay() > 0 ? "시간당 " + String.format("%,d", p.getPay()) + "원" : "금액 협의" %></small></span>
 <%     if (open) { %>
       <span class="a">
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/jobPost.jsp?post_no=<%=p.getPostNo()%>">고치기</a>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/jobPost.jsp?from=my&post_no=<%=p.getPostNo()%>">고치기</a>
         <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp" onsubmit="return confirm('이 공고를 마감할까요?');">
           <input type="hidden" name="act" value="close">
           <input type="hidden" name="post_no" value="<%=p.getPostNo()%>">

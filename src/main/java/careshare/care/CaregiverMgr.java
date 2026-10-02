@@ -514,10 +514,10 @@ public class CaregiverMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select request_no, member_id, rating, review, review_date"
-			    + "  from care_request"
-			    + " where caregiver_id = ? and status = 'DONE' and rating is not null"
-			    + " order by 5 desc";
+			sql = "select r.request_no, r.member_id, m.name, r.rating, r.review, r.review_date"
+			    + "  from care_request r join member m on r.member_id = m.member_id"
+			    + " where r.caregiver_id = ? and r.status = 'DONE' and r.rating is not null"
+			    + " order by 6 desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, caregiverId);
 			rs = pstmt.executeQuery();
@@ -526,6 +526,7 @@ public class CaregiverMgr {
 				CareRequestBean bean = new CareRequestBean();
 				bean.setRequestNo(rs.getInt("request_no"));
 				bean.setMemberId(rs.getString("member_id"));
+				bean.setWriterName(rs.getString("name"));
 				bean.setRating(rs.getInt("rating"));
 				bean.setReview(rs.getString("review"));
 				bean.setReviewDate(rs.getString("review_date"));
