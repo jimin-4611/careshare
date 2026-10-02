@@ -844,8 +844,7 @@ public class BoardMgr {
 				+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
 				+ "from board b "
 				+ "join rental r on b.rental_no = r.rental_no "
-				+ "join item i on r.item_no = i.item_no "
-				+ "join product p on i.product_no = p.product_no "
+				+ "join product p on r.product_no = p.product_no "
 				+ "where b.category = 'REVIEW' "
 				+ "and p.agency_no = ? "
 				+ "and b.status != 'HIDDEN' "
@@ -1329,9 +1328,9 @@ public class BoardMgr {
 	}
 	
 	/**
-	 * 기간별 질문 목록 페이징 조회
+	 * 기관별 질문 목록 페이징 조회
 	 */
-	public Vector<BoardBean> listAgencyQna(int agencyNo, int start, int cnt) {
+	public Vector<BoardBean> listAgencyQnaPage(int agencyNo, int start, int cnt) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
@@ -1373,4 +1372,155 @@ public class BoardMgr {
 	    }
 	    return vlist;
 	}
-}
+	
+	/**
+	 * 기관별 후기 전체 개수 조회
+	 */
+	public int countAgencyReview(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "join product p on r.product_no = p.product_no "
+					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status != 'HIDDEN'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				count = rs.getInt(1);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+	
+	/**
+	 * 기관별 후기 목록 페이징 조회
+	 */
+	public Vector<BoardBean> listAgencyReviewPage(int agencyNo, int start, int cnt) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
+					+ "from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "join product p on r.product_no = p.product_no "
+					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status != 'HIDDEN' "
+					+ "order by b.reg_date desc, b.board_no desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, cnt);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setSatisfaction(rs.getInt("satisfaction"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	/**
+	 * 후기 댓글 등록
+	 */
+	public void insertComment(CommentBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "insert into comment(target_kind, target_no, member_id, content) values (?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getTargetKind());
+	        pstmt.setInt(2, bean.getTargetNo());
+	        pstmt.setString(3, bean.getMemberId());
+	        pstmt.setString(4, bean.getContent());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 기관에 등록된 후기 한 건 조회
+	 */
+	public BoardBean getAgencyReview(int boardNo, int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    BoardBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
+	                + "from board b "
+	                + "join rental r on b.rental_no = r.rental_no "
+	                + "join product p on r.product_no = p.product_no "
+	                + "where b.board_no = ? and p.agency_no = ? and b.category = 'REVIEW' and b.status != 'HIDDEN'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setInt(2, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setSatisfaction(rs.getInt("satisfaction"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+}

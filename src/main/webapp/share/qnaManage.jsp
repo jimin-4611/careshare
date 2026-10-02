@@ -1,3 +1,4 @@
+<%@page import="careshare.community.CommentBean"%>
 <%@page import="careshare.community.AnswerBean"%>
 <%@page import="careshare.community.AnswerMgr"%>
 <%@page import="careshare.community.BoardBean"%>
@@ -26,6 +27,10 @@ if(abean != null){
 	agencyNo = abean.getAgencyNo();
 }
 
+HashMap<String, Number> reviewSummary = amgr.getReviewSummary(agencyNo);
+double avgSatisfaction = reviewSummary.get("avgSatisfaction").doubleValue();
+int reviewCount = reviewSummary.get("reviewCount").intValue();
+
 BoardMgr bmgr = new BoardMgr();
 AnswerMgr answerMgr = new AnswerMgr();
 
@@ -40,6 +45,13 @@ try {
 
 int totalRecord = bmgr.countAgencyQna(agencyNo);
 int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
+
+// 답변률
+int answerRate = 0;
+if(totalRecord > 0){
+	answerRate = (int)Math.round((double)(totalRecord - unansweredCount) / totalRecord * 100);
+}
+
 int totalPage = (int)Math.ceil((double)totalRecord / numPerPage);
 
 if (nowPage < 1) nowPage = 1;
@@ -47,7 +59,26 @@ if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
 
 int start = (nowPage - 1) * numPerPage;
 
-Vector<BoardBean> qlist = bmgr.listAgencyQna(agencyNo, start, numPerPage);
+Vector<BoardBean> qlist = bmgr.listAgencyQnaPage(agencyNo, start, numPerPage);
+
+// 후기 목록 페이징
+int reviewPage = 1;
+
+try {
+	reviewPage = Integer.parseInt(request.getParameter("reviewPage"));
+} catch (Exception e) {}
+
+int totalReview = bmgr.countAgencyReview(agencyNo);
+int totalReviewPage =
+		(int)Math.ceil((double)totalReview / numPerPage);
+
+if (reviewPage < 1) reviewPage = 1;
+if (totalReviewPage > 0 && reviewPage > totalReviewPage) {
+	reviewPage = totalReviewPage;
+}
+
+int reviewStart = (reviewPage - 1) * numPerPage;
+Vector<BoardBean> reviewList = bmgr.listAgencyReviewPage(agencyNo, reviewStart, numPerPage);
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -67,7 +98,8 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 .wf{margin-top:12px}
 .wf textarea{min-height:88px}
 .wf .bl{display:flex;gap:8px;justify-content:flex-end;margin-top:9px}
-.stars2{color:#f0b429;font-size:14px;font-weight:700;letter-spacing:1px}
+.stars2{color:#f0b429; display: flex; gap: 2px; margin-left: auto;} /* 후기 별점 수정*/
+.stars2 svg{width: 17px; height: 17px; display: block;} /* 별 아이콘 크기 */
 .sum2{display:flex;gap:16px;margin-bottom:20px}
 .sum2 .s{flex:1;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 .sum2 .s .lb{font-size:13px;color:var(--sub);margin-bottom:7px}
@@ -85,44 +117,87 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 
 <main>
   <div class="sum2">
-    <div class="s"><div class="lb">평균 평점</div><div class="nm star">-</div></div>
-    <div class="s"><div class="lb">받은 후기</div><div class="nm">-</div></div>
+    <div class="s"><div class="lb">평균 평점</div><div class="nm star"><%=avgSatisfaction%></div></div>
+    <div class="s"><div class="lb">받은 후기</div><div class="nm"><%=reviewCount%></div></div>
     <div class="s"><div class="lb">답 없는 질문</div><div class="nm" style="color:#b5613a"><%=unansweredCount%></div></div>
-    <div class="s"><div class="lb">답변률</div><div class="nm">-</div></div>
+    <div class="s"><div class="lb">답변률</div><div class="nm"><%=answerRate%>%</div></div>
   </div>
 
   <div class="tabs" style="margin-bottom:16px">
     <a class="<%= "qna".equals(tab)?"on":"" %>"    href="?tab=qna">질문 <b><%=totalRecord%></b></a>
-    <a class="<%= "review".equals(tab)?"on":"" %>" href="?tab=review">후기 <b>-</b></a>
+    <a class="<%= "review".equals(tab)?"on":"" %>" href="?tab=review">후기 <b><%=reviewCount%></b></a>
   </div>
 
   <% if ("review".equals(tab)) { %>
   <%-- 후기 목록 : 기관이 답글을 단다 --%>
-  <div class="item">
-    <div class="ih">
-      <b>이○○</b><span class="stars2">★★★★★</span>
-      <span class="pd">수동 휠체어 · 1개월</span>
-      <span class="tm">2026-09-15</span>
-    </div>
-    <p class="ic">바로 다음 날 받을 수 있어서 좋았습니다. 상태도 깨끗했어요.</p>
-    <div class="ans"><i>기관</i><span>좋게 봐 주셔서 감사합니다. 필요하시면 언제든 연락 주세요.
-      <span class="tm2">2026-09-16</span></span></div>
-  </div>
-  <div class="item no-ans">
-    <div class="ih">
-      <b>박○○</b><span class="stars2">★★★☆☆</span>
-      <span class="pd">전동 침대 · 3개월</span>
-      <span class="tm">2026-09-10</span>
-    </div>
-    <p class="ic">물건은 괜찮았는데 설치 기사님이 예정보다 두 시간 늦게 오셨습니다.</p>
-    <form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
-      <input type="hidden" name="type" value="REVIEW">
-      <input type="hidden" name="target_no" value="88">
-      <textarea name="content" placeholder="답글을 남겨 주세요."></textarea>
-      <div class="bl"><button type="submit" class="btn btn-primary btn-sm">답글 달기</button></div>
-    </form>
-  </div>
-
+  		<%if(reviewList.size() == 0) {%>
+  				<div class="empty">등록된 후기가 없습니다.</div>
+  		<%}else { 
+  				for(int i = 0; i < reviewList.size(); i++){
+  					BoardBean review = reviewList.get(i);
+  		%>
+  				<% 
+  					Vector<CommentBean> commentList = bmgr.getCommentList("BOARD", review.getBoardNo());
+  					CommentBean agencyComment = null;
+  					
+  					for(CommentBean comment : commentList){
+  						if(memberId.equals(comment.getMemberId())){
+  							agencyComment = comment;
+  							break;
+  						}
+  					}
+  				%>
+  					<div class="item">
+  						<div class="ih">
+  							<div>
+  								<strong><%=review.getTitle()%></strong>
+  								<div class="pd">
+  									<%=review.getMemberId()%> · <%=review.getRegDate()%>
+  								</div>
+  							</div>
+	  						<div class="stars2">
+	  							<%for(int s = 1; s <= 5; s++){ 
+	  									if(s <= review.getSatisfaction()){
+	  							%>
+	  										<!-- 채워진 별 -->
+	  										<svg viewBox="0 0 24 24" aria-hidden="true">
+                								<path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.32l-5.8 3.05 1.11-6.47-4.7-4.58 6.49-.94L12 2.5z"
+                      									fill="currentColor"/>
+            								</svg>
+	  								<%}else{ %>
+	  										<!-- 빈 별 -->
+	  										<svg viewBox="0 0 24 24" aria-hidden="true">
+                								<path d="M12 2.5l2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.32l-5.8 3.05 1.11-6.47-4.7-4.58 6.49-.94L12 2.5z"
+                      									fill="none" stroke="currentColor" stroke-width="1.8"/>
+            								</svg>
+	  									<%} %>
+	  							<%} %>
+	  						</div>		
+  						</div>
+  						<div class="ic"><%=review.getContent()%></div>
+  						<%if(agencyComment != null){ %>
+    						<div class="ans">
+	        					<i>기관</i>
+	        					<span>
+	            					<%=agencyComment.getContent()%>
+	            					<span class="tm2"><%=agencyComment.getRegDate()%></span>
+	        					</span>
+    						</div>
+						<%}else { %>
+    						<form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
+        						<input type="hidden" name="target_no" value="<%=review.getBoardNo()%>">
+        						<input type="hidden" name="type" value="review">
+								<textarea name="content" placeholder="후기에 답글을 작성해 주세요."></textarea>
+        						<div class="bl">
+            						<button type="submit" class="btn btn-primary btn-sm">답글 등록</button>
+        						</div>
+    						</form>
+						<%} %>
+  					</div>
+  		<%
+  				}
+  			} 
+  		%>
   <% } else { %>
   <%-- 질문 목록 --%>
   <%if(qlist.size() == 0){ %>
@@ -159,9 +234,9 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     				</span>
     			</div>
     		<%}else { %>
-	    		<form class="wf" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-	    			<input type="hidden" name="board_no" value="<%=qbean.getBoardNo()%>">
-	    			<input type="hidden" name="from" value="agency">
+	    		<form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
+	    			<input type="hidden" name="target_no" value="<%=qbean.getBoardNo()%>">
+	    			<input type="hidden" name="type" value="qna">
 	    			<textarea name="content" placeholder="답변을 적어 주세요."></textarea>
 	    			<div class="bl">
 	    				<button type="submit" class="btn btn-primary btn-sm">답변 등록</button>
@@ -182,7 +257,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 		int pageStart = (nowBlock - 1) * pagePerBlock + 1;
 		int pageEnd = Math.min(pageStart + pagePerBlock - 1, totalPage);
 	%>
-	<% if (totalPage > 0) { %>
+	<% if ("qna".equals(tab) && totalPage > 0) { %>
 		<div class="pager">
 			<%-- 이전 페이지 블록 --%>
 			<% if (nowBlock > 1) { %>
@@ -203,6 +278,37 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 			<% } %>
 		</div>
 	<% } %>
+	<%
+		int reviewTotalBlock = (int)Math.ceil((double)totalReviewPage / pagePerBlock);
+		int reviewNowBlock = (int)Math.ceil((double)reviewPage / pagePerBlock);
+		int reviewPageStart = (reviewNowBlock - 1) * pagePerBlock + 1;
+		int reviewPageEnd = Math.min(reviewPageStart + pagePerBlock - 1, totalReviewPage);
+	%>
+	<% if ("review".equals(tab) && totalReviewPage > 0) { %>
+		<div class="pager">
+			<%-- 이전 페이지 블록 --%>
+			<% if (reviewNowBlock > 1) { %>
+				<a href="qnaManage.jsp?tab=review&reviewPage=<%=reviewPageStart - 1%>">
+					이전
+				</a>
+			<% } %>
+	
+			<%-- 페이지 번호 --%>
+			<% for (int p = reviewPageStart; p <= reviewPageEnd; p++) { %>
+				<a class="<%=p == reviewPage ? "on" : ""%>"
+				   href="qnaManage.jsp?tab=review&reviewPage=<%=p%>">
+					<%=p%>
+				</a>
+			<% } %>
+	
+			<%-- 다음 페이지 블록 --%>
+			<% if (reviewNowBlock < reviewTotalBlock) { %>
+				<a href="qnaManage.jsp?tab=review&reviewPage=<%=reviewPageEnd + 1%>">
+					다음
+				</a>
+			<% } %>
+		</div>
+	<%}%>
 </main>
 
 <%@ include file="/inc/bottom.jsp" %>
