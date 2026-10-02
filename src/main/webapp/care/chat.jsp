@@ -2,308 +2,422 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
 <%!
-  public String getStatusLabel(String st) {
-      if ("CHAT".equals(st)) return "문의 중";
-      if ("OFFERED".equals(st)) return "제안됨";
-      if ("ACCEPTED".equals(st)) return "매칭 확정";
-      if ("REJECTED".equals(st)) return "거절됨";
-      if ("CLOSED".equals(st)) return "종료";
-      return (st != null) ? st : "";
-  }
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+	}
+	/* 자바스크립트 문자열에 넣을 값 */
+	static String js(String v) {
+		if (v == null) return "";
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+	}
+	static String dayLabel(String d) {            // 2026-09-29 → 2026년 9월 29일
+		try {
+			String[] p = d.split("-");
+			return Integer.parseInt(p[0]) + "년 " + Integer.parseInt(p[1]) + "월 " + Integer.parseInt(p[2]) + "일";
+		} catch (Exception e) { return d; }
+	}
 %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 7 · 대화방      담당 : 케어 ②
-   기능 : MAT-06, MAT-16
+   기능 : MAT-06, MAT-09, MAT-10, MAT-16
    테이블 : care_link, chat_message
    ── 연결 1개 = 요청서 1개 + 돌보미 1명. 문의로 시작하든 제안으로 시작하든 같은 행을 쓴다.
+   ── 보호자와 돌보미만 들어온다. 대화방 목록은 "매칭 대화방"(chatList.jsp) 에서 본다.
+   ── 메시지는 새로고침 없이 보내고(chatSend.jsp) 3초마다 새 메시지와 읽음 표시를 확인한다(chatPoll.jsp).
+   ── 상대 이름은 확정되기 전(취소된 뒤 포함)에는 가려서 보이고, 종료된 대화에는 메시지를 보낼 수 없다.
    ════════════════════════════════════════════════════════════════ */
 
-request.setAttribute("menu",  "care");
+request.setAttribute("menu",  "chat");
 request.setAttribute("title", "대화방");
 
-if (session.getAttribute("idKey") == null) {
+String myId = (String) session.getAttribute("idKey");
+if (myId == null) {
 	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
 	return;
 }
 int linkNo = 0;
 try { linkNo = Integer.parseInt(request.getParameter("link_no")); } catch (Exception e2) {}
 
-/* TODO (케어 ②)*/
-   ChatMgr mgr = new ChatMgr();
-   String myId = (String) session.getAttribute("idKey");
-   CareLinkBean link = mgr.getLink(linkNo, myId);
-   if (link == null || !mgr.isMember(linkNo, myId)) {
-       out.println("<script>alert('유효하지 않거나 접근 권한이 없는 대화방입니다.'); history.back();</script>");
-       return;
-   }
+ChatMgr mgr = new ChatMgr();
+MatchMgr mm = new MatchMgr();
+CareLinkBean link = mgr.getLink(linkNo, myId);
+if (link == null || !mgr.isMember(linkNo, myId)) {
+	response.sendRedirect(request.getContextPath() + "/care/chatList.jsp");
+	return;
+}
 
-   // 메시지 읽음 처리 및 목록 조회
-   mgr.readAll(linkNo, myId);
-   Vector<ChatMessageBean> msgs = mgr.listMessage(linkNo);
-   Vector<CareLinkBean> myLinks = mgr.listMyLink(myId);
-   
-   // 본인 역할 판별 (돌보미 vs 보호자)
-   boolean isCaregiver = myId.equals(link.getCaregiverId());
-   String partnerName = link.getCaregiverName();
-   String partnerLabel = isCaregiver ? partnerName + " 보호자" : partnerName + " 돌보미";
-   String partnerInitial = (partnerName != null && partnerName.length() > 0) ? partnerName.substring(0, 1) : "상";
+// 상대가 보낸 메시지를 읽음 처리하고 대화 불러오기
+mgr.readAll(linkNo, myId);
+Vector<ChatMessageBean> msgs = mgr.listMessage(linkNo);
+Vector<Integer> unreadMine = mgr.listUnreadMine(linkNo, myId);       // 내가 보낸 것 중 상대가 아직 안 읽은 것
 
+// 본인 역할(이 연결에서) · 상대 이름 · 상태
+boolean isCaregiver = myId.equals(link.getCaregiverId());
+boolean reviewed = link.getRating() > 0;
+boolean ended = MatchMgr.isEnded(link.getStatus(), link.getRequestStatus(), reviewed);
+boolean disclosed = MatchMgr.isDisclosed(link.getStatus(), link.getRequestStatus());
+String partnerName = link.getCaregiverName();                          // 확정 전이면 이미 가려져 있다
+String partnerLabel = (partnerName == null ? "" : partnerName) + (isCaregiver ? " 보호자" : " 돌보미");
+String partnerInitial = (partnerName != null && partnerName.length() > 0) ? partnerName.substring(0, 1) : "상";
+String statusLabel = MatchMgr.statusLabel(link.getStatus(), link.getRequestStatus(), reviewed);
+String listUrl = request.getContextPath() + "/care/chatList.jsp?role=" + (isCaregiver ? "CARE" : "GUARD");
+
+// 제안 관련 (OFFERED 일 때만)
+boolean offered = "OFFERED".equals(link.getStatus()) && !ended;
+boolean iAmReceiver = false, caregiverSent = true;
+if (offered) {
+	iAmReceiver = mm.isOfferReceiver(linkNo, myId);
+	caregiverSent = link.getCaregiverId().equals(mm.getOfferer(linkNo));
+}
+String kindWord = caregiverSent ? "제안" : "돌봄 요청";
+String ver = MatchMgr.offerVersion(link);
+
+// 돌보미의 "제안 보내기" 버튼 — 문의 중인 연결에서만, 제안 규칙(요청서당 1회·하루 10건·연결 한도 등)을 통과할 때만
+int offerChk = -1;
+if (isCaregiver && "CHAT".equals(link.getStatus()) && !ended) offerChk = mm.checkOffer(link.getRequestNo(), myId);
+String offerWhy = null;
+if      (offerChk == 1) offerWhy = "제안을 받을 수 없는 요청서입니다.";
+else if (offerChk == 2) offerWhy = "이미 제안했거나 연결이 끝난 요청서입니다.";
+else if (offerChk == 3) offerWhy = "오늘 보낼 수 있는 제안 10건을 모두 보냈습니다.";
+else if (offerChk == 4) offerWhy = "지금은 제안을 보낼 수 없는 상태입니다.";
+else if (offerChk == 5) offerWhy = "이 요청서는 진행 중인 문의가 가득 찼습니다.";
+boolean canEditOffer = offered && !iAmReceiver && caregiverSent && isCaregiver;     // 보낸 돌보미만 고칠 수 있다
+
+// 신고 (CMU-15) — 매칭 상세와 같은 규칙이다. 신고 대상은 이 연결의 돌보미라서 요청서를 쓴 보호자 쪽만 할 수 있다
+boolean canReport = !isCaregiver;
+boolean reported = canReport && new careshare.community.ReportMgr().isReported("LINK", linkNo, myId);
+
+String ctx = request.getContextPath();
 %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
-main{width:1200px;margin:0 auto;padding:26px 0 60px;display:flex;gap:20px;align-items:flex-start}
-.room-list{width:288px;flex:none;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 5px 18px rgba(35,66,61,.035)}
-.room-list h2{margin:0;padding:16px 18px;font-size:15px;border-bottom:1px solid var(--line)}
-.room{display:flex;gap:11px;padding:14px 16px;border-bottom:1px solid #f0f4f3;cursor:pointer}
-.room:last-child{border-bottom:0}
-.room:hover{background:#fbfdfc}
-.room.on{background:var(--mint-soft)}
-.room .av{width:40px;height:40px;border-radius:50%;flex:none;background:#dcf2ed;color:#237f72;
-  display:grid;place-items:center;font-size:14px;font-weight:800}
-.room .rt{flex:1;min-width:0}
-.room .rt b{font-size:14px;display:block}
-.room .rt small{font-size:12px;color:#8a9694;display:block;margin-top:3px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.room .rn{font-size:11px;color:#9ba7a4;flex:none}
-.room-main{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);
-  display:flex;flex-direction:column;height:640px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
-.rm-head{padding:15px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px}
+main{width:900px;margin:0 auto;padding:26px 0 60px}
+.room-main{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);
+  display:flex;flex-direction:column;height:680px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.rm-head{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px}
+.rm-head .back{flex:none}
+.rm-head .av{width:36px;height:36px;border-radius:50%;background:#dcf2ed;color:#237f72;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
 .rm-head b{font-size:16px}
-.rm-head .st{margin-left:auto}
-.rm-sub{padding:11px 20px;background:var(--bg);font-size:13px;color:var(--sub);
-  border-bottom:1px solid var(--line)}
+.rm-head .st{margin-left:auto;display:flex;gap:8px;align-items:center}
+.rm-sub{padding:11px 20px;background:var(--bg);font-size:13px;color:var(--sub);border-bottom:1px solid var(--line)}
 .rm-sub b{color:var(--text)}
 .msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
-.msg{max-width:62%;display:flex;flex-direction:column;gap:4px}
-.msg .bub{padding:11px 15px;border-radius:16px;font-size:14px;line-height:1.65}
+.msg{max-width:72%;display:flex;align-items:flex-end;gap:6px}
+.msg .bub{padding:11px 15px;border-radius:16px;font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.msg .meta{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none}
 .msg .tm{font-size:11px;color:#9ba7a4}
-.msg.me{align-self:flex-end;align-items:flex-end}
+.msg .rd{font-size:11px;font-weight:800;color:var(--mint-dark);line-height:1}
+.msg.me{align-self:flex-end}
 .msg.me .bub{background:var(--mint);color:#fff;border-bottom-right-radius:5px}
 .msg.you{align-self:flex-start}
+.msg.you .meta{align-items:flex-start}
 .msg.you .bub{background:#f0f4f3;color:var(--text);border-bottom-left-radius:5px}
-.sys{align-self:center;font-size:12px;color:#8a9694;background:var(--bg);
-  padding:7px 14px;border-radius:var(--r-pill)}
-/* 제안 카드 — 연결 안에서 제안이 오가면 말풍선 대신 이 카드가 뜬다 */
-.offer{align-self:flex-start;max-width:74%;border:1px solid #bfe4dc;background:var(--mint-soft);
-  border-radius:16px;padding:16px 18px}
+.sys{align-self:center;font-size:12px;color:#8a9694;background:var(--bg);padding:7px 14px;border-radius:var(--r-pill)}
+.offer{align-self:flex-start;max-width:78%;border:1px solid #bfe4dc;background:var(--mint-soft);border-radius:16px;padding:16px 18px}
 .offer h4{margin:0 0 10px;font-size:14px;color:var(--mint-dark)}
 .offer dl{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;font-size:13px;margin:0 0 12px}
 .offer dt{color:#5a8a80}
 .offer dd{margin:0;font-weight:700}
+.offer p{font-size:13px;color:#555;margin:0 0 12px;white-space:pre-wrap}
 .offer .ob{display:flex;gap:8px}
-.offer .btn-sm{flex:1}
-.send{border-top:1px solid var(--line);padding:14px 16px;display:flex;gap:10px}
+.offer .ob .btn-sm{flex:1}
+.tools{padding:10px 16px 0;display:flex;align-items:center;gap:10px}
+.tools small{font-size:12px;color:#9ba7a4}
+.send{padding:12px 16px 14px;display:flex;gap:10px}
 .send input{flex:1;height:46px;border:1px solid #dce9e5;border-radius:var(--r-sm);padding:0 14px;outline:0}
 .send input:focus{border-color:var(--mint)}
 .send .btn{height:46px}
-.warn-line{font-size:12px;color:#b5613a;padding:0 20px 10px}
+.warn-line{font-size:12px;color:#b5613a;padding:6px 20px 0}
+.modal-dim{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;place-items:center;z-index:999}
+.modal-box{background:#fff;border-radius:var(--r-md);width:400px;padding:26px 26px 22px;box-shadow:0 10px 25px rgba(0,0,0,0.15)}
+.modal-box h3{margin:0 0 10px;font-size:17px}
+.modal-box p{margin:0 0 20px;font-size:14px;color:var(--sub);line-height:1.6}
+.modal-box .yn{display:flex;justify-content:flex-end;gap:8px}
 </style>
 
 <%
-   /* 처리 파일(matchProc)이 돌려보낸 결과 안내 */
+   /* 처리 파일(matchProc · chatProc · offerProc)이 돌려보낸 결과 안내 */
    String flash = request.getParameter("msg");
    String ferr  = request.getParameter("err");
    String flashTx = null;
    boolean flashBad = false;
-   if      ("rejected".equals(flash)) flashTx = "거절했습니다.";
-   else if ("offered".equals(flash))   flashTx = "제안을 보냈습니다. 보호자가 수락하면 매칭이 확정됩니다.";
-   else if ("requested".equals(flash)) flashTx = "돌봄 요청을 보냈습니다. 돌보미가 수락하면 매칭이 확정됩니다.";
-   else if ("accept".equals(ferr))    { flashTx = "수락하지 못했습니다. 받은 쪽만, 제안 중인 건만 수락할 수 있습니다."; flashBad = true; }
-   else if ("reject".equals(ferr))    { flashTx = "거절하지 못했습니다. 받은 쪽만, 제안 중인 건만 거절할 수 있습니다."; flashBad = true; }
+   if      ("rejected".equals(flash))    flashTx = "거절했습니다.";
+   else if ("offered".equals(flash))     flashTx = "제안을 보냈습니다. 보호자가 수락하면 매칭이 확정됩니다.";
+   else if ("offerEdited".equals(flash)) flashTx = "제안을 수정했습니다. 보호자에게 바뀐 내용이 보입니다.";
+   else if ("requested".equals(flash))   flashTx = "돌봄 요청을 보냈습니다. 돌보미가 수락하면 매칭이 확정됩니다.";
+   else if ("accept".equals(ferr))       { flashTx = "수락하지 못했습니다. 받은 쪽만, 제안 중인 건만 수락할 수 있습니다."; flashBad = true; }
+   else if ("changed".equals(ferr))      { flashTx = "그 사이 제안이 수정되었습니다. 바뀐 내용을 확인한 뒤 다시 수락해 주세요."; flashBad = true; }
+   else if ("reject".equals(ferr))       { flashTx = "거절하지 못했습니다. 받은 쪽만, 제안 중인 건만 거절할 수 있습니다."; flashBad = true; }
+   else if ("ended".equals(ferr))        { flashTx = "종료된 대화에는 메시지를 보낼 수 없습니다."; flashBad = true; }
+   else if ("contact".equals(ferr))      { flashTx = "매칭 확정 전에는 연락처나 개인 연락 수단을 보낼 수 없습니다."; flashBad = true; }
    if (flashTx != null) {
 %>
-<div style="width:1200px;margin:20px auto 0">
+<div style="width:900px;margin:20px auto 0">
   <div class="notice-line" style="margin-bottom:0<%= flashBad ? ";background:#fff;border:1px solid var(--danger);color:var(--danger)" : "" %>"><%=flashTx%></div>
 </div>
 <% } %>
-<main>
-  <!-- 왼쪽 : 내 대화 목록 -->
-  <div class="room-list">
-    <h2>문의 중인 대화 <span style="color:#9ba7a4;font-weight:400"><%=myLinks.size()%></span></h2>
-    <%
-      for (CareLinkBean l : myLinks) {
-          boolean isCurrent = (l.getLinkNo() == linkNo);
-          String pName = l.getCaregiverName();
-          String pInitial = (pName != null && pName.length() > 0) ? pName.substring(0, 1) : "상";
-    %>
-    <div class="room <%=isCurrent ? "on" : ""%>" onclick="location.href='chat.jsp?link_no=<%=l.getLinkNo()%>'">
-      <span class="av"><%=pInitial%></span>
-      <span class="rt">
-        <b><%=pName%></b>
-        <small><%=getStatusLabel(l.getStatus())%></small>
-      </span>
-      <% if (l.getUnreadCount() > 0) { %>
-        <span class="rn" style="color:var(--danger);font-weight:700">+<%=l.getUnreadCount()%></span>
-      <% } %>
-    </div>
-    <% } %>
-  </div>
 
-  <!-- 오른쪽 : 대화 -->
+<main>
   <div class="room-main">
-   <%
- 		String cName = link.getCaregiverName();
- 		String initial = (cName != null && cName.length() > 0) ? cName.substring(0, 1) : "돌";
-	%>
-	<div class="rm-head">
-	  <span class="av" style="width:36px;height:36px;border-radius:50%;background:#dcf2ed;color:#237f72;display:grid;place-items:center;font-weight:800;font-size:13px"><%=partnerInitial%></span>
-	  <b><%=partnerLabel%></b>
-      <span class="st"><span class="badge b-yellow"><%=getStatusLabel(link.getStatus())%></span></span>
+    <div class="rm-head">
+      <a class="btn btn-ghost btn-sm back" href="<%=listUrl%>">‹ 대화방 목록</a>
+      <span class="av"><%=h(partnerInitial)%></span>
+      <b><%=h(partnerLabel)%></b>
+      <span class="st">
+        <span class="badge <%= ended ? "b-gray" : "ACCEPTED".equals(link.getStatus()) ? "b-mint" : "b-yellow" %>"><%=statusLabel%></span>
+<%    if (canReport) {
+        if (reported) { %>
+        <button type="button" class="btn btn-ghost btn-sm" disabled>신고 완료</button>
+<%      } else { %>
+        <a class="btn btn-ghost btn-sm" href="<%=ctx%>/community/report.jsp?type=LINK&no=<%=linkNo%>">신고</a>
+<%      }
+    } %>
+        <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/matchDetail.jsp?link_no=<%=linkNo%>">상세 보기</a>
+      </span>
     </div>
 
     <div class="rm-sub">
-      요청서 <b>#<%=link.getRequestNo()%> · <%=link.getGu()%> · <%=link.getStartTime()%>~<%=link.getEndTime()%></b>
-      &nbsp;|&nbsp; 매칭 확정 전에는 실명과 연락처가 공개되지 않습니다
+      요청서 <b>#<%=link.getRequestNo()%> · <%=h(link.getGu())%> · <%= link.getStartTime() == null ? "" : h(link.getStartTime().substring(0, 5)) %>~<%= link.getEndTime() == null ? "" : h(link.getEndTime().substring(0, 5)) %></b>
+      &nbsp;|&nbsp; <%= disclosed ? "매칭이 확정되어 실명과 연락처가 공개되었습니다" : "매칭 확정 전에는 실명과 연락처가 공개되지 않습니다" %>
     </div>
 
-	<div class="msgs" id="msgs">
-	  <%
-	    String lastDate = "";
-	    for (ChatMessageBean m : msgs) {
-	        boolean isMe = m.getSenderId().equals(myId);
-	        String reg = m.getRegDate(); // 예: 2026-09-29 10:43:26
-	
-	        // 날짜 추출 (yyyy-MM-dd)
-	        String curDate = (reg != null && reg.length() >= 10) ? reg.substring(0, 10) : "";
-	
-	        // 날짜가 바뀌었을 때 시스템 구분선 출력
-	        if (!curDate.equals(lastDate) && !"".equals(curDate)) {
-	            lastDate = curDate;
-	            // "2026년 09월 29일" 형식으로 변환
-	            String[] parts = curDate.split("-");
-	            String dateLabel = parts[0] + "년 " + parts[1] + "월 " + parts[2] + "일";
-	  %>
-	      <div class="sys"><%=dateLabel%></div>
-	  <%
-	        }
-	
-	        // 시간 추출 (HH:mm)
-	        String timeStr = (reg != null && reg.length() >= 16) ? reg.substring(11, 16) : reg;
-	  %>
-	  <div class="msg <%=isMe ? "me" : "you"%>">
-	    <div class="bub"><%=m.getContent()%></div>
-	    <div class="tm"><%=timeStr%></div>
-	  </div>
-	  <% } %>
+    <div class="msgs" id="msgs">
+<%
+  String lastDate = "";
+  for (ChatMessageBean m : msgs) {
+      boolean isMe = m.getSenderId().equals(myId);
+      String reg = m.getRegDate();                       // 예 : 2026-09-29 10:43:26.0
+      String curDate = (reg != null && reg.length() >= 10) ? reg.substring(0, 10) : "";
+      if (!"".equals(curDate) && !curDate.equals(lastDate)) {      // 날짜가 바뀌면 구분선
+          lastDate = curDate;
+%>
+      <div class="sys" data-date="<%=curDate%>"><%=dayLabel(curDate)%></div>
+<%    }
+      String timeStr = (reg != null && reg.length() >= 16) ? reg.substring(11, 16) : "";
+      boolean unreadOne = isMe && unreadMine.contains(Integer.valueOf(m.getMsgNo()));
+%>
+      <div class="msg <%=isMe ? "me" : "you"%>" data-no="<%=m.getMsgNo()%>">
+<%    if (isMe) { %>
+        <span class="meta"><% if (unreadOne) { %><span class="rd">1</span><% } %><span class="tm"><%=timeStr%></span></span>
+        <div class="bub"><%=h(m.getContent())%></div>
+<%    } else { %>
+        <div class="bub"><%=h(m.getContent())%></div>
+        <span class="meta"><span class="tm"><%=timeStr%></span></span>
+<%    } %>
+      </div>
+<%  } %>
 
-      <!-- 제안이 도착하면 -->
-      <% if ("OFFERED".equals(link.getStatus())) {
-           /* 받은 쪽만 수락·거절한다 (MAT-10). 돌보미가 보낸 제안은 보호자가, 보호자가 보낸 돌봄 요청은 돌보미가 받는다 */
-           MatchMgr offerMgr = new MatchMgr();
-           boolean iAmReceiver = offerMgr.isOfferReceiver(linkNo, myId);
-           boolean caregiverSent = link.getCaregiverId().equals(offerMgr.getOfferer(linkNo));
-           String kindWord = caregiverSent ? "제안" : "돌봄 요청";
-      %>
+<%  if (offered) { %>
       <div class="offer">
         <h4><%= iAmReceiver ? (caregiverSent ? "돌보미가 제안을 보냈습니다" : "보호자가 돌봄 요청을 보냈습니다")
                             : (caregiverSent ? "보호자에게 제안을 전송했습니다" : "돌보미에게 돌봄 요청을 전송했습니다") %></h4>
         <dl>
-          <dt>기간</dt><dd><%=link.getOfferStart()%> ~ <%=link.getOfferEnd()%></dd>
-          <dt>시간당 금액</dt><dd><%=String.format("%,d", link.getOfferPay())%>원</dd>
+          <dt>기간</dt><dd><%=link.getOfferStart()%><%= link.getOfferEnd() == null ? " 부터" : " ~ " + link.getOfferEnd() %></dd>
+          <dt>시간당 금액</dt><dd><%= link.getOfferPay() > 0 ? String.format("%,d", link.getOfferPay()) + "원" : "금액 협의" %></dd>
         </dl>
-        <% if (link.getOfferMsg() != null) { %>
-          <p style="font-size:13px;color:#555;margin-bottom:12px;"><%=link.getOfferMsg()%></p>
-        <% } %>
+<%    if (link.getOfferMsg() != null && !"".equals(link.getOfferMsg())) { %>
+        <p><%=h(link.getOfferMsg())%></p>
+<%    } %>
         <div class="ob">
-          <% if (iAmReceiver) { %>
-            <form method="post" action="<%=request.getContextPath()%>/care/matchProc.jsp" style="display:contents">
-              <input type="hidden" name="link_no" value="<%=linkNo%>">
-              <button type="submit" name="act" value="accept" class="btn btn-primary btn-sm" onclick="return confirm('<%=kindWord%>을 수락하면 매칭이 확정되고, 같은 요청서의 다른 문의는 닫힙니다. 수락할까요?');">수락하기</button>
-              <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm" onclick="return confirm('거절할까요?');">거절</button>
-            </form>
-          <% } else { %>
-            <span style="font-size:12px;color:var(--mint-dark);font-weight:700;">상대방의 수락을 기다리고 있습니다.</span>
-          <% } %>
+<%    if (iAmReceiver) { %>
+          <button type="button" class="btn btn-primary btn-sm" onclick="askYn('accept')">수락하기</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="askYn('reject')">거절</button>
+<%    } else if (canEditOffer) { %>
+          <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/offer.jsp?link_no=<%=linkNo%>&mode=edit">제안 수정</a>
+          <span style="font-size:12px;color:var(--mint-dark);font-weight:700;align-self:center">상대방의 수락을 기다리고 있습니다.</span>
+<%    } else { %>
+          <span style="font-size:12px;color:var(--mint-dark);font-weight:700;">상대방의 수락을 기다리고 있습니다.</span>
+<%    } %>
         </div>
       </div>
-      <% } %>
+<%  } %>
     </div>
 
-    <%
-      boolean isClosedOrRejected = "CLOSED".equals(link.getStatus()) || "REJECTED".equals(link.getStatus());
-      boolean isAccepted = "ACCEPTED".equals(link.getStatus());
-    %>
+<%  if (offerChk >= 0) { %>
+    <div class="tools">
+<%    if (offerChk == 0) { %>
+      <a class="btn btn-primary btn-sm" href="<%=ctx%>/care/offer.jsp?request_no=<%=link.getRequestNo()%>&link_no=<%=linkNo%>">제안 보내기</a>
+      <small>기간과 시간당 금액을 정해 보호자에게 제안합니다.</small>
+<%    } else { %>
+      <button type="button" class="btn btn-ghost btn-sm" disabled>제안 보내기</button>
+      <small><%=offerWhy%></small>
+<%    } %>
+    </div>
+<%  } %>
 
-    <% if (isClosedOrRejected) { %>
-      <div class="warn-line" style="color:var(--sub); font-weight:700;">
-        종료되었거나 거절된 대화방에서는 더 이상 메시지를 보낼 수 없습니다.
-      </div>
-    <% } else { %>
-      <div class="warn-line">수락하면 매칭이 확정되고, 같은 요청서의 다른 대화는 모두 종료됩니다.</div>
-    <% } %>
+<%  if (ended) { %>
+    <div class="warn-line" style="color:var(--sub);font-weight:700;">종료된 대화입니다. 더 이상 메시지를 보낼 수 없습니다.</div>
+<%  } else if (!disclosed) { %>
+    <div class="warn-line">매칭 확정 전에는 전화번호 같은 연락처를 보낼 수 없습니다.</div>
+<%  } %>
 
-    <form class="send" id="chatForm" method="post" action="<%=request.getContextPath()%>/care/chatProc.jsp">
+    <form class="send" id="chatForm" method="post" action="<%=ctx%>/care/chatProc.jsp">
       <input type="hidden" name="link_no" value="<%=linkNo%>">
-      <input type="text" name="content" id="chatInput" placeholder="<%=isClosedOrRejected ? "대화가 종료되었습니다" : "메시지를 입력하세요"%>" autocomplete="off" <%=isClosedOrRejected ? "disabled" : ""%>>
-      <button type="submit" id="sendBtn" class="btn btn-primary" <%=isClosedOrRejected ? "disabled" : ""%>>보내기</button>
+      <input type="text" name="content" id="chatInput" maxlength="1000" placeholder="<%= ended ? "종료된 대화입니다" : "메시지를 입력하세요" %>" autocomplete="off" <%= ended ? "disabled" : "" %>>
+      <button type="submit" id="sendBtn" class="btn btn-primary" <%= ended ? "disabled" : "" %>>보내기</button>
     </form>
   </div>
 </main>
 
+<%-- 수락·거절 확인 팝업 : 하단에 예 / 아니오 --%>
+<div class="modal-dim" id="ynModal">
+  <div class="modal-box">
+    <h3 id="ynTitle"></h3>
+    <p id="ynText"></p>
+    <div class="yn">
+      <button type="button" class="btn btn-ghost" onclick="closeYn()">아니오</button>
+      <button type="button" class="btn btn-primary" onclick="doYn()">예</button>
+    </div>
+  </div>
+</div>
+<form id="actForm" method="post" action="<%=ctx%>/care/matchProc.jsp" style="display:none">
+  <input type="hidden" name="link_no" value="<%=linkNo%>">
+  <input type="hidden" name="ver" value="<%=h(ver)%>">
+  <input type="hidden" name="act" id="actVal" value="">
+</form>
+
 <script>
-/* 스크롤을 항상 맨 아래로 */
+var BASE = '<%=js(ctx)%>';
+var LINK = <%=linkNo%>;
+var ME = '<%=js(myId)%>';
+var ENDED = <%=ended%>;
+var DISCLOSED = <%=disclosed%>;
+var KIND = '<%=js(kindWord)%>';
+var STATE = '<%=js(link.getStatus() + "|" + link.getRequestStatus() + "|" + ver)%>';
+var lastMsgNo = <%= msgs.size() > 0 ? msgs.get(msgs.size() - 1).getMsgNo() : 0 %>;
+var lastDate = '<%=lastDate%>';
 var box = document.getElementById('msgs');
-box.scrollTop = box.scrollHeight;
+var input = document.getElementById('chatInput');
+var form = document.getElementById('chatForm');
 
-/* MAT-16 대화방 자동 확인 (선택 기능)
-   일정 간격으로 새 메시지를 조회해 새로고침 없이 붙인다.
-   구현하지 않을 경우 이 블록을 지운다. */
-// setInterval(function(){ /* fetch chatList.jsp?link_no=... */ }, 5000);
-/* 매칭 확정 전 연락처 입력 방지 (MAT-06) */
-var isAccepted = <%= "ACCEPTED".equals(link.getStatus()) %>;
-var chatForm = document.getElementById('chatForm');
-var chatInput = document.getElementById('chatInput');
+/* 대화는 항상 맨 아래(최신)를 보여 준다. 이 칸만 스크롤하고 화면 전체는 움직이지 않는다 */
+function toBottom() { box.scrollTop = box.scrollHeight; }
+toBottom();
 
-if (chatForm) {
-  chatForm.addEventListener('submit', function(e) {
-    var text = chatInput.value.trim();
-    if (!text) {
-      e.preventDefault();
-      return;
+function dayLabel(d) {
+  var p = d.split('-');
+  return parseInt(p[0], 10) + '년 ' + parseInt(p[1], 10) + '월 ' + parseInt(p[2], 10) + '일';
+}
+
+/* 메시지를 말풍선으로 붙인다. 내용은 textContent 로만 넣어서 HTML 로 해석되지 않는다 */
+function addMsg(m, mine, unread) {
+  if (box.querySelector('.msg[data-no="' + m.msg_no + '"]')) return;           // 이미 있는 메시지
+  if (m.date && m.date !== lastDate) {
+    var d = document.createElement('div');
+    d.className = 'sys';
+    d.setAttribute('data-date', m.date);
+    d.textContent = dayLabel(m.date);
+    box.appendChild(d);
+    lastDate = m.date;
+  }
+  var row = document.createElement('div');
+  row.className = 'msg ' + (mine ? 'me' : 'you');
+  row.setAttribute('data-no', m.msg_no);
+  var bub = document.createElement('div');
+  bub.className = 'bub';
+  bub.textContent = m.content;
+  var meta = document.createElement('span');
+  meta.className = 'meta';
+  if (mine && unread) {
+    var rd = document.createElement('span');
+    rd.className = 'rd';
+    rd.textContent = '1';
+    meta.appendChild(rd);
+  }
+  var tm = document.createElement('span');
+  tm.className = 'tm';
+  tm.textContent = m.time || '';
+  meta.appendChild(tm);
+  if (mine) { row.appendChild(meta); row.appendChild(bub); } else { row.appendChild(bub); row.appendChild(meta); }
+  box.appendChild(row);
+  if (m.msg_no > lastMsgNo) lastMsgNo = m.msg_no;
+}
+
+/* 메시지 보내기 — 화면을 다시 불러오지 않는다 (chatSend.jsp) */
+var ERR = {
+  contact: '매칭 확정 전에는 연락처나 개인 연락 수단을 보낼 수 없습니다.',
+  ended:   '종료된 대화에는 메시지를 보낼 수 없습니다.',
+  marker:  '"[제안]" 이나 "[돌봄 요청]" 으로 시작하는 메시지는 보낼 수 없습니다.',
+  long:    '메시지는 1000자까지 보낼 수 있습니다.',
+  login:   '로그인이 필요합니다.',
+  perm:    '이 대화에 참여한 사람만 보낼 수 있습니다.'
+};
+if (form && !ENDED) {
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text) return;
+    if (!DISCLOSED) {
+      var phone = /(01[016789][-.\s]?\d{3,4}[-.\s]?\d{4})|(\d{7,11})/;      // 010-XXXX-XXXX · 7~11자리 연속 숫자
+      if (phone.test(text.replace(/[-\s]/g, ''))) { alert(ERR.contact); return; }
     }
-
-    if (!isAccepted) {
-      // 010-XXXX-XXXX, 010XXXXXXXX, 7~11자리 연속 숫자 패턴 감지
-      var phonePattern = /(01[016789][-.\s]?\d{3,4}[-.\s]?\d{4})|(\d{7,11})/;
-      if (phonePattern.test(text.replace(/[-\s]/g, ''))) {
-        alert('매칭 확정 전에는 연락처나 개인 연락 수단을 전송할 수 없습니다.');
-        e.preventDefault();
-        return;
+    var btn = document.getElementById('sendBtn');
+    btn.disabled = true;
+    fetch(BASE + '/care/chatSend.jsp', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: 'link_no=' + LINK + '&content=' + encodeURIComponent(text)
+    }).then(function(r) { return r.json(); }).then(function(res) {
+      if (res.ok) {
+        addMsg({ msg_no: res.msg_no, content: text, date: res.date, time: res.time }, true, true);
+        input.value = '';
+        toBottom();
+      } else {
+        alert(ERR[res.err] || '메시지를 보내지 못했습니다.');
+        if (res.err === 'ended') location.reload();
       }
-    }
+    }).catch(function() { alert('메시지를 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); })
+      .then(function() { btn.disabled = false; input.focus({ preventScroll: true }); });
   });
 }
 
-/* MAT-16 대화방 자동 확인 (3초 간격 Polling) */
-<% if (!isClosedOrRejected) { %>
-var lastMsgNo = 0;
-<% if (msgs != null && msgs.size() > 0) { %>
-lastMsgNo = <%= msgs.get(msgs.size() - 1).getMsgNo() %>;
-<% } %>
-
+/* 3초마다 새 메시지 · 상대가 읽은 표시 · 상태 변화(제안 수정·수락·종료 등)를 확인한다 (MAT-16) */
 setInterval(function() {
-  fetch('<%=request.getContextPath()%>/care/chatPoll.jsp?link_no=<%=linkNo%>&last_no=' + lastMsgNo)
-    .then(function(res) { return res.json(); })
+  fetch(BASE + '/care/chatPoll.jsp?link_no=' + LINK + '&last_no=' + lastMsgNo, { credentials: 'same-origin' })
+    .then(function(r) { return r.json(); })
     .then(function(data) {
-      if (data && data.length > 0) {
-        data.forEach(function(m) {
-          var isMe = (m.sender_id === '<%=myId%>');
-          var cls = isMe ? 'msg me' : 'msg you';
-          var html = '<div class="' + cls + '">'
-                   + '  <div class="bub">' + m.content + '</div>'
-                   + '  <div class="tm">' + m.time + '</div>'
-                   + '</div>';
-          box.insertAdjacentHTML('beforeend', html);
-          lastMsgNo = m.msg_no;
-        });
-        box.scrollTop = box.scrollHeight;
-      }
+      if (!data) return;
+      var added = false;
+      (data.msgs || []).forEach(function(m) {
+        if (box.querySelector('.msg[data-no="' + m.msg_no + '"]')) { if (m.msg_no > lastMsgNo) lastMsgNo = m.msg_no; return; }
+        addMsg(m, m.sender_id === ME, m.sender_id === ME);
+        added = true;
+      });
+      if (added) toBottom();
+      /* 상대가 읽은 메시지는 "1" 을 지운다 */
+      var stay = {};
+      (data.unread_mine || []).forEach(function(n) { stay[n] = true; });
+      box.querySelectorAll('.msg.me').forEach(function(row) {
+        var rd = row.querySelector('.rd');
+        if (rd && !stay[row.getAttribute('data-no')]) rd.parentNode.removeChild(rd);
+      });
+      /* 상태가 달라졌으면 버튼과 안내를 바꾸려고 화면을 새로 고친다 */
+      if (data.state && data.state !== STATE) location.reload();
+      else if (data.ended && !ENDED) location.reload();
     })
-    .catch(function(err) {});
+    .catch(function() {});
 }, 3000);
-<% } %>
+
+/* 수락·거절 확인 팝업 */
+var pendingAct = '';
+function askYn(act) {
+  pendingAct = act;
+  var accept = act === 'accept';
+  document.getElementById('ynTitle').textContent = accept ? KIND + '을 수락하시겠습니까?' : KIND + '을 거절하시겠습니까?';
+  document.getElementById('ynText').textContent = accept
+    ? '수락하면 매칭이 확정되고, 같은 요청서의 다른 대화는 모두 종료됩니다.'
+    : '거절하면 이 대화는 종료되고 더 이상 메시지를 보낼 수 없습니다.';
+  document.getElementById('ynModal').style.display = 'grid';
+}
+function closeYn() { document.getElementById('ynModal').style.display = 'none'; }
+function doYn() {
+  document.getElementById('actVal').value = pendingAct;
+  document.getElementById('actForm').submit();
+}
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

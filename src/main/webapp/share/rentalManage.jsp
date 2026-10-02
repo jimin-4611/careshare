@@ -1,6 +1,26 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<!-- 신청자명 또는 물품명 검색 메서드 -->
+<%!
+private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
+
+    if (keyword == null || keyword.trim().isEmpty()) {
+        return true;
+    }
+
+    String userName = rbean.getUserName() != null
+            ? rbean.getUserName() : "";
+
+    String itemName = pbean != null && pbean.getItemName() != null
+            ? pbean.getItemName() : "";
+
+    keyword = keyword.trim();
+
+    return userName.contains(keyword) || itemName.contains(keyword);
+}
+%>
+
 <%
 /* 화면 16 · 신청·반납 처리   담당 : 쉐어 ②
    기능 : RNT-02 ~ RNT-09, MYP-06 / 테이블 : rental, item, return_alert
@@ -12,6 +32,12 @@ request.setAttribute("title", "신청·반납 처리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }
 String st = request.getParameter("st");
 if (st == null) st = "REQUESTED";
+
+String keyword = request.getParameter("keyword");
+
+if(keyword == null) keyword = "";
+
+keyword = keyword.trim();
 
 RentalMgr rmgr = new RentalMgr();
 ProductMgr pmgr = new ProductMgr();
@@ -31,8 +57,38 @@ for(String memberId : overdueMembers){
 
 /* 대여 목록 조회 */
 Vector<RentalBean> rlist = rmgr.getRentalList(agencyNo);
-   // 승인 : mgr.approve(rentalNo, itemNo) 안에서 rental.status='RENT', item.status='RENT' 를 함께 바꾼다
-   // 반납 : mgr.doReturn(rentalNo, itemStatus)
+
+
+/* 탭별 실제 건수 */
+int requestedCount = 0;
+int approvedCount = 0;
+int rentedCount = 0;
+int returnedCount = 0;
+int overdueCount = 0;
+int doneCount = 0;
+
+for (RentalBean rbean : rlist) {
+
+    if ("REQUESTED".equals(rbean.getStatus())) {
+        requestedCount++;
+
+    } else if ("APPROVED".equals(rbean.getStatus())) {
+        approvedCount++;
+
+    } else if ("RENTED".equals(rbean.getStatus())) {
+        rentedCount++;
+
+    } else if ("RETURNED".equals(rbean.getStatus())) {
+        ItemBean item = imgr.getItem(rbean.getItemNo());
+        
+        if(item != null && "CHECKING".equals(item.getStatus())) returnedCount++;
+        
+        if(rbean.getCheckResult() != null && !rbean.getCheckResult().trim().isEmpty()) doneCount++;
+
+    } else if ("OVERDUE".equals(rbean.getStatus())) {
+        overdueCount++;
+    }
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -59,10 +115,41 @@ Vector<RentalBean> rlist = rmgr.getRentalList(agencyNo);
 	    document.getElementById("checkModal").style.display = "none";
 	    document.getElementById("checkForm").reset();
 	}
+	
+	/* 소독 상태 체크 */
+	function validateCheck() {
+	    const result = document.querySelector(
+	        'input[name="check_result"]:checked'
+	    );
+
+	    const cleanYn = document.getElementById("cleanYn");
+
+	    /* 정상 처리 시 소독 완료 필수 */
+	    if (result && result.value === "NORMAL" && !cleanYn.checked) {
+	        alert("정상 처리하려면 소독 완료를 확인해주세요.");
+	        cleanYn.focus();
+	        return false;
+	    }
+
+	    return true;
+	}
+	
+	/* 배송 정보 팝업 JS */
+	function openDelivery(name, phone, addr) {
+	    document.getElementById("deliveryName").textContent = name || "-";
+	    document.getElementById("deliveryPhone").textContent = phone || "-";
+	    document.getElementById("deliveryAddr").textContent = addr || "-";
+
+	    document.getElementById("deliveryModal").style.display = "flex";
+	}
+
+	function closeDelivery() {
+	    document.getElementById("deliveryModal").style.display = "none";
+	}
 </script>
 
 <style>
-main{width:1200px;margin:0 auto;padding:30px 0 80px}
+main{width:1200px;margin:0 auto;padding:30px 0 80px; min-height: 500px} /* 목록이 적거나 없을 때 footer가 위로 올라오는 현상 방지를 위해 min-height 추가 */
 .tb{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 table.list .nm3{font-weight:700}
 table.list .sm{font-size:12px;color:#9ba7a4;display:block;margin-top:3px}
@@ -169,6 +256,64 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     gap: 8px;
     margin-top: 20px;
 }
+
+/* 배송 정보 팝업 style */
+.delivery-modal{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.35);
+    align-items:center;
+    justify-content:center;
+    z-index:1000;
+}
+
+.delivery-box{
+    width:420px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:var(--r-lg);
+    padding:24px;
+}
+
+.delivery-box h3{
+    margin:0 0 6px;
+}
+
+.delivery-desc{
+    margin:0 0 20px;
+    color:var(--sub);
+    font-size:13px;
+}
+
+.delivery-info{
+    border-top:1px solid var(--line);
+}
+
+.delivery-row{
+    display:flex;
+    padding:13px 0;
+    border-bottom:1px solid var(--line);
+    font-size:14px;
+}
+
+.delivery-label{
+    width:80px;
+    flex-shrink:0;
+    font-weight:700;
+}
+
+.delivery-value{
+    flex:1;
+    line-height:1.6;
+    word-break:break-all;
+}
+
+.delivery-actions{
+    display:flex;
+    justify-content:flex-end;
+    margin-top:20px;
+}
 </style>
 
 <section class="page-head">
@@ -182,16 +327,16 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 <main>
   <div class="head2">
     <div class="tabs">
-      <a class="<%= "REQUESTED".equals(st)?"on":"" %>" href="?st=REQUESTED">승인 대기</a>
-      <a class="<%= "APPROVED".equals(st)?"on":"" %>" href="?st=APPROVED">수령 대기</a>
-      <a class="<%= "RENTED".equals(st)?"on":"" %>"    href="?st=RENTED">대여 중</a>
-      <a class="<%= "RETURNED".equals(st)?"on":"" %>"  href="?st=RETURNED">반납 예정</a>
-      <a class="<%= "OVERDUE".equals(st)?"on":"" %>" href="?st=OVERDUE">연체 <b>1</b></a>
-      <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료</a>
+      <a class="<%= "REQUESTED".equals(st)?"on":"" %>" href="?st=REQUESTED">승인 대기 <b><%=requestedCount%></b></a>
+      <a class="<%= "APPROVED".equals(st)?"on":"" %>" href="?st=APPROVED">수령 대기 <b><%=approvedCount%></b></a>
+      <a class="<%= "RENTED".equals(st)?"on":"" %>"    href="?st=RENTED">대여 중 <b><%=rentedCount%></b></a>
+      <a class="<%= "RETURNED".equals(st)?"on":"" %>"  href="?st=RETURNED">점검 대기 <b><%=returnedCount%></b></a>
+      <a class="<%= "OVERDUE".equals(st)?"on":"" %>" href="?st=OVERDUE">연체 <b><%=overdueCount%></b></a>
+      <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료 <b><%=doneCount%></b></a>
     </div>
     <form class="srch" method="get">
       <input type="hidden" name="st" value="<%=st%>">
-      <input type="text" name="keyword" placeholder="신청자 이름 또는 물품">
+      <input type="text" name="keyword" value="<%=keyword%>" placeholder="신청자 이름 또는 물품">
       <button type="submit" class="btn btn-ghost">찾기</button>
     </form>
   </div>
@@ -218,6 +363,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      			}
 	      			
 	      			ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+	      			
+	      			if(!matchesKeyword(rbean, pbean, keyword)) continue;
 	   %>
 	      	<tr>
 	      		<td><%=rbean.getRentalNo()%></td>
@@ -271,6 +418,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	    		}
 	
 			    ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+			    
+			    if(!matchesKeyword(rbean, pbean, keyword)) continue;
+			    
 			    ItemBean ibean = imgr.getItem(rbean.getItemNo());
 		  %>
 		  	<tr>
@@ -287,7 +437,20 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
 	        		<span class="sm"><%=rbean.getPeriodDays()%>일</span>
 		  		</td>
-		  		<td>방문</td>
+		  		<td>
+		  			<%if("DELIVERY".equals(rbean.getGetType())){ %>
+		  					배송
+		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
+		  							'<%=rbean.getRecvName()%>',
+                    				'<%=rbean.getRecvPhone()%>',
+                    				'<%=rbean.getRecvAddr()%>'
+		  						)">
+		  						정보
+		  					</button>
+		  			<%}else{ %>
+		  					방문
+		  			<%} %>
+				</td>
 		  		<td><span class="badge b-mint">수령 대기</span></td>
 		  		<td>
 		  			<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
@@ -314,6 +477,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       	        }
 
       	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+      	        
+      	      	if(!matchesKeyword(rbean, pbean, keyword)) continue;
+      	        
       	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
       %>
       		<tr>
@@ -330,7 +496,20 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
-      			<td>방문</td>
+      			<td>
+      				<%if("DELIVERY".equals(rbean.getGetType())){ %>
+		  					배송
+		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
+		  							'<%=rbean.getRecvName()%>',
+                    				'<%=rbean.getRecvPhone()%>',
+                    				'<%=rbean.getRecvAddr()%>'
+		  						)">
+		  						정보
+		  					</button>
+		  			<%}else{ %>
+		  					방문
+		  			<%} %>
+      			</td>
       			<td><span class="badge b-yellow">대여 중</span></td>
       			<td>
       				<%if(ibean != null){ %>
@@ -357,11 +536,15 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       	        }
 
       	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+      	        
+      	      	if(!matchesKeyword(rbean, pbean, keyword)) continue;
+      	        
       	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+      	        
+      	        /* 이미 점검이 완료된 과거 대여 건은 점검 대기에서 제외 */
+      	        if(rbean.getCheckResult() != null && !rbean.getCheckResult().trim().isEmpty()) continue;
 
-      	        if (ibean == null || !"CHECKING".equals(ibean.getStatus())) {
-      	            continue;
-      	        }
+      	        if (ibean == null || !"CHECKING".equals(ibean.getStatus())) continue;
       %>
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
@@ -374,7 +557,20 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
-      			<td>방문</td>
+      			<td>
+      				<%if("DELIVERY".equals(rbean.getGetType())){ %>
+		  					배송
+		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
+		  							'<%=rbean.getRecvName()%>',
+                    				'<%=rbean.getRecvPhone()%>',
+                    				'<%=rbean.getRecvAddr()%>'
+		  						)">
+		  						정보
+		  					</button>
+		  			<%}else{ %>
+		  					방문
+		  			<%} %>
+      			</td>
       			<td><span class="badge b-yellow">점검 대기</span></td>
       			<td>
       				<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
@@ -386,15 +582,149 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       	}
       %>
 
-      <!-- 연체 -->
-      <tr>
-        
-      </tr>
-      </tbody>
+      <!-- 연체: 반납 예정일이 지난 대여 건 -->
+	  <%if("OVERDUE".equals(st)){
+    	  	for(RentalBean rbean : rlist){
+    	  		if (!"OVERDUE".equals(rbean.getStatus())) continue;
+
+    	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+    	        
+    	        if(!matchesKeyword(rbean, pbean, keyword)) continue;
+    	        
+    	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+      %>
+      			<tr>
+      				<td><%=rbean.getRentalNo()%></td>
+      				<td>
+	        			<span class="nm3">
+	        				<%=pbean != null ? pbean.getItemName() : "-"%>
+	        			</span>
+	        			<span class="sm">
+	                		<%=pbean != null ? pbean.getCategory() : "-"%>
+	            		</span>
+	            	</td>
+	            	<td>
+	            		<%=rbean.getUserName()%>
+	            		<span class="sm"><%=rbean.getUserPhone()%></span>
+	            	</td>
+	            	<td>
+	            		<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+	            		<span class="sm late">반납 예정일 경과</span>
+	            	</td>
+	            	<td>
+            			<% if ("DELIVERY".equals(rbean.getGetType())) { %>
+                				배송	
+                				<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
+		                            '<%=rbean.getRecvName()%>',
+		                            '<%=rbean.getRecvPhone()%>',
+		                            '<%=rbean.getRecvAddr()%>'
+                        		)">
+                    			정보
+                				</button>
+			            <% } else { %>
+			                방문
+			            <% } %>
+        			</td>
+        			<td>
+        				<span class="badge b-danger">연체</span>
+        			</td>
+        			<td>
+        				<%if(ibean != null) { %>
+        					<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+        						<input type="hidden" name="act" value="return">
+        						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
+        						<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">	
+        						<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>	
+        						<button type="submit" class="btn btn-primary btn-sm">반납 처리</button>			
+        					</form>
+        				<%} %>
+        			</td>
+      			</tr>
+      <%
+    	  	}
+      	} 
+      %>
+      
+      <!-- 완료 : 반납 후 점검까지 완료된 대여 건 -->
+	  <%if ("DONE".equals(st)) {
+			for (RentalBean rbean : rlist) {
+				
+				if (!"RETURNED".equals(rbean.getStatus())) continue;
+
+		        if (rbean.getCheckResult() == null ||
+		            rbean.getCheckResult().trim().isEmpty()) {
+		            continue;
+		        }
+
+		        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+		        
+		        if(!matchesKeyword(rbean, pbean, keyword)) continue;
+		        
+		        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+		
+		        String checkText = "-";
+
+		        if ("NORMAL".equals(rbean.getCheckResult())) {
+		            checkText = "정상";
+		        } else if ("REPAIR".equals(rbean.getCheckResult())) {
+		            checkText = "수리 필요";
+		        } else if ("DISCARDED".equals(rbean.getCheckResult())) {
+		            checkText = "폐기";
+		        }
+		%>
+
+				<tr>
+					<td><%=rbean.getRentalNo()%></td>
+					<td>
+						<span class="nm3"> <%=pbean != null ? pbean.getItemName() : "-"%></span> 
+						<span class="sm"> <%=pbean != null ? pbean.getCategory() : "-"%></span>
+					</td>
+					<td>
+						<%=rbean.getUserName()%> 
+						<span class="sm"><%=rbean.getUserPhone()%></span>
+					</td>
+					<td>
+						<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%> 
+						<span class="sm"> 반납 <%=rbean.getReturnDate() != null ? rbean.getReturnDate() : "-"%></span>
+					</td>
+					<td>
+						<%if ("DELIVERY".equals(rbean.getGetType())) {%> 
+								배송
+								<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
+			                        '<%=rbean.getRecvName()%>',
+			                        '<%=rbean.getRecvPhone()%>',
+			                        '<%=rbean.getRecvAddr()%>'
+                    			)">
+								정보
+								</button>
+						 <%} else {%> 
+						 		방문 
+						 <%}%>
+					</td>
+					<td>
+						<span class="badge b-mint">완료</span>
+					</td>
+					<td>
+						<%if (ibean != null) {%> 
+							<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+						<%}%>
+						<span class="sm">점검 결과: <%=checkText%></span> 
+						<%if (rbean.getCheckMemo() != null && !rbean.getCheckMemo().trim().isEmpty()) {%> 
+							<span class="sm"> <%=rbean.getCheckMemo()%></span> 
+						<%}%>
+					</td>
+				</tr>
+			<%
+					}
+				}
+			%>
+		</tbody>
     </table>
   </div>
 
-  <div class="pager"><a class="on" href="#">1</a><a href="#">2</a><a href="#">다음</a></div>
+  <div class="pager">
+
+  </div>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
     반납일 3일 전과 당일, 그리고 연체된 날에 이용자에게 자동으로 알림이 갑니다(return_alert).
@@ -423,7 +753,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <div class="check-box">
         <h3>반납 실물 점검</h3>
         <p class="check-desc">반납된 실물의 상태를 확인하고 점검 결과를 입력해주세요.</p>
-        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" 
+        	onsubmit="return validateCheck();">
             <input type="hidden" name="act" value="check">
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
@@ -448,7 +779,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
             </div>
             <div class="field">
                 <label>
-                    <input type="checkbox" name="clean_yn" value="Y" required>
+                    <input type="checkbox" name="clean_yn" id="cleanYn" value="Y">
                     <span>소독 완료</span>
                 </label>
             </div>
@@ -457,6 +788,41 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                 <button type="submit" class="btn btn-primary">점검 완료</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- 배송 정보 팝업 -->
+<div id="deliveryModal" class="delivery-modal">
+    <div class="delivery-box">
+        <h3>배송 정보</h3>
+        <p class="delivery-desc">
+            배송 수령인과 배송지를 확인해주세요.
+        </p>
+
+        <div class="delivery-info">
+            <div class="delivery-row">
+                <span class="delivery-label">받는 분</span>
+                <span class="delivery-value" id="deliveryName">-</span>
+            </div>
+
+            <div class="delivery-row">
+                <span class="delivery-label">연락처</span>
+                <span class="delivery-value" id="deliveryPhone">-</span>
+            </div>
+
+            <div class="delivery-row">
+                <span class="delivery-label">주소</span>
+                <span class="delivery-value" id="deliveryAddr">-</span>
+            </div>
+        </div>
+
+        <div class="delivery-actions">
+            <button type="button"
+                    class="btn btn-primary"
+                    onclick="closeDelivery()">
+                확인
+            </button>
+        </div>
     </div>
 </div>
 </main>

@@ -514,7 +514,7 @@ public class CaregiverMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select r.request_no, r.member_id, m.name, r.rating, r.review, r.review_date"
+			sql = "select r.request_no, r.member_id, m.name, r.rating, r.review, r.review_date, m.status"
 			    + "  from care_request r join member m on r.member_id = m.member_id"
 			    + " where r.caregiver_id = ? and r.status = 'DONE' and r.rating is not null"
 			    + " order by 6 desc";
@@ -527,6 +527,7 @@ public class CaregiverMgr {
 				bean.setRequestNo(rs.getInt("request_no"));
 				bean.setMemberId(rs.getString("member_id"));
 				bean.setWriterName(rs.getString("name"));
+					bean.setWriterStatus(rs.getString("status"));
 				bean.setRating(rs.getInt("rating"));
 				bean.setReview(rs.getString("review"));
 				bean.setReviewDate(rs.getString("review_date"));
@@ -984,8 +985,8 @@ public class CaregiverMgr {
 				bean.setEndTime(rs.getString(13));
 				bean.setRequestStatus(rs.getString(14));
 				String name = rs.getString(15);
-				if (!"ACCEPTED".equals(bean.getStatus()) && name != null && name.length() > 0) {
-					name = name.substring(0, 1) + "○○";
+				if (!MatchMgr.isDisclosed(bean.getStatus(), bean.getRequestStatus())) {   // 수락·확정·완료일 때만 공개 (취소되면 다시 가림)
+					name = MatchMgr.maskName(name);
 				}
 				bean.setCaregiverName(name);
 				bean.setUnreadCount(rs.getInt(16));

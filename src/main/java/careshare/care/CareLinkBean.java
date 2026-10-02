@@ -32,6 +32,9 @@ public class CareLinkBean {
 	private String endTime;		// 요청서의 종료 시각
 	private String requestStatus;		// 요청서 상태
 	private int unreadCount;		// 상대가 보낸 읽지 않은 메시지 수
+	private String lastMsg;		// 대화방 목록에서 보여 줄 마지막 메시지
+	private String lastDate;		// 마지막 메시지 시각. 메시지가 없으면 연결 생성 시각
+	private int rating;		// 요청서의 후기 평점. 0 이면 아직 후기가 없다 (대화방 종료 판단에 쓴다)
 
 	public int getLinkNo() { return linkNo; }
 	public void setLinkNo(int linkNo) { this.linkNo = linkNo; }
@@ -73,4 +76,10 @@ public class CareLinkBean {
 	public void setRequestStatus(String requestStatus) { this.requestStatus = requestStatus; }
 	public int getUnreadCount() { return unreadCount; }
 	public void setUnreadCount(int unreadCount) { this.unreadCount = unreadCount; }
+	public String getLastMsg() { return lastMsg; }
+	public void setLastMsg(String lastMsg) { this.lastMsg = lastMsg; }
+	public String getLastDate() { return lastDate; }
+	public void setLastDate(String lastDate) { this.lastDate = lastDate; }
+	public int getRating() { return rating; }
+	public void setRating(int rating) { this.rating = rating; }
 }

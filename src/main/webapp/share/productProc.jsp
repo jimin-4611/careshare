@@ -1,3 +1,5 @@
+<%@page import="careshare.share.AgencyBean"%>
+<%@page import="careshare.share.AgencyMgr"%>
 <%@page import="careshare.common.UploadFileBean"%>
 <%@page import="com.oreilly.servlet.multipart.DefaultFileRenamePolicy"%>
 <%@page import="com.oreilly.servlet.MultipartRequest"%>
@@ -23,6 +25,15 @@
 	int agencyNo = pmgr.getAgencyNo(memberId);
 
 	if (agencyNo <= 0) {
+	    response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
+	    return;
+	}
+	
+	/* 기관 유형 조회 */
+	AgencyMgr agencyMgr = new AgencyMgr();
+	AgencyBean agency = agencyMgr.getAgency(agencyNo);
+
+	if (agency == null) {
 	    response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 	    return;
 	}
@@ -110,6 +121,12 @@
 	}
 
 	if (!"Y".equals(benefitYn) && !"N".equals(benefitYn)) {
+	    benefitYn = "N";
+	}
+	
+	/* 지정 사업소의 어르신 복지용구만 급여 적용 가능 */
+	if (!"BRANCH".equals(agency.getAgencyType())
+	        || !"SENIOR".equals(targetType)) {
 	    benefitYn = "N";
 	}
 

@@ -194,10 +194,14 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
     </div>
 
     <div class="pager">
-<%   int from = Math.max(1, nowPage - 4), to = Math.min(totalPage, from + 9);
-     if (nowPage > 1) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage - 1%>">이전</a><% }
-     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="?sort=<%=sort%><%=cond%>&nowPage=<%=p%>"><%=p%></a><% }
-     if (nowPage < totalPage) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage + 1%>">다음</a><% } %>
+<%   /* 페이지 번호는 1~10, 11~20 처럼 10개씩 묶어서 보여 준다. 이전·다음은 묶음 단위로 옮기고, 맨처음·맨끝은 첫·끝 페이지로 간다 */
+     int from = ((nowPage - 1) / 10) * 10 + 1, to = Math.min(totalPage, from + 9);
+     String pg = "?sort=" + sort + cond + "&nowPage=";
+     if (nowPage > 1) { %><a href="<%=pg%>1">맨처음</a><% }
+     if (from > 1) { %><a href="<%=pg%><%=from - 1%>">이전</a><% }
+     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="<%=pg%><%=p%>"><%=p%></a><% }
+     if (to < totalPage) { %><a href="<%=pg%><%=to + 1%>">다음</a><% }
+     if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%>">맨끝</a><% } %>
     </div>
 <% } %>
   </div>

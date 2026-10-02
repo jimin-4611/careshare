@@ -530,8 +530,8 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into board(member_id, category, title, content, gu, agency_no) "
-					+ "values (?, ?, ?, ?, ?, ?)";
+			sql = "insert into board(member_id, category, title, content, gu, agency_no, rental_no, satisfaction) "
+				    + "values (?, ?, ?, ?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
 			pstmt.setString(1, bean.getMemberId());
 			pstmt.setString(2, bean.getCategory());
@@ -543,8 +543,21 @@ public class BoardMgr {
 			} else {
 				pstmt.setNull(6, java.sql.Types.INTEGER);
 			}
-			pstmt.executeUpdate();
+			
+			// 후기 작성인 경우 대여번호와 만족도 저장
+			if (bean.getRentalNo() > 0) {
+			    pstmt.setInt(7, bean.getRentalNo());
+			} else {
+			    pstmt.setNull(7, java.sql.Types.INTEGER);
+			}
 
+			if (bean.getSatisfaction() >= 1 && bean.getSatisfaction() <= 5) {
+			    pstmt.setInt(8, bean.getSatisfaction());
+			} else {
+			    pstmt.setNull(8, java.sql.Types.INTEGER);
+			}
+			
+			pstmt.executeUpdate();
 			rs = pstmt.getGeneratedKeys();
 
 			if (rs.next()) {
@@ -1043,14 +1056,22 @@ public class BoardMgr {
 
 	    try {
 	        con = pool.getConnection();
-	        sql = "update board set category = ?, title = ?, content = ?, gu = ? where board_no = ? and member_id = ?";
+	        sql = "update board set category = ?, title = ?, content = ?, gu = ?, satisfaction = ? where board_no = ? and member_id = ?";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, bean.getCategory());
 	        pstmt.setString(2, bean.getTitle());
 	        pstmt.setString(3, bean.getContent());
 	        pstmt.setString(4, bean.getGu());
-	        pstmt.setInt(5, bean.getBoardNo());
-	        pstmt.setString(6, bean.getMemberId());
+	        
+	        // 후기인 경우 만족도 저장, 일반 게시글은 NULL
+	        if (bean.getSatisfaction() >= 1 && bean.getSatisfaction() <= 5) {
+	            pstmt.setInt(5, bean.getSatisfaction());
+	        } else {
+	            pstmt.setNull(5, java.sql.Types.INTEGER);
+	        }
+	        
+	        pstmt.setInt(6, bean.getBoardNo());
+	        pstmt.setString(7, bean.getMemberId());
 	        pstmt.executeUpdate();
 
 	    } catch (Exception e) {
@@ -1118,6 +1139,7 @@ public class BoardMgr {
 	/**
 	 * 게시글 삭제
 	 * 실제 행을 삭제하지 않고 상태를 DELETED로 변경
+	 * 후기 게시글은 재작성할 수 있도록 rental_no를 NULL로 변경
 	 * 게시글 번호와 작성자 ID가 모두 일치해야 처리
 	 */
 	public void deleteBoard(int boardNo, String memberId) {
@@ -1128,7 +1150,8 @@ public class BoardMgr {
 
 	    try {
 	        con = pool.getConnection();
-	        sql = "update board set status = 'DELETED' where board_no = ? and member_id = ?";
+	        sql = "update board set status = 'DELETED', rental_no = case when category = 'REVIEW' then null else rental_no end "
+	        	    + "where board_no = ? and member_id = ?";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, boardNo);
 	        pstmt.setString(2, memberId);
@@ -1567,5 +1590,32 @@ public class BoardMgr {
 	    }
 	    return bean;
 	}
+	/**
+	 * 해당 대여 건에 이미 작성된 후기가 있는지 확인
+	 */
+	public boolean existsReview(int rentalNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    boolean exists = false;
 
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from board where rental_no=? and category='REVIEW' and status != 'DELETED'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, rentalNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            exists = rs.getInt(1) > 0;
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return exists;
+	}
 }

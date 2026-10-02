@@ -131,6 +131,7 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
+	    String cleanYn = request.getParameter("clean_yn");
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -139,6 +140,14 @@
 
 	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARDED".equals(checkResult)) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
+	        return;
+	    }
+	    
+	    /* 정상 처리 시에는 소독 완료 필수 */
+	    if ("NORMAL".equals(checkResult) && !"Y".equals(cleanYn)) {
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED"
+	        );
 	        return;
 	    }
 

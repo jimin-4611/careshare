@@ -10,22 +10,28 @@
 	}
 %>
 <%
-/* 작은 화면 · 제안 보내기   담당 : 케어 ②
+/* 작은 화면 · 제안 보내기 / 제안 수정   담당 : 케어 ②
    기능 : MAT-07 / 테이블 : care_request, care_link, chat_message, alarm
-   ── 돌보미가 열린 요청서에 먼저 제안을 보내는 폼. 대여 신청(12)처럼 위에 요약, 아래에 입력이다.
+   ── 돌보미가 대화방에서 보호자에게 기간·금액을 제안하는 폼. 위에 요청서 요약, 아래에 입력이다.
+      제출하면 대화방으로 돌아간다. 열린 요청서 목록에서 바로 들어와도 같다.
+   ── 보낸 제안은 수락되기 전까지 고칠 수 있다 (mode=edit). 요청서는 바뀌지 않고, 이 연결의 제안만 바뀐다.
    ── 승인된 돌보미만, 모집 중이고 제안 받기가 켜진 요청서에만, 요청서당 1회, 하루 10건까지, 제한 등급은 못 보낸다.
       폼을 열 때도 같은 확인(MatchMgr.checkOffer)을 하고, 보낼 때(offerProc.jsp) 한 번 더 한다. */
-request.setAttribute("menu",  "care");
+request.setAttribute("menu",  "chat");
 request.setAttribute("title", "제안 보내기");
 
 int requestNo = 0;
+int linkNo = 0;
 try { requestNo = Integer.parseInt(request.getParameter("request_no")); } catch (Exception e) {}
+try { linkNo = Integer.parseInt(request.getParameter("link_no")); } catch (Exception e) {}
+boolean editMode = "edit".equals(request.getParameter("mode"));
 
 String myId = (String) session.getAttribute("idKey");
 if (myId == null) {
 	/* 로그인한 뒤 이 화면으로 돌아오게 한다 (MEM-04) */
-	response.sendRedirect(request.getContextPath() + "/member/login.jsp?url="
-	    + java.net.URLEncoder.encode("/care/offer.jsp?request_no=" + requestNo, "UTF-8"));
+	String back0 = editMode ? "/care/offer.jsp?link_no=" + linkNo + "&mode=edit"
+	             : "/care/offer.jsp?request_no=" + requestNo + (linkNo > 0 ? "&link_no=" + linkNo : "");
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back0, "UTF-8"));
 	return;
 }
 if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {
@@ -38,6 +44,18 @@ if (!"APPROVED".equals(ap[0])) {
 	return;
 }
 
+MatchMgr mm = new MatchMgr();
+CareLinkBean editLink = null;
+if (editMode) {
+	/* 보낸 제안 고치기 — 내가 보낸, 아직 수락되지 않은 제안만 */
+	editLink = (linkNo == 0) ? null : mm.getLink(linkNo);
+	if (editLink == null || !mm.checkOfferEdit(linkNo, myId)) {
+		response.sendRedirect(request.getContextPath() + (linkNo > 0 ? "/care/chat.jsp?link_no=" + linkNo : "/care/chatList.jsp"));
+		return;
+	}
+	requestNo = editLink.getRequestNo();
+}
+
 RequestMgr rMgr = new RequestMgr();
 CareRequestBean q = (requestNo == 0) ? null : rMgr.getRequest(requestNo);
 if (q == null) {
@@ -45,15 +63,17 @@ if (q == null) {
 	return;
 }
 
-MatchMgr mm = new MatchMgr();
-int chk = mm.checkOffer(requestNo, myId);                 // 0 가능 / 1~5 보낼 수 없는 이유
+int chk = editMode ? 0 : mm.checkOffer(requestNo, myId);                 // 0 가능 / 1~5 보낼 수 없는 이유
+String backUrl = (linkNo > 0)
+    ? request.getContextPath() + "/care/chat.jsp?link_no=" + linkNo
+    : request.getContextPath() + "/care/requestList.jsp";
 
 String err = request.getParameter("err");
 String errMsg = null;
-if      ("date".equals(err))  errMsg = "가능한 기간을 다시 확인해 주세요. 시작일은 오늘 이후여야 하고, 종료일은 시작일보다 빠를 수 없습니다.";
+if      ("date".equals(err))  errMsg = "가능한 기간을 다시 확인해 주세요. 시작일은 오늘 이후, 종료일은 꼭 적어야 하며 시작일보다 빠를 수 없습니다.";
 else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의) 이상의 숫자로 적어 주세요.";
 else if ("msg".equals(err))   errMsg = "메시지는 500자까지 적을 수 있습니다.";
-else if ("save".equals(err))  errMsg = "제안을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+else if ("save".equals(err))  errMsg = (editMode ? "제안을 수정하지 못했습니다." : "제안을 보내지 못했습니다.") + " 잠시 뒤 다시 시도해 주세요.";
 
 String blockMsg = null;
 if      (chk == 1) blockMsg = "이 요청서에는 제안을 보낼 수 없습니다. 모집이 끝났거나 제안 받기를 끈 요청서입니다.";
@@ -80,10 +100,21 @@ String ctype = "ONEDAY".equals(q.getCareType()) ? "하루" : "REGULAR".equals(q.
 String st = q.getStartTime() == null ? "" : q.getStartTime().substring(0, 5);
 String et = q.getEndTime()   == null ? "" : q.getEndTime().substring(0, 5);
 
-/* 폼 기본값 — 요청서의 기간과 금액 */
+/* 폼 기본값 — 새 제안은 요청서의 기간과 금액, 고칠 때는 보낸 제안의 값 */
 String today = LocalDate.now().toString();
-String dStart = (q.getStartDate() == null || q.getStartDate().compareTo(today) < 0) ? today : q.getStartDate();
-String dEnd = q.getEndDate() == null ? "" : q.getEndDate();
+String dStart, dEnd, dPay, dMsg;
+if (editLink != null) {
+	dStart = editLink.getOfferStart() == null ? today : editLink.getOfferStart().substring(0, 10);
+	dEnd   = editLink.getOfferEnd()   == null ? ""    : editLink.getOfferEnd().substring(0, 10);
+	dPay   = String.valueOf(editLink.getOfferPay());
+	dMsg   = editLink.getOfferMsg() == null ? "" : editLink.getOfferMsg();
+} else {
+	dStart = (q.getStartDate() == null || q.getStartDate().compareTo(today) < 0) ? today : q.getStartDate();
+	dEnd   = q.getEndDate() == null ? "" : q.getEndDate();
+	dPay   = q.getPay() > 0 ? String.valueOf(q.getPay()) : "";
+	dMsg   = "";
+}
+String ctx = request.getContextPath();
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -103,9 +134,10 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <a href="<%=request.getContextPath()%>/care/requestList.jsp">열린 요청서</a> &nbsp;›&nbsp; <b>제안 보내기</b></div>
-    <h1>제안 보내기</h1>
-    <p>보호자에게 가능한 기간과 금액을 제안합니다. 보호자가 수락하면 매칭이 확정되고, 그때부터 실명과 연락처가 공개됩니다.</p>
+    <div class="crumb">매칭 대화방 &nbsp;›&nbsp; <a href="<%=backUrl%>">대화방</a> &nbsp;›&nbsp; <b><%= editMode ? "제안 수정" : "제안 보내기" %></b></div>
+    <h1><%= editMode ? "제안 수정" : "제안 보내기" %></h1>
+    <p><%= editMode ? "수락되기 전까지 보낸 제안을 고칠 수 있습니다. 고치면 보호자에게 알림이 가고, 보호자는 바뀐 내용을 확인한 뒤에 수락합니다."
+                    : "보호자에게 가능한 기간과 금액을 제안합니다. 보호자가 수락하면 매칭이 확정되고, 그때부터 실명과 연락처가 공개됩니다." %></p>
   </div>
 </section>
 
@@ -134,44 +166,48 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <p>제안을 보낼 수 없습니다</p>
     <span><%=blockMsg%></span>
     <br><br>
-<%   if (chk == 2) { %>
-    <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/caregiverMypage.jsp?tab=wait">내 문의·제안 보기</a>
+<%   if (linkNo > 0) { %>
+    <a class="btn btn-primary btn-sm" href="<%=backUrl%>">대화방으로 돌아가기</a>
+<%   } else if (chk == 2) { %>
+    <a class="btn btn-primary btn-sm" href="<%=ctx%>/care/chatList.jsp">매칭 대화방 보기</a>
 <%   } else { %>
-    <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp">열린 요청서로 돌아가기</a>
+    <a class="btn btn-primary btn-sm" href="<%=ctx%>/care/requestList.jsp">열린 요청서로 돌아가기</a>
 <%   } %>
   </div>
 <% } else { %>
-<form method="post" id="offerForm" action="<%=request.getContextPath()%>/care/offerProc.jsp">
+<form method="post" id="offerForm" action="<%=ctx%>/care/offerProc.jsp">
   <input type="hidden" name="request_no" value="<%=requestNo%>">
+  <input type="hidden" name="link_no" value="<%=linkNo%>">
+  <input type="hidden" name="mode" value="<%= editMode ? "edit" : "new" %>">
 
   <div class="form-sec">
     <h2>가능한 기간<span class="req">*</span></h2>
-    <p class="sh">돌봄을 시작할 수 있는 날과 끝나는 날을 적어 주세요. 하루 돌봄이거나 정해지지 않았다면 종료일은 비워 둡니다.</p>
+    <p class="sh">돌봄을 시작하고 끝낼 날을 적어 주세요. 요청서의 기간과 달라도 됩니다. 종료일이 지나야 보호자가 돌봄 완료를 확인하고 후기를 남길 수 있습니다.</p>
     <div class="row">
       <div class="field"><label>시작일</label><input type="date" name="offer_start" value="<%=dStart%>" min="<%=today%>"></div>
-      <div class="field"><label>종료일</label><input type="date" name="offer_end" value="<%=dEnd%>"></div>
+      <div class="field"><label>종료일</label><input type="date" name="offer_end" value="<%=dEnd%>" min="<%=today%>"></div>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>시간당 금액<span class="req">*</span></h2>
     <div class="field">
-      <input type="number" name="offer_pay" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)" value="<%= q.getPay() > 0 ? String.valueOf(q.getPay()) : "" %>">
+      <input type="number" name="offer_pay" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)" value="<%=dPay%>">
     </div>
   </div>
 
   <div class="form-sec">
     <h2>보호자에게 전할 말</h2>
     <div class="field">
-      <textarea name="offer_msg" rows="5" maxlength="500" placeholder="어떤 경험이 있는지, 이 요청서의 어떤 점을 도와드릴 수 있는지 적어 주세요."></textarea>
+      <textarea name="offer_msg" rows="5" maxlength="500" placeholder="어떤 경험이 있는지, 이 요청서의 어떤 점을 도와드릴 수 있는지 적어 주세요."><%=h(dMsg)%></textarea>
     </div>
   </div>
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg">요청서 하나에 제안은 한 번만, 하루에 10건까지 보낼 수 있습니다. 보내면 보호자에게 알림이 갑니다.</span>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestList.jsp">취소</a>
-      <button type="submit" class="btn btn-primary">제안 보내기</button>
+      <span class="msg"><%= editMode ? "고치면 대화방에 수정 안내가 남고 보호자에게 알림이 갑니다." : "요청서 하나에 제안은 한 번만, 하루에 10건까지 보낼 수 있습니다. 보내면 보호자에게 알림이 갑니다." %></span>
+      <a class="btn btn-ghost" href="<%=backUrl%>">취소</a>
+      <button type="submit" class="btn btn-primary"><%= editMode ? "수정하기" : "제안 보내기" %></button>
     </div>
   </div>
 </form>
@@ -186,7 +222,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   f.addEventListener('submit', function(e){
     function fail(msg){ e.preventDefault(); alert(msg); }
     if (!f.offer_start.value) return fail('시작일을 적어 주세요.');
-    if (f.offer_end.value && f.offer_end.value < f.offer_start.value) return fail('종료일은 시작일보다 빠를 수 없습니다.');
+    if (!f.offer_end.value) return fail('종료일을 적어 주세요.');
+    if (f.offer_end.value < f.offer_start.value) return fail('종료일은 시작일보다 빠를 수 없습니다.');
     if (f.offer_pay.value === '' || Number(f.offer_pay.value) < 0) return fail('시간당 금액을 적어 주세요. 협의라면 0 을 적습니다.');
   });
 })();
