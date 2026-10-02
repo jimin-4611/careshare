@@ -109,29 +109,29 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <h2>받는 분</h2>
   <p class="sh">기관 방문 시 사용할 정보를 입력해 주세요.</p>
 
-  <div class="row">
-    <div class="field">
-      <label>이름<span class="req">*</span></label>
-      <input type="text" name="user_name">
-    </div>
-
-    <div class="field">
-      <label>연락처<span class="req">*</span></label>
-      <input type="text" name="user_phone">
-    </div>
+ <div class="row">
+  <div class="field">
+    <label>이름<span class="req">*</span></label>
+    <input type="text" name="user_name">
   </div>
 
-  <div class="field" style="margin-top:14px">
-    <label>신청자와의 관계</label>
-    <select name="user_relation">
-      <option value="">선택해 주세요</option>
-      <option value="SELF">본인</option>
-      <option value="PARENT">부모</option>
-      <option value="CHILD">자녀</option>
-      <option value="SPOUSE">배우자</option>
-      <option value="ETC">기타</option>
-    </select>
+  <div class="field">
+    <label>연락처<span class="req">*</span></label>
+    <input type="text" name="user_phone">
   </div>
+</div>
+
+<div class="field" style="margin-top:14px">
+  <label>신청자와의 관계<span class="req">*</span></label>
+  <select name="user_relation">
+    <option value="">선택해 주세요</option>
+    <option value="SELF">본인</option>
+    <option value="PARENT">부모</option>
+    <option value="CHILD">자녀</option>
+    <option value="SPOUSE">배우자</option>
+    <option value="ETC">기타</option>
+  </select>
+</div>
 
   <div class="field" style="margin-top:14px">
     <label>방문 장소</label>
@@ -170,18 +170,46 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="row">
     <div class="field">
       <label>이름<span class="req">*</span></label>
-      <input type="text" name="recv_name">
+      <input type="text" name="delivery_user_name">
     </div>
 
     <div class="field">
       <label>연락처<span class="req">*</span></label>
-      <input type="text" name="recv_phone">
+      <input type="text" name="delivery_user_phone">
     </div>
   </div>
 
   <div class="field" style="margin-top:14px">
     <label>받을 주소</label>
-    <input type="text" name="recv_addr"> <!-- 여기에 주소 추가하는 것도 넣어야겠네  -->
+    <div class="field">
+    <label>배송 주소<span class="req">*</span></label>
+
+    <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <input type="text"
+               id="recv_zipcode"
+               placeholder="우편번호"
+               readonly
+               style="width:140px;">
+
+        <button type="button"
+                class="btn btn-ghost"
+                onclick="openZipcode()">
+            주소 찾기
+        </button>
+    </div>
+
+    <input type="text"
+           name="recv_addr"
+           id="recv_addr"
+           placeholder="주소"
+           readonly>
+
+    <input type="text"
+           name="recv_addr2"
+           id="recv_addr2"
+           placeholder="상세 주소를 입력해 주세요"
+           style="margin-top:8px;">
+</div>
   </div>
 </div>
 
@@ -295,6 +323,23 @@ changeGetType();
 		    visitTime.required = false;
 		  }
 		}	
+	
+	/* 주소 찾는 함수 추가(10월 2일 수정) */
+	function openZipcode() {
+	    window.open(
+	        '<%=request.getContextPath()%>/member/zipcode.jsp',
+	        'zipcode',
+	        'width=600,height=500,scrollbars=yes'
+	    );
+	}
+
+	function setZip(zipcode, addr) {
+	    document.getElementById('recv_zipcode').value = zipcode;
+	    document.getElementById('recv_addr').value = addr;
+	    document.getElementById('recv_addr2').focus();
+	}
+
+
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

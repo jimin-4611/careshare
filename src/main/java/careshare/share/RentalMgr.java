@@ -50,6 +50,13 @@ public class RentalMgr {
 	            bean.setUserName(rs.getString("user_name"));
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            // 10월 2일 추가
+	            bean.setGetType(rs.getString("get_type"));
+	            bean.setRecvName(rs.getString("recv_name"));
+	            bean.setRecvPhone(rs.getString("recv_phone"));
+	            bean.setRecvAddr(rs.getString("recv_addr"));
+	            
 	            bean.setGradeAgreeYn(rs.getString("grade_agree_yn"));
 	            bean.setRequestMemo(rs.getString("request_memo"));
 	            bean.setStatus(rs.getString("status"));
@@ -102,6 +109,13 @@ public class RentalMgr {
 	            bean.setUserName(rs.getString("user_name"));
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            // 10월 2일 추가
+	            bean.setGetType(rs.getString("get_type"));
+	            bean.setRecvName(rs.getString("recv_name"));
+	            bean.setRecvPhone(rs.getString("recv_phone"));
+	            bean.setRecvAddr(rs.getString("recv_addr"));
+	            
 	            bean.setGradeAgreeYn(rs.getString("grade_agree_yn"));
 	            bean.setRequestMemo(rs.getString("request_memo"));
 	            bean.setStatus(rs.getString("status"));
@@ -310,6 +324,13 @@ public class RentalMgr {
 	            bean.setUserName(rs.getString("user_name"));
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            // 10월 2일 추가
+	            bean.setGetType(rs.getString("get_type"));
+	            bean.setRecvName(rs.getString("recv_name"));
+	            bean.setRecvPhone(rs.getString("recv_phone"));
+	            bean.setRecvAddr(rs.getString("recv_addr"));
+	            
 	            bean.setGradeAgreeYn(rs.getString("grade_agree_yn"));
 	            bean.setRequestMemo(rs.getString("request_memo"));
 	            bean.setStatus(rs.getString("status"));
@@ -488,26 +509,40 @@ public class RentalMgr {
 		try {
 			con = pool.getConnection();
 			
+			/*10월 2일 sql , pstmt 수정 (쉐어2에서 이 부분 수정한다고 헀던거 같은데)*/
 			sql = "insert into rental "
-				+ "(product_no, item_no, member_id, start_date, period_days, due_date, "
-				+ "visit_datetime, user_name, user_relation, user_phone, "
-				+ "grade_agree_yn, request_memo, status, reg_date) "
-				+ "values (?, null, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
+				    + "(product_no, item_no, member_id, start_date, period_days, due_date, "
+				    + "visit_datetime, user_name, user_relation, user_phone, "
+				    + "get_type, recv_name, recv_phone, recv_addr, "
+				    + "grade_agree_yn, request_memo, status, reg_date) "
+				    + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
 			
 			pstmt = con.prepareStatement(sql);
 			
 			pstmt.setInt(1, bean.getProductNo());
-			pstmt.setString(2, bean.getMemberId());
-			pstmt.setString(3, bean.getStartDate());
-			pstmt.setInt(4, bean.getPeriodDays());
-			pstmt.setString(5, bean.getDueDate());
-			pstmt.setString(6, bean.getVisitDatetime());
-			pstmt.setString(7, bean.getUserName());
-			pstmt.setString(8, bean.getUserRelation());
-			pstmt.setString(9, bean.getUserPhone());
-			pstmt.setString(10, bean.getGradeAgreeYn());
-			pstmt.setString(11, bean.getRequestMemo());
-			
+
+			/* 신청 시에는 아직 실물이 배정되지 않는다 */
+			pstmt.setNull(2, java.sql.Types.INTEGER);
+
+			pstmt.setString(3, bean.getMemberId());
+			pstmt.setString(4, bean.getStartDate());
+			pstmt.setInt(5, bean.getPeriodDays());
+			pstmt.setString(6, bean.getDueDate());
+			pstmt.setString(7, bean.getVisitDatetime());
+
+			pstmt.setString(8, bean.getUserName());
+			pstmt.setString(9, bean.getUserRelation());
+			pstmt.setString(10, bean.getUserPhone());
+
+			/* 10월 2일 추가 — 수령 방식 / 배송 정보 */
+			pstmt.setString(11, bean.getGetType());
+			pstmt.setString(12, bean.getRecvName());
+			pstmt.setString(13, bean.getRecvPhone());
+			pstmt.setString(14, bean.getRecvAddr());
+
+			pstmt.setString(15, bean.getGradeAgreeYn());
+			pstmt.setString(16, bean.getRequestMemo());
+
 			pstmt.executeUpdate();
 			
 		} catch (Exception e) {
