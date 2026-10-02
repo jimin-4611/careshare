@@ -966,6 +966,28 @@ public class BoardMgr {
 		return result;
 	}
 
+	/** 게시글 또는 답변에 도움됐어요를 한 번 등록한다 (10월 2일 추가). */
+	public void insertHelpful(String targetKind, int targetNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into helpful(target_kind, target_no, member_id) values (?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, targetKind);
+			pstmt.setInt(2, targetNo);
+			pstmt.setString(3, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
 	/**
 	 * 수정할 게시글 조회
 	 * 게시글 번호와 작성자 ID가 모두 일치하는 경우에만 조회
@@ -1479,6 +1501,27 @@ public class BoardMgr {
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
+	}
+
+	/** 본인 댓글만 댓글 번호와 작성자 ID로 삭제한다 (10월 2일 추가). */
+	public void deleteComment(int commentNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from comment where comment_no = ? and member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, commentNo);
+			pstmt.setString(2, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
 	}
 	
 	/**
