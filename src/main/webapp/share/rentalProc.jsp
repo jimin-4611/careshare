@@ -361,5 +361,4 @@ mgr.insertRental(bean);
 response.sendRedirect(
 	request.getContextPath() + "/share/search.jsp?rental=ok"
 );
-
 %>

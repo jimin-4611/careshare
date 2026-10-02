@@ -2,6 +2,7 @@
 <%@ page import="careshare.care.CaregiverBean" %>
 <%@ page import="careshare.care.CaregiverMgr" %>
 <%@ page import="careshare.care.ChatMgr" %>
+<%@ page import="careshare.care.MatchMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 6-2 처리 · 문의하기(연결 만들기)      담당 : 케어 ②
@@ -72,7 +73,7 @@ if (linkNo == 0) {
 
 // 처음 남길 말이 있으면 첫 메시지로 저장한다
 String content = request.getParameter("content");
-if (content != null && !"".equals(content.trim())) {
+if (content != null && !"".equals(content.trim()) && !MatchMgr.isMarker(content.trim())) {   // 안내 메시지 표식은 흉내 낼 수 없다
 	mgr.insertMessage(linkNo, memberId, content.trim());
 }
 

@@ -83,7 +83,7 @@ main{width:420px;margin:0 auto;padding:56px 0 100px}
     <div class="demo">
       <b>시연용 계정</b><br>
       보호자 aaa / 1234 &nbsp;·&nbsp; 돌보미 bbb / 1234<br>
-      기관 ccc / 1234 &nbsp;·&nbsp; 관리자 admin / 1234
+      기관 agn01 / 1234 &nbsp;·&nbsp; 관리자 admin / admin1234
     </div>
     --%>
   </div>

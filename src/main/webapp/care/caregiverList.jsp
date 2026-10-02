@@ -28,6 +28,8 @@ String   region  = request.getParameter("region");
 String[] targets = request.getParameterValues("target");
 String[] tasks   = request.getParameterValues("task");
 String[] days    = request.getParameterValues("day");
+String   exp     = request.getParameter("exp");          // 경험 상황 태그 코드 (태그 화면·게시글에서 넘어온다)
+if (exp != null && !exp.matches("[A-Za-z0-9_]+")) exp = null;
 String   sort    = request.getParameter("sort");
 if (!"career".equals(sort) && !"pay".equals(sort)) sort = "rating";
 
@@ -36,11 +38,11 @@ try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exce
 final int PER = 9;
 
 CaregiverMgr mgr = new CaregiverMgr();
-int total     = mgr.countList(region, targets, tasks, days);
+int total     = mgr.countList(region, targets, tasks, days, exp);
 int totalPage = Math.max(1, (total + PER - 1) / PER);
 if (nowPage < 1) nowPage = 1;
 if (nowPage > totalPage) nowPage = totalPage;
-Vector<CaregiverBean> list = mgr.listSearch(region, targets, tasks, days, sort, (nowPage - 1) * PER, PER);
+Vector<CaregiverBean> list = mgr.listSearch(region, targets, tasks, days, exp, sort, (nowPage - 1) * PER, PER);
 
 /* 정렬·쪽 이동 링크에 붙일 검색 조건 */
 StringBuilder qb = new StringBuilder();
@@ -48,6 +50,7 @@ if (region != null && !"".equals(region)) qb.append("&region=").append(URLEncode
 if (targets != null) for (String v : targets) qb.append("&target=").append(URLEncoder.encode(v, "UTF-8"));
 if (tasks   != null) for (String v : tasks)   qb.append("&task=").append(URLEncoder.encode(v, "UTF-8"));
 if (days    != null) for (String v : days)    qb.append("&day=").append(URLEncoder.encode(v, "UTF-8"));
+if (exp     != null) qb.append("&exp=").append(URLEncoder.encode(exp, "UTF-8"));
 String cond = qb.toString();
 
 String[] regionOpt = { "해운대구","수영구","남구","동래구","연제구","부산진구","금정구","북구",
@@ -55,6 +58,7 @@ String[] regionOpt = { "해운대구","수영구","남구","동래구","연제�
 String[][] targetOpt = { {"SENIOR","어르신"}, {"DISABLED","장애가 있는 가족"}, {"INFANT","아이"} };
 String[] taskOpt = { "식사 보조", "병원 동행", "투약 확인", "이동·외출 보조", "목욕·위생 보조", "말벗·산책", "야간 돌봄" };
 String[] dayName = { "월","화","수","목","금","토","일" };
+Vector<TagBean> sitTags = new TagMgr().listTag("SITUATION");        // 경험 상황 태그 선택지
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -121,6 +125,15 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 <% for (String t : taskOpt) { %>
       <label><input type="checkbox" name="task" value="<%=t%>" <%= has(tasks, t) ? "checked" : "" %>> <%=t%></label>
 <% } %>
+    </div>
+    <div class="fg">
+      <h4>돌봄 경험 상황</h4>
+      <select name="exp">
+        <option value="">전체</option>
+<% for (TagBean t : sitTags) { %>
+        <option value="<%=h(t.getTagCode())%>" <%= t.getTagCode().equals(exp) ? "selected" : "" %>><%=h(t.getTagName())%></option>
+<% } %>
+      </select>
     </div>
     <div class="fg">
       <h4>요일</h4>

@@ -31,20 +31,25 @@ if (result == 2) {
 	session.setAttribute("nameKey", bean.getName());
 	session.setAttribute("guKey",   bean.getGu());
 
-	/* 돌보미·기관이 아직 승인 전이거나 반려되었으면 메인에서 안내한다 (MEM-04).
-	   로그인은 시켜 둔다. 반려된 사람은 등록 내용을 고쳐 다시 내야 하기 때문이다. */
-	String[] approve = mgr.getApprove(bean.getMemberId(), bean.getMemberType());
-	if (!"APPROVED".equals(approve[0])) {
-		response.sendRedirect(request.getContextPath() + "/index.jsp?approve=" + approve[0]);
-		return;
-	}
-
 	/* 로그인 전에 보던 화면으로 돌려보낸다 (MEM-04 복귀 주소).
 	   우리 사이트 안의 주소(/로 시작)만 받는다. 바깥 주소를 받으면
 	   로그인 화면을 거쳐 다른 사이트로 보내는 데 악용될 수 있다. */
 	String url = request.getParameter("url");
-	if (url != null && url.startsWith("/") && !url.startsWith("//")
-	    && !url.contains("\\") && !url.contains("://") && !url.startsWith("/member/log")) {
+	boolean okUrl = url != null && url.startsWith("/") && !url.startsWith("//")
+	             && !url.contains("\\") && !url.contains("://") && !url.startsWith("/member/log");
+
+	/* 돌보미·기관이 아직 승인 전이거나 반려되었으면 메인에서 안내한다 (MEM-04).
+	   로그인은 시켜 둔다. 반려된 사람은 등록 내용을 고쳐 다시 내야 하기 때문이다.
+	   ★ 가려던 화면이 있으면 안내보다 그 화면을 먼저 둔다. 승인이 필요한 화면은
+	     스스로 막고 안내로 되돌려 보낸다 (jobPost.jsp 36줄이 그렇게 한다).
+	     여기서 복귀 주소를 버리면 승인 전 회원만 로그인 뒤 메인으로 튕긴다. */
+	String[] approve = mgr.getApprove(bean.getMemberId(), bean.getMemberType());
+	if (!"APPROVED".equals(approve[0]) && !okUrl) {
+		response.sendRedirect(request.getContextPath() + "/index.jsp?approve=" + approve[0]);
+		return;
+	}
+
+	if (okUrl) {
 		response.sendRedirect(request.getContextPath() + url);
 	} else {
 		response.sendRedirect(request.getContextPath() + "/index.jsp");

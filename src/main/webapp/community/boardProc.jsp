@@ -47,6 +47,7 @@
 	String title = multi.getParameter("title");
 	String content = multi.getParameter("content");
 	String[] tagCodes = multi.getParameterValues("tag");
+	String agencyNoStr = multi.getParameter("agency_no");
 	String[] deleteFiles = multi.getParameterValues("delete_file");
 	
 	if (!"insert".equals(act) && !"update".equals(act) && !"delete".equals(act)) {
@@ -67,7 +68,7 @@
 	        int no = Integer.parseInt(boardNo);
 
 	        /* 본인 게시글인지 확인 */
-	        BoardBean oldBean = mgr.getBoard(no, idKey);
+	        BoardBean oldBean = mgr.getMyBoard(no, idKey);
 
 	        if (oldBean == null) {
 	            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
@@ -124,7 +125,7 @@
 	        int no = Integer.parseInt(boardNo);
 
 	        /* 본인 게시글인지 확인 */
-	        BoardBean oldBean = mgr.getBoard(no, idKey);
+	        BoardBean oldBean = mgr.getMyBoard(no, idKey);
 
 	        if (oldBean == null) {
 	            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
@@ -241,6 +242,10 @@
 	bean.setTitle(title.trim());
 	bean.setContent(content.trim());
 	bean.setGu(guKey);
+	
+	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr)) {
+		bean.setAgencyNo(Integer.parseInt(agencyNoStr));
+	}
 	
 	mgr.insertBoard(bean);
 	

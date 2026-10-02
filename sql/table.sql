@@ -287,7 +287,8 @@ DROP TABLE IF EXISTS `product`;
 CREATE TABLE `product` (
   `product_no` INT NOT NULL AUTO_INCREMENT  COMMENT '제품 번호',
   `agency_no` INT NOT NULL  COMMENT '보유 기관',
-  `category` VARCHAR(10) NOT NULL  COMMENT 'SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품)',
+  `category` VARCHAR(20) NOT NULL  COMMENT '물품 분류. tag 표의 ITEM 태그 이름과 같은 값을 쓴다 (이동 보조 · 보행 보조 · 침대 · 침구 · 목욕 관련 · 배변 관련 · 자세 유지 · 수유 · 이유 · 아기 이동 · 아기 위생 · 의사소통 · 학습 보조)',
+  `target_type` VARCHAR(10) NOT NULL DEFAULT 'SENIOR'  COMMENT '취급 대상 — SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품). 설계서 1.4. 급여 적용 표시는 SENIOR 에만 쓴다',
   `item_name` VARCHAR(50) NOT NULL  COMMENT '품목명. 물품 태그와 이름을 맞춘다',
   `maker` VARCHAR(50) NULL  COMMENT '제조사',
   `model_name` VARCHAR(50) NULL  COMMENT '모델명',
@@ -439,13 +440,14 @@ CREATE TABLE `helpful` (
 DROP TABLE IF EXISTS `report`;
 CREATE TABLE `report` (
   `report_no` INT NOT NULL AUTO_INCREMENT  COMMENT '신고 번호',
-  `board_no` INT NOT NULL  COMMENT '신고된 게시글',
+  `target_kind` VARCHAR(10) NOT NULL DEFAULT 'BOARD'  COMMENT 'BOARD(게시글) / AGENCY(기관) / LINK(매칭 상대)',
+  `target_no` INT NOT NULL  COMMENT '신고 대상 번호. target_kind 에 따라 board_no · agency_no · link_no 를 가리킨다',
   `member_id` VARCHAR(20) NOT NULL  COMMENT '신고한 회원',
   `reason` VARCHAR(200) NULL  COMMENT '신고 사유',
   `process_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '처리 여부 Y/N',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '신고 일시',
   PRIMARY KEY (`report_no`),
-  UNIQUE KEY `uq_report_board_no_member_id` (`board_no`, `member_id`)
+  UNIQUE KEY `uq_report_target` (`target_kind`, `target_no`, `member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='신고';
 
 
@@ -488,7 +490,9 @@ ALTER TABLE `comment` ADD CONSTRAINT `fk_comment_member_id` FOREIGN KEY (`member
 ALTER TABLE `board_tag` ADD CONSTRAINT `fk_board_tag_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
 ALTER TABLE `board_tag` ADD CONSTRAINT `fk_board_tag_tag_code` FOREIGN KEY (`tag_code`) REFERENCES `tag`(`tag_code`);
 ALTER TABLE `helpful` ADD CONSTRAINT `fk_helpful_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
-ALTER TABLE `report` ADD CONSTRAINT `fk_report_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
+-- report 는 대상이 board · agency · care_link 세 표로 갈려서 한 칸에 외래키를 걸 수 없다.
+--   comment · helpful 도 같은 이유로 외래키 없이 target_kind + target_no 로 간다.
+--   대상이 실제로 있는지는 신고 폼(community/report.jsp)이 확인한다.
 ALTER TABLE `report` ADD CONSTRAINT `fk_report_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 
 
