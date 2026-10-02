@@ -202,7 +202,8 @@ public class MyPageMgr {
 				bean.setEndTime(rs.getString("end_time"));
 				bean.setRequestStatus(rs.getString("req_status"));
 				/* 매칭이 확정되기 전에는 실명을 보여 주지 않는다 */
-				bean.setCaregiverName("ACCEPTED".equals(rs.getString("status"))
+				/* 이름 공개 규칙은 한 곳이다 : 수락되고 요청서가 확정·완료일 때만 (취소되면 다시 가린다) */
+				bean.setCaregiverName(careshare.care.MatchMgr.isDisclosed(rs.getString("status"), rs.getString("req_status"))
 				                      ? rs.getString("name") : maskName(rs.getString("name")));
 				bean.setUnreadCount(rs.getInt("unread"));
 				vlist.addElement(bean);

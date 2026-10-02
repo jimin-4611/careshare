@@ -108,6 +108,14 @@ public class MatchMgr {
 	 * 제안 수락 및 매칭 확정 (MAT-09, MAT-10, NTF-02)
 	 */
 	public void acceptOffer(int linkNo, String memberId) {
+		acceptOffer(linkNo, memberId, null);
+	}
+
+	/**
+	 * ver 가 있으면 수락하려는 사람이 본 제안과 지금 제안이 같을 때만 수락한다 (제안은 수락 전까지 고칠 수 있다).
+	 * 수락해도 요청서의 일정·금액은 바꾸지 않는다. 협의된 일정과 금액은 연결(care_link.offer_*)에 남는다.
+	 */
+	public void acceptOffer(int linkNo, String memberId, String ver) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -145,6 +153,10 @@ public class MatchMgr {
 
 			// 받은 쪽만 수락할 수 있다 (MAT-10). 돌보미가 보낸 제안은 보호자가, 보호자가 보낸 돌봄 요청은 돌보미가 받는다
 			if (requestNo == 0 || clientId == null || !isOfferReceiver(linkNo, memberId)) return;
+			if (ver != null) {                       // 내가 본 제안이 그 사이 고쳐졌으면 수락하지 않는다
+				CareLinkBean cur = getLink(linkNo);
+				if (cur == null || !ver.equals(offerVersion(cur))) return;
+			}
 
 			// 2. 해당 연결 ACCEPTED 변경
 			sql = "update care_link set status = 'ACCEPTED', reply_date = now() where link_no = ? and status = 'OFFERED'";
@@ -177,20 +189,14 @@ public class MatchMgr {
 				insertAlarm(con, otherId, "MATCH", "문의/제안을 진행하던 요청서(#" + requestNo + ")가 다른 돌보미와 매칭이 확정되어 대화가 종료되었습니다.", "/care/chat.jsp?link_no=" + linkNo);
 			}
 
-			// 4. 요청서 MATCHED 처리
+			// 4. 요청서 MATCHED 처리 — 요청서 자체는 그대로 두고 확정 돌보미와 확정 일시만 적는다
 			sql = "update care_request"
-			    + "   set status = 'MATCHED', caregiver_id = ?, matched_date = now(),"
-			    + "       start_date = coalesce(?, start_date), end_date = coalesce(?, end_date),"
-			    + "       pay = case when ? > 0 then ? else pay end"
+			    + "   set status = 'MATCHED', caregiver_id = ?, matched_date = now()"
 			    + " where request_no = ? and member_id = ? and status = 'RECRUIT'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, caregiverId);
-			pstmt.setString(2, offerStart);
-			pstmt.setString(3, offerEnd);
-			pstmt.setInt(4, offerPay);
-			pstmt.setInt(5, offerPay);
-			pstmt.setInt(6, requestNo);
-			pstmt.setString(7, clientId);
+			pstmt.setInt(2, requestNo);
+			pstmt.setString(3, clientId);
 			pstmt.executeUpdate();
 			pstmt.close();
 
@@ -262,7 +268,10 @@ public class MatchMgr {
 			con = pool.getConnection();
 
 			// 상대방 확인
-			sql = "select member_id, caregiver_id from care_request where request_no = ? and status = 'MATCHED'";
+			// 계약 종료일(수락된 제안의 종료일)이 지나면 취소할 수 없다. 종료일이 없는 옛 연결은 제한하지 않는다
+			sql = "select member_id, caregiver_id from care_request r where request_no = ? and status = 'MATCHED'"
+			    + " and not exists (select 1 from care_link l where l.request_no = r.request_no and l.status = 'ACCEPTED'"
+			    + "                  and l.offer_end is not null and l.offer_end < curdate())";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();
@@ -316,7 +325,10 @@ public class MatchMgr {
 			con = pool.getConnection();
 
 			// 1. 대상 조회
-			sql = "select caregiver_id, member_id from care_request where request_no = ? and member_id = ? and status = 'MATCHED'";
+			// 계약 종료일이 지난 뒤에만 완료할 수 있다. 종료일이 없는 옛 연결은 제한하지 않는다
+			sql = "select caregiver_id, member_id from care_request r where request_no = ? and member_id = ? and status = 'MATCHED'"
+			    + " and not exists (select 1 from care_link l where l.request_no = r.request_no and l.status = 'ACCEPTED'"
+			    + "                  and l.offer_end is not null and l.offer_end >= curdate())";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			pstmt.setString(2, memberId);
@@ -800,7 +812,7 @@ public class MatchMgr {
 			rs.close();
 			pstmt.close();
 
-			sql = "select count(*) from chat_message where sender_id = ? and content like '[제안]%' and date(reg_date) = curdate()";
+			sql = "select count(*) from chat_message where sender_id = ? and content like '[제안]%' and content not like '[제안] 수정됨%' and date(reg_date) = curdate()";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, caregiverId);
 			rs = pstmt.executeQuery();
@@ -987,6 +999,248 @@ public class MatchMgr {
 		} finally {
 			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
 			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/* ═══════════════════════════════════════════════════════════════
+	   대화방 · 매칭 상태 규칙 — 화면마다 따로 판단하지 않도록 여기 한 곳에서 정한다.
+
+	   연결 상태(care_link.status)와 요청서 상태(care_request.status), 후기 여부로 정한다.
+	     CHAT  + RECRUIT                   문의 중            단계 1
+	     OFFERED + RECRUIT                 제안됨             단계 2
+	     ACCEPTED + MATCHED                진행 중            단계 3
+	     ACCEPTED + DONE (후기 없음)        완료               단계 4
+	     ACCEPTED + DONE (후기 있음)        후기               단계 5   · 종료된 대화
+	     ACCEPTED + CANCELED               취소됨                     · 종료된 대화
+	     REJECTED / CLOSED                 거절됨 / 종료됨            · 종료된 대화
+	     CHAT·OFFERED 인데 요청서가 RECRUIT 이 아님   종료됨           · 종료된 대화
+	   종료된 대화에서는 메시지를 보낼 수 없다.
+
+	   실명 · 연락처 · 주소는 "수락되고 요청서가 확정(MATCHED)이거나 완료(DONE)" 일 때만 보인다.
+	   취소되면 다시 가린다 (이미 본 정보를 되돌릴 수는 없으니 표시용이다).
+	   ═══════════════════════════════════════════════════════════════ */
+
+	/** 상대의 실명·연락처·주소를 보여도 되는지 */
+	public static boolean isDisclosed(String linkStatus, String reqStatus) {
+		return "ACCEPTED".equals(linkStatus) && ("MATCHED".equals(reqStatus) || "DONE".equals(reqStatus));
+	}
+
+	/** 종료된 대화인지 — 메시지를 보낼 수 없고 목록에서는 "종료된 채팅" 에서만 보인다 */
+	public static boolean isEnded(String linkStatus, String reqStatus, boolean reviewed) {
+		if ("REJECTED".equals(linkStatus) || "CLOSED".equals(linkStatus)) return true;
+		if ("CHAT".equals(linkStatus) || "OFFERED".equals(linkStatus)) return !"RECRUIT".equals(reqStatus);
+		if ("ACCEPTED".equals(linkStatus)) return "CANCELED".equals(reqStatus) || ("DONE".equals(reqStatus) && reviewed);
+		return false;
+	}
+
+	/** 진행 단계 1 문의 · 2 제안 · 3 진행 중 · 4 완료 · 5 후기. 거절·종료·취소는 멈춘 자리까지다 */
+	public static int stage(String linkStatus, String reqStatus, boolean reviewed, boolean offered) {
+		if ("ACCEPTED".equals(linkStatus)) {
+			if ("DONE".equals(reqStatus)) return reviewed ? 5 : 4;
+			return 3;
+		}
+		if ("OFFERED".equals(linkStatus) || "REJECTED".equals(linkStatus)) return 2;
+		if ("CLOSED".equals(linkStatus)) return offered ? 2 : 1;
+		return 1;   // CHAT
+	}
+
+	/** 대화방 목록·상세에 보일 상태 이름 */
+	public static String statusLabel(String linkStatus, String reqStatus, boolean reviewed) {
+		if ("REJECTED".equals(linkStatus)) return "거절됨";
+		if ("CLOSED".equals(linkStatus)) return "종료됨";
+		if ("CHAT".equals(linkStatus) || "OFFERED".equals(linkStatus)) {
+			if (!"RECRUIT".equals(reqStatus)) return "종료됨";
+			return "CHAT".equals(linkStatus) ? "문의 중" : "제안됨";
+		}
+		if ("ACCEPTED".equals(linkStatus)) {
+			if ("CANCELED".equals(reqStatus)) return "취소됨";
+			if ("DONE".equals(reqStatus)) return reviewed ? "후기 완료" : "완료";
+			return "진행 중";
+		}
+		return linkStatus == null ? "" : linkStatus;
+	}
+
+	/** 이름 가운데를 가린다. 김철수 → 김○○ */
+	public static String maskName(String name) {
+		if (name == null || name.length() == 0) return "";
+		StringBuilder sb = new StringBuilder();
+		sb.append(name.charAt(0));
+		for (int i = 1; i < name.length(); i++) sb.append("○");
+		return sb.toString();
+	}
+
+	/** 제안의 "버전" — 수락하는 사람이 본 제안과 지금 제안이 같은지 비교하는 표식 */
+	public static String offerVersion(CareLinkBean l) {
+		if (l == null) return "";
+		return (l.getOfferDate() == null ? "" : l.getOfferDate()) + "|" + (l.getOfferStart() == null ? "" : l.getOfferStart())
+		     + "|" + (l.getOfferEnd() == null ? "" : l.getOfferEnd()) + "|" + l.getOfferPay();
+	}
+
+	/** 메시지에 전화번호 모양이 들어 있는지 (매칭 확정 전에는 연락처를 주고받을 수 없다, MAT-06) */
+	public static boolean hasContact(String text) {
+		if (text == null) return false;
+		return java.util.regex.Pattern.compile("(01[016789][-.\\s]?\\d{3,4}[-.\\s]?\\d{4})|(\\d{7,11})")
+		       .matcher(text.replaceAll("[-\\s]", "")).find();
+	}
+
+	/** 확정된 연결 한 건 (요청서의 ACCEPTED 연결). 없으면 null */
+	public CareLinkBean getAcceptedLink(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		CareLinkBean bean = null;
+		try {
+			con = pool.getConnection();
+			sql = "select link_no from care_link where request_no = ? and status = 'ACCEPTED' order by 1 desc limit 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) bean = getLink(rs.getInt(1));
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/** 지금 취소할 수 있는지 — 확정(MATCHED)이고 계약 종료일이 지나지 않았을 때 */
+	public boolean canCancel(int requestNo) {
+		CareRequestBean q = getRequest(requestNo);
+		CareLinkBean l = getAcceptedLink(requestNo);
+		if (q == null || l == null || !"MATCHED".equals(q.getStatus())) return false;
+		String end = l.getOfferEnd();
+		return end == null || end.length() < 10 || end.substring(0, 10).compareTo(java.time.LocalDate.now().toString()) >= 0;
+	}
+
+	/** 지금 완료할 수 있는지 — 확정(MATCHED)이고 계약 종료일이 지났을 때 */
+	public boolean canComplete(int requestNo) {
+		CareRequestBean q = getRequest(requestNo);
+		CareLinkBean l = getAcceptedLink(requestNo);
+		if (q == null || l == null || !"MATCHED".equals(q.getStatus())) return false;
+		String end = l.getOfferEnd();
+		return end == null || end.length() < 10 || end.substring(0, 10).compareTo(java.time.LocalDate.now().toString()) < 0;
+	}
+
+	/**
+	 * 보낸 제안을 고칠 수 있는지 — 제안됨(OFFERED) 상태이고, 내가 그 제안을 보낸 돌보미이고, 요청서가 모집 중일 때
+	 * (돌봄 요청은 보호자가 보낸 것이라 여기서는 다루지 않는다)
+	 */
+	public boolean checkOfferEdit(int linkNo, String caregiverId) {
+		CareLinkBean l = getLink(linkNo);
+		if (l == null || !"OFFERED".equals(l.getStatus()) || !l.getCaregiverId().equals(caregiverId)) return false;
+		CareRequestBean q = getRequest(l.getRequestNo());
+		return q != null && "RECRUIT".equals(q.getStatus()) && caregiverId.equals(getOfferer(linkNo));
+	}
+
+	/**
+	 * 보낸 제안을 고친다. 수락하기 전까지는 기간·금액·메시지를 바꿀 수 있고, 요청서는 그대로다.
+	 * 고치면 제안 시각이 새로 정해져 "버전" 이 바뀌므로, 옛 제안을 보고 있던 상대의 수락은 거부된다.
+	 * 대화방에 "[제안] 수정됨" 안내 메시지를 남기고 받는 쪽에 알린다.
+	 */
+	public void updateOffer(int linkNo, String caregiverId, String offerStart, String offerEnd, int offerPay, String offerMsg) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		if (!checkOfferEdit(linkNo, caregiverId)) return;
+		try {
+			con = pool.getConnection();
+			con.setAutoCommit(false);
+
+			sql = "update care_link set offer_start = ?, offer_end = ?, offer_pay = ?, offer_msg = ?, offer_date = now()"
+			    + " where link_no = ? and caregiver_id = ? and status = 'OFFERED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, offerStart);
+			pstmt.setString(2, offerEnd);
+			pstmt.setInt(3, offerPay);
+			pstmt.setString(4, offerMsg);
+			pstmt.setInt(5, linkNo);
+			pstmt.setString(6, caregiverId);
+			if (pstmt.executeUpdate() == 0) { con.rollback(); return; }
+			pstmt.close();
+
+			String summary = MARK_OFFER + "수정됨 · " + offerStart + (offerEnd == null ? " 부터" : " ~ " + offerEnd) + " · "
+			    + (offerPay > 0 ? "시간당 " + String.format("%,d", offerPay) + "원" : "금액 협의")
+			    + ((offerMsg != null && !"".equals(offerMsg)) ? "\n" + offerMsg : "");
+			if (summary.length() > 1000) summary = summary.substring(0, 1000);
+			sql = "insert into chat_message (link_no, sender_id, content, read_yn, reg_date) values (?, ?, ?, 'N', now())";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			pstmt.setString(2, caregiverId);
+			pstmt.setString(3, summary);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			sql = "select r.member_id from care_link l join care_request r on r.request_no = l.request_no where l.link_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) {
+				insertAlarm(con, rs.getString(1), "MATCH", "받은 제안이 수정되었습니다. 바뀐 내용을 확인해 주세요.", "/care/chat.jsp?link_no=" + linkNo);
+			}
+			con.commit();
+		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
+			e.printStackTrace();
+		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/** 계약 종료일이 지났는데 아직 완료를 확인하지 않은 확정 매칭 수 (보호자 쪽) */
+	public int countContractEnded(String guardianId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int cnt = 0;
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from care_link l join care_request r on r.request_no = l.request_no"
+			    + " where r.member_id = ? and r.status = 'MATCHED' and l.status = 'ACCEPTED'"
+			    + "   and l.offer_end is not null and l.offer_end < curdate()";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, guardianId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) cnt = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return cnt;
+	}
+
+	/**
+	 * 계약 종료일이 지난 확정 매칭의 보호자에게 "완료를 확인해 주세요" 알림을 한 번만 보낸다.
+	 * 완료는 보호자가 직접 확인하는 것이라(MAT-12) 자동으로 바꾸지 않는다. 대화방 목록·매칭 상세를 열 때 부른다.
+	 */
+	public void notifyContractEnded(String guardianId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+		try {
+			con = pool.getConnection();
+			sql = "insert into alarm (member_id, alarm_kind, content, link_url, read_yn, reg_date)"
+			    + " select r.member_id, 'MATCH', '돌봄 기간이 끝났습니다. 매칭 상세에서 완료를 확인하고 후기를 남겨 주세요.',"
+			    + "        concat('/care/matchDetail.jsp?link_no=', l.link_no), 'N', now()"
+			    + "   from care_link l join care_request r on r.request_no = l.request_no"
+			    + "  where r.member_id = ? and r.status = 'MATCHED' and l.status = 'ACCEPTED'"
+			    + "    and l.offer_end is not null and l.offer_end < curdate()"
+			    + "    and not exists (select 1 from alarm a where a.member_id = r.member_id"
+			    + "                     and a.link_url = concat('/care/matchDetail.jsp?link_no=', l.link_no)"
+			    + "                     and a.content like '%완료를 확인%')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, guardianId);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
 		}
 	}
 }

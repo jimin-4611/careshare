@@ -433,6 +433,14 @@ public class RequestMgr {
 			    + "   and end_date < curdate()";
 			pstmt = con.prepareStatement(sql);
 			pstmt.executeUpdate();
+			pstmt.close();
+
+			// 요청서가 만료되면 아직 진행 중이던 문의·제안 연결도 종료한다 (설계서 3.8 "종료")
+			sql = "update care_link set status = 'CLOSED'"
+			    + " where status in ('CHAT', 'OFFERED')"
+			    + "   and request_no in (select request_no from care_request where status = 'EXPIRED')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.executeUpdate();
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {

@@ -37,7 +37,8 @@ public class ChatMgr {
 			sql = "select l.link_no, l.request_no, l.caregiver_id, l.started_by, l.status,"
 			    + "       l.offer_start, l.offer_end, l.offer_pay, l.offer_msg, l.offer_date, l.reply_date, l.reg_date,"
 			    + "       case when l.caregiver_id = ? then rm.name else cm.name end as partner_name,"
-			    + "       r.target_type, r.gu, r.day_bit, r.start_time, r.end_time, r.status as req_status"
+			    + "       r.target_type, r.gu, r.day_bit, r.start_time, r.end_time, r.status as req_status,"
+			    + "       ifnull(r.rating, 0) as rating"
 			    + "  from care_link l"
 			    + "  join care_request r on l.request_no = r.request_no"
 			    + "  join member cm on l.caregiver_id = cm.member_id"
@@ -62,13 +63,18 @@ public class ChatMgr {
 				bean.setOfferDate(rs.getString(10));
 				bean.setReplyDate(rs.getString(11));
 				bean.setRegDate(rs.getString(12));
-				bean.setCaregiverName(rs.getString(13)); // 상대방 이름 저장
+				bean.setCaregiverName(rs.getString(13)); // 상대방 이름 저장 (아래에서 확정 전이면 가린다)
 				bean.setTargetType(rs.getString(14));
 				bean.setGu(rs.getString(15));
 				bean.setDayBit(rs.getString(16));
 				bean.setStartTime(rs.getString(17));
 				bean.setEndTime(rs.getString(18));
 				bean.setRequestStatus(rs.getString(19));
+				bean.setRating(rs.getInt(20));
+				// 설계서 3.9 : 매칭이 확정되기 전(그리고 취소된 뒤)에는 실명을 가린다
+				if (!MatchMgr.isDisclosed(bean.getStatus(), bean.getRequestStatus())) {
+					bean.setCaregiverName(MatchMgr.maskName(bean.getCaregiverName()));
+				}
 			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
@@ -131,7 +137,7 @@ public class ChatMgr {
 			sql = "select msg_no, link_no, sender_id, content, read_yn, reg_date"
 			    + "  from chat_message"
 			    + " where link_no = ?"
-			    + " order by 1 asc"; // msg_no 오름차순 (컬럼 번호 정렬 규칙)
+			    + " order by 6, 1"; // 보낸 시각(reg_date) 오름차순, 같으면 번호 순 (컬럼 번호 정렬 규칙)
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			rs = pstmt.executeQuery();
@@ -443,5 +449,221 @@ public class ChatMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+
+	/* ═══════════════════════════════════════════════════════════════
+	   매칭 대화방 목록 (화면 7-1)
+	   role : GUARD(내가 요청서를 쓴 보호자인 대화) / CARE(내가 연결의 돌보미인 대화)
+	   view : ACTIVE(진행 중인 대화) / UNREAD(안 읽은 메시지가 있는 진행 중 대화) / ENDED(종료된 대화)
+	   sort : new(마지막 메시지가 최근인 순) / old(오래된 순)
+	   종료된 대화의 기준은 MatchMgr 의 "대화방·매칭 상태 규칙" 과 같다.
+	   상대 이름은 확정되기 전(취소된 뒤 포함)에는 가려서 담는다.
+	   ═══════════════════════════════════════════════════════════════ */
+
+	private static final String ENDED_SQL =
+	      "(l.status in ('REJECTED', 'CLOSED')"
+	    + " or (l.status in ('CHAT', 'OFFERED') and r.status <> 'RECRUIT')"
+	    + " or (l.status = 'ACCEPTED' and (r.status = 'CANCELED' or (r.status = 'DONE' and r.rating is not null))))";
+
+	private static final String FROM_ROOM =
+	      "  from care_link l"
+	    + "  join care_request r on r.request_no = l.request_no"
+	    + "  join member cm on cm.member_id = l.caregiver_id"
+	    + "  join member rm on rm.member_id = r.member_id";
+
+	private static final String UNREAD_SQL =
+	      "(select count(*) from chat_message c where c.link_no = l.link_no and c.sender_id <> ? and c.read_yn = 'N')";
+
+	private String whereRoom(String role, String view) {
+		String w = " where " + ("CARE".equals(role) ? "l.caregiver_id = ?" : "r.member_id = ?");
+		if ("ENDED".equals(view)) return w + " and " + ENDED_SQL;
+		w += " and not " + ENDED_SQL;
+		if ("UNREAD".equals(view)) w += " and " + UNREAD_SQL + " > 0";
+		return w;
+	}
+
+	public int countRoom(String memberId, String role, String view) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*)" + FROM_ROOM + whereRoom(role, view);
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			if ("UNREAD".equals(view)) pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 그 역할로 진행 중인 대화에서 아직 안 읽은 메시지 수 (탭에 보여 주는 숫자) */
+	public int countUnreadMessage(String memberId, String role) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from chat_message c"
+			    + "  join care_link l on l.link_no = c.link_no"
+			    + "  join care_request r on r.request_no = l.request_no"
+			    + " where c.sender_id <> ? and c.read_yn = 'N'"
+			    + "   and " + ("CARE".equals(role) ? "l.caregiver_id = ?" : "r.member_id = ?")
+			    + "   and not " + ENDED_SQL;
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	public Vector<CareLinkBean> listRoom(String memberId, String role, String view, String sort, int start, int cnt) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<CareLinkBean> vlist = new Vector<CareLinkBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select l.link_no, l.request_no, l.caregiver_id, l.started_by, l.status,"
+			    + "       l.offer_start, l.offer_end, l.offer_pay, l.offer_date, l.reg_date,"
+			    + "       case when l.caregiver_id = ? then rm.name else cm.name end as partner_name,"
+			    + "       r.status as req_status, ifnull(r.rating, 0) as rating,"
+			    + "       " + UNREAD_SQL + " as unread,"
+			    + "       ifnull((select max(c.reg_date) from chat_message c where c.link_no = l.link_no), l.reg_date) as last_date,"
+			    + "       (select c2.content from chat_message c2 where c2.link_no = l.link_no"
+			    + "         order by c2.reg_date desc, c2.msg_no desc limit 1) as last_msg,"
+			    + "       r.target_type, r.gu"
+			    + FROM_ROOM + whereRoom(role, view)
+			    + ("old".equals(sort) ? " order by 15, 1" : " order by 15 desc, 1 desc")
+			    + " limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			int k = 1;
+			pstmt.setString(k++, memberId);                               // partner_name
+			pstmt.setString(k++, memberId);                               // unread
+			pstmt.setString(k++, memberId);                               // where 역할
+			if ("UNREAD".equals(view)) pstmt.setString(k++, memberId);    // where 안 읽음
+			pstmt.setInt(k++, start);
+			pstmt.setInt(k++, cnt);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				CareLinkBean b = new CareLinkBean();
+				b.setLinkNo(rs.getInt(1));
+				b.setRequestNo(rs.getInt(2));
+				b.setCaregiverId(rs.getString(3));
+				b.setStartedBy(rs.getString(4));
+				b.setStatus(rs.getString(5));
+				b.setOfferStart(rs.getString(6));
+				b.setOfferEnd(rs.getString(7));
+				b.setOfferPay(rs.getInt(8));
+				b.setOfferDate(rs.getString(9));
+				b.setRegDate(rs.getString(10));
+				b.setRequestStatus(rs.getString(12));
+				b.setRating(rs.getInt(13));
+				b.setUnreadCount(rs.getInt(14));
+				b.setLastDate(rs.getString(15));
+				b.setLastMsg(rs.getString(16));
+				b.setTargetType(rs.getString(17));
+				b.setGu(rs.getString(18));
+				String name = rs.getString(11);
+				b.setCaregiverName(MatchMgr.isDisclosed(b.getStatus(), b.getRequestStatus()) ? name : MatchMgr.maskName(name));
+				vlist.addElement(b);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 종료된 대화인지 (메시지를 보낼 수 없다) */
+	public boolean isRoomEnded(int linkNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		boolean ended = true;       // 못 찾으면 보낼 수 없는 방으로 본다
+
+		try {
+			con = pool.getConnection();
+			sql = "select " + ENDED_SQL + FROM_ROOM + " where l.link_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) ended = rs.getInt(1) > 0;
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return ended;
+	}
+
+	/** 내가 보낸 메시지 중 상대가 아직 안 읽은 것의 번호 (대화방에서 말풍선 옆 "1" 을 표시하고 지우는 데 쓴다) */
+	public Vector<Integer> listUnreadMine(int linkNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<Integer> vlist = new Vector<Integer>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select msg_no from chat_message where link_no = ? and sender_id = ? and read_yn = 'N' order by 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) vlist.addElement(Integer.valueOf(rs.getInt(1)));
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 내가 방금 보낸 메시지의 번호 (가장 큰 번호). 없으면 0 */
+	public int lastMsgNoBy(int linkNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int no = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select ifnull(max(msg_no), 0) from chat_message where link_no = ? and sender_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) no = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return no;
 	}
 }

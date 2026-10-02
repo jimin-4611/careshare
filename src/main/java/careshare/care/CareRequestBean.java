@@ -10,6 +10,7 @@ public class CareRequestBean {
 	private int requestNo;		// 요청서 번호
 	private String memberId;		// 보호자 아이디
 	private String writerName;		// 후기를 쓴 보호자 이름. care_request 에는 없고 member 에서 조인해 온다
+	private String writerStatus;		// 후기를 쓴 보호자의 이용 상태 (member.status). WITHDRAWN 이면 "탈퇴한 회원" 으로 보인다 (MEM-07)
 	private String targetType;		// 돌봄 대상 — SENIOR / DISABLED / INFANT / ETC
 	private String targetEtc;		// 돌봄 대상 기타 입력
 	private String ageRange;		// 대상 연령대
@@ -46,6 +47,8 @@ public class CareRequestBean {
 	public void setRequestNo(int requestNo) { this.requestNo = requestNo; }
 	public String getWriterName() { return writerName; }
 	public void setWriterName(String writerName) { this.writerName = writerName; }
+	public String getWriterStatus() { return writerStatus; }
+	public void setWriterStatus(String writerStatus) { this.writerStatus = writerStatus; }
 	public String getMemberId() { return memberId; }
 	public void setMemberId(String memberId) { this.memberId = memberId; }
 	public String getTargetType() { return targetType; }
