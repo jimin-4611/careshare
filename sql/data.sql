@@ -742,6 +742,22 @@ FROM (SELECT member_id, name, zipcode, addr1, addr2, gu, phone,
              cast(substring(member_id,4) AS unsigned) i
       FROM member WHERE member_type='AGENCY') m;
 
+-- 기관 이름이 겹치지 않게 한다
+--   위 식은 "구 이름 + 꼬리 다섯 가지" 라서 같은 구에 기관이 둘이면 이름이 겹친다
+--   (30곳 중 이름이 다른 건 25개였다). 물품 검색에 같은 이름이 두 번 나오지 않도록
+--   번호가 뒤인 쪽을 기관 유형에 맞는 이름으로 바꾼다. 기관 회원 이름(member.name)도 같은 값이다.
+--     공단 지정 사업소 → ○○ 복지용구사업소   일반 렌탈 업체 → ○○ 렌탈   공공기관 → ○○ 대여센터
+UPDATE agency a
+  JOIN member m ON m.member_id = a.member_id
+  JOIN (SELECT 'agn21' id, '금정구 복지용구대여소' old_name, '금정 늘봄 복지용구사업소' new_name UNION ALL
+        SELECT 'agn29',    '금정구케어센터',                  '금정 메디렌탈'                     UNION ALL
+        SELECT 'agn28',    '부산진구 복지용구',               '부산진 의료기 렌탈'                UNION ALL
+        SELECT 'agn12',    '사상구 복지용구대여소',           '사상구 보조기기 대여센터'          UNION ALL
+        SELECT 'agn11',    '서구 복지용구',                   '서구 한빛 복지용구사업소') n
+    ON n.id = a.member_id AND n.old_name = a.agency_name
+   SET a.agency_name = n.new_name,
+       m.name        = n.new_name;
+
 -- 제품 : 기관마다 4~9종
 INSERT INTO product (agency_no, category, target_type, item_name, maker, model_name, spec,
                      rent_fee, max_days, benefit_yn, avg_satisfaction, rental_count)
@@ -750,7 +766,7 @@ SELECT a.agency_no, p.cat, p.tgt, p.nm,
        concat(elt(mod(crc32(concat('모델',p.n,'_',a.agency_no)),3)+1,'DS','YW','HS'), '-', 100 + mod(crc32(concat('모델번호',p.n,'_',a.agency_no)),900)),
        p.spec,
        p.fee, elt(mod(crc32(concat('최대일',p.n,'_',a.agency_no)),3)+1, 30, 90, 180),
-       if(p.tgt = 'SENIOR', if(mod(crc32(concat('급여',p.n,'_',a.agency_no)),10) < 7,'Y','N'), 'N'),   -- 급여 적용은 어르신 복지용구에만 (설계서 1.4)
+       if(p.tgt = 'SENIOR' AND a.agency_type = 'BRANCH', 'Y', 'N'),   -- 급여는 공단 지정 사업소의 어르신 복지용구에만 (설계서 1.4 · 4.2)
        0.0, 0
 FROM agency a
 CROSS JOIN (

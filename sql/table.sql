@@ -295,7 +295,7 @@ CREATE TABLE `product` (
   `spec` VARCHAR(200) NULL  COMMENT '규격',
   `rent_fee` INT NOT NULL  COMMENT '월 대여료(원). 0 이면 무료',
   `max_days` INT NULL  COMMENT '최대 대여 기간(일)',
-  `benefit_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양 급여 적용 여부 Y/N. 어르신 복지용구에만 쓴다',
+  `benefit_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양 급여 적용 여부 Y/N. 공단 지정 사업소(BRANCH)의 어르신 복지용구에만 Y. 공공기관 · 일반 렌탈 업체는 N (설계서 4.2)',
   `avg_satisfaction` DECIMAL(2,1) NOT NULL DEFAULT 0.0  COMMENT '평균 만족도. 이용 후기 등록 시 갱신 (STA-01)',
   `rental_count` INT NOT NULL DEFAULT 0  COMMENT '누적 대여 횟수',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '등록 일시',
