@@ -610,17 +610,15 @@ public class BoardMgr {
 			try {
 				con = pool.getConnection();
 
-				String sql =
-					"select b.board_no, b.member_id, b.category, b.title, b.content, "
-					+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
-					+ "from board b "
-					+ "join rental r on b.rental_no = r.rental_no "
-					+ "join item i on r.item_no = i.item_no "
-					+ "join product p on i.product_no = p.product_no "
-					+ "where b.category = 'REVIEW' "
-					+ "and p.agency_no = ? "
-					+ "and b.status != 'HIDDEN' "
-					+ "order by b.reg_date desc, b.board_no desc";
+				String sql = "select b.board_no, b.member_id, b.category, b.title, b.content, "
+						+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
+						+ "from board b "
+						+ "join rental r on b.rental_no = r.rental_no "
+						+ "join product p on r.product_no = p.product_no "
+						+ "where b.category = 'REVIEW' "
+						+ "and p.agency_no = ? "
+						+ "and b.status != 'HIDDEN' "
+						+ "order by b.reg_date desc, b.board_no desc";
 
 				pstmt = con.prepareStatement(sql);
 				pstmt.setInt(1, agencyNo);
