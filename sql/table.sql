@@ -287,14 +287,15 @@ DROP TABLE IF EXISTS `product`;
 CREATE TABLE `product` (
   `product_no` INT NOT NULL AUTO_INCREMENT  COMMENT '제품 번호',
   `agency_no` INT NOT NULL  COMMENT '보유 기관',
-  `category` VARCHAR(10) NOT NULL  COMMENT 'SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품)',
+  `category` VARCHAR(20) NOT NULL  COMMENT '물품 분류. tag 표의 ITEM 태그 이름과 같은 값을 쓴다 (이동 보조 · 보행 보조 · 침대 · 침구 · 목욕 관련 · 배변 관련 · 자세 유지 · 수유 · 이유 · 아기 이동 · 아기 위생 · 의사소통 · 학습 보조)',
+  `target_type` VARCHAR(10) NOT NULL DEFAULT 'SENIOR'  COMMENT '취급 대상 — SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품). 설계서 1.4. 급여 적용 표시는 SENIOR 에만 쓴다',
   `item_name` VARCHAR(50) NOT NULL  COMMENT '품목명. 물품 태그와 이름을 맞춘다',
   `maker` VARCHAR(50) NULL  COMMENT '제조사',
   `model_name` VARCHAR(50) NULL  COMMENT '모델명',
   `spec` VARCHAR(200) NULL  COMMENT '규격',
   `rent_fee` INT NOT NULL  COMMENT '월 대여료(원). 0 이면 무료',
   `max_days` INT NULL  COMMENT '최대 대여 기간(일)',
-  `benefit_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양 급여 적용 여부 Y/N. 어르신 복지용구에만 쓴다',
+  `benefit_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양 급여 적용 여부 Y/N. 공단 지정 사업소(BRANCH)의 어르신 복지용구에만 Y. 공공기관 · 일반 렌탈 업체는 N (설계서 4.2)',
   `avg_satisfaction` DECIMAL(2,1) NOT NULL DEFAULT 0.0  COMMENT '평균 만족도. 이용 후기 등록 시 갱신 (STA-01)',
   `rental_count` INT NOT NULL DEFAULT 0  COMMENT '누적 대여 횟수',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '등록 일시',
@@ -324,7 +325,11 @@ CREATE TABLE `rental` (
   `start_date` DATE NOT NULL  COMMENT '희망 대여 시작일',
   `period_days` INT NOT NULL  COMMENT '대여 기간(일)',
   `due_date` DATE NOT NULL  COMMENT '반납 예정일. 시작일 + 기간으로 계산해 저장한다',
+  `get_type` VARCHAR(10) NOT NULL DEFAULT 'VISIT'  COMMENT 'VISIT(기관 방문) / DELIVERY(배송). 화면 12 에서 고른다',
   `visit_datetime` DATETIME NULL  COMMENT '방문 희망 일시',
+  `recv_name` VARCHAR(30) NULL  COMMENT '배송일 때 받는 분 성명. 신청자와 다를 수 있다',
+  `recv_phone` VARCHAR(20) NULL  COMMENT '배송일 때 받는 분 연락처',
+  `recv_addr` VARCHAR(200) NULL  COMMENT '배송일 때 받을 주소. 방문이면 비어 있다',
   `user_name` VARCHAR(30) NULL  COMMENT '실제 사용자 성명',
   `user_relation` VARCHAR(20) NULL  COMMENT '신청자와의 관계',
   `user_phone` VARCHAR(20) NULL  COMMENT '실제 사용자 연락처',
@@ -439,13 +444,15 @@ CREATE TABLE `helpful` (
 DROP TABLE IF EXISTS `report`;
 CREATE TABLE `report` (
   `report_no` INT NOT NULL AUTO_INCREMENT  COMMENT '신고 번호',
-  `board_no` INT NOT NULL  COMMENT '신고된 게시글',
+  `target_kind` VARCHAR(10) NOT NULL DEFAULT 'BOARD'  COMMENT 'BOARD(게시글) / AGENCY(기관) / LINK(매칭 상대)',
+  `target_no` INT NOT NULL  COMMENT '신고 대상 번호. target_kind 에 따라 board_no · agency_no · link_no 를 가리킨다',
   `member_id` VARCHAR(20) NOT NULL  COMMENT '신고한 회원',
   `reason` VARCHAR(200) NULL  COMMENT '신고 사유',
-  `process_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '처리 여부 Y/N',
+  `process_result` VARCHAR(10) NOT NULL DEFAULT 'WAIT'  COMMENT 'WAIT(미처리) / HIDE(숨김) / WARN(경고) / PASS(문제없음)',
+  `process_date` DATETIME NULL  COMMENT '관리자가 처리한 일시. 미처리면 비어 있다',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '신고 일시',
   PRIMARY KEY (`report_no`),
-  UNIQUE KEY `uq_report_board_no_member_id` (`board_no`, `member_id`)
+  UNIQUE KEY `uq_report_target` (`target_kind`, `target_no`, `member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='신고';
 
 
@@ -488,7 +495,9 @@ ALTER TABLE `comment` ADD CONSTRAINT `fk_comment_member_id` FOREIGN KEY (`member
 ALTER TABLE `board_tag` ADD CONSTRAINT `fk_board_tag_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
 ALTER TABLE `board_tag` ADD CONSTRAINT `fk_board_tag_tag_code` FOREIGN KEY (`tag_code`) REFERENCES `tag`(`tag_code`);
 ALTER TABLE `helpful` ADD CONSTRAINT `fk_helpful_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
-ALTER TABLE `report` ADD CONSTRAINT `fk_report_board_no` FOREIGN KEY (`board_no`) REFERENCES `board`(`board_no`);
+-- report 는 대상이 board · agency · care_link 세 표로 갈려서 한 칸에 외래키를 걸 수 없다.
+--   comment · helpful 도 같은 이유로 외래키 없이 target_kind + target_no 로 간다.
+--   대상이 실제로 있는지는 신고 폼(community/report.jsp)이 확인한다.
 ALTER TABLE `report` ADD CONSTRAINT `fk_report_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
 
 

@@ -30,6 +30,10 @@ bean.setPhone(request.getParameter("phone"));
 bean.setEmail(request.getParameter("email"));
 bean.setAddr2(request.getParameter("addr2"));
 
+/* 등급 보유 여부 (MEM-05). 체크를 풀면 파라미터 자체가 안 넘어오므로
+   값이 있는지로 Y/N 을 정한다. 체크를 푸는 것도 저장돼야 한다 */
+bean.setCareGradeYn("Y".equals(request.getParameter("care_grade_yn")) ? "Y" : "N");
+
 /* 주소를 다시 찾은 경우에만 세 칸을 바꾼다 */
 if (request.getParameter("zipcode") != null
  && !"".equals(request.getParameter("zipcode"))) {

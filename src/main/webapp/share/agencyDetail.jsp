@@ -5,6 +5,10 @@
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
 <%@ page import= "careshare.share.ItemMgr" %>
+<%@ page import="careshare.community.BoardMgr" %>
+<%@ page import="careshare.community.BoardBean" %>
+<%@ page import="careshare.community.AnswerMgr" %>
+<%@ page import="careshare.community.AnswerBean" %>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
    기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer, board, rental
@@ -26,8 +30,12 @@ try {
 	return;
 }
 
+String loginType = (String) session.getAttribute("typeKey");
+String loginId = (String) session.getAttribute("idKey");
+
 AgencyMgr agencyMgr = new AgencyMgr();
 AgencyBean agency = agencyMgr.getAgency(agencyNo);
+ReturnAlertMgr returnAlertMgr = new ReturnAlertMgr();
 
 if (agency == null) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
@@ -42,7 +50,10 @@ ProductMgr productMgr = new ProductMgr();
 Vector<ProductBean> productList = productMgr.getProductList(agencyNo);
 ItemMgr itemMgr = new ItemMgr();
 int[] summary = productMgr.getSummary(agencyNo);
-
+BoardMgr boardMgr = new BoardMgr();
+Vector<BoardBean> qnaList = boardMgr.listAgencyQna(agencyNo);
+Vector<BoardBean> reviewList = boardMgr.listAgencyReview(agencyNo);
+AnswerMgr answerMgr = new AnswerMgr();
 
 /* TODO (쉐어 ①)
    AgencyMgr mgr = new AgencyMgr();
@@ -158,7 +169,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개</span></h2>
+      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개 (※ 현재 대여 중인 실물이 있는 제품만 반납 알림을 신청할 수 있습니다.)</span></h2>
 
 	<div class="pgrid">
 		<%
@@ -171,70 +182,137 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 		} else {
 			for (int i = 0; i < productList.size(); i++) {
 				ProductBean product = productList.get(i);
+				
 			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
+			boolean hasRentedItem = itemMgr.hasRentedItem(product.getProductNo());
+
+			boolean hasReturnAlert = false;
+
+			if ("USER".equals(loginType) && loginId != null) {
+				hasReturnAlert = returnAlertMgr.hasAlert(
+					product.getProductNo(),
+					loginId
+				);
+			}
 		%>
 		
-			
 		<%
-		if (itemCount[1] > 0) {
-		%>
-		
-		<a class="card pcard"
-		   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
-		
+if (itemCount[1] > 0) {
+%>
+
+	<a class="card pcard"
+	   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
+
+<%
+} else {
+%>
+
+	<div class="card pcard">
+
+<%
+}
+%>
+
+	<div class="im">물품 사진</div>
+
+	<h4><%=product.getItemName()%></h4>
+
+	<div class="ct">
+		<%=product.getMaker()%>
+
 		<%
-		} else {
+		if (product.getModelName() != null
+				&& !product.getModelName().equals("")) {
 		%>
-		
-		<div class="card pcard">
-		
+			· <%=product.getModelName()%>
 		<%
 		}
 		%>
-				<div class="im">물품 사진</div>
-		
-				<h4><%=product.getItemName()%></h4>
-		
-				<div class="ct">
-					<%=product.getMaker()%>
-					<%
-					if (product.getModelName() != null
-							&& !product.getModelName().equals("")) {
-					%>
-						· <%=product.getModelName()%>
-					<%
-					}
-					%>
-				</div>
-				
-				<div class="pcard-info">
-					<div class="pcard-line">
-						전체 <b><%=itemCount[0]%>개</b> · 대여 가능
-						<b class="available-count"><%=itemCount[1]%>개</b>
-					</div>
+	</div>
 
-					<div class="pcard-line">
-						평균 만족도 <b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
-						· 누적 대여 <b><%=product.getRentalCount()%>회</b>
-					</div>
+	<div class="pcard-info">
 
-					<div class="pcard-fee">
-						월 <%=String.format("%,d", product.getRentFee())%>원
-					</div>
-				</div>
-			
-			
+		<div class="pcard-line">
+			전체 <b><%=itemCount[0]%>개</b> · 대여 가능
+			<b class="available-count"><%=itemCount[1]%>개</b>
+		</div>
+
+		<div class="pcard-line">
+			평균 만족도
+			<b><%=String.format("%.1f", product.getAvgSatisfaction())%></b>
+			· 누적 대여
+			<b><%=product.getRentalCount()%>회</b>
+		</div>
+
+		<div class="pcard-fee">
+			월 <%=String.format("%,d", product.getRentFee())%>원
+		</div>
+
+	</div>
+
+	<%
+	if ("USER".equals(loginType) && hasRentedItem) {
+	%>
+
+		<div style="margin-top:12px;">
+
 			<%
-				if (itemCount[1] > 0) {
-				%>
-					</a>
-				<%
-				} else {
-				%>
-					</div>
-				<%
-				}
-				%>
+			if (hasReturnAlert) {
+			%>
+
+				<button type="button"
+				        class="btn btn-ghost btn-sm"
+				        disabled>
+					반납 알림 신청 완료
+				</button>
+
+			<%
+			} else {
+			%>
+
+				<form method="post"
+				      action="<%=request.getContextPath()%>/share/returnAlertProc.jsp">
+
+					<input type="hidden"
+					       name="product_no"
+					       value="<%=product.getProductNo()%>">
+
+					<input type="hidden"
+					       name="agency_no"
+					       value="<%=agencyNo%>">
+
+					<button type="submit"
+					        class="btn btn-ghost btn-sm">
+						반납 알림 신청
+					</button>
+
+				</form>
+
+			<%
+			}
+			%>
+
+		</div>
+
+	<%
+	}
+	%>
+
+<%
+if (itemCount[1] > 0) {
+%>
+
+	</a>
+
+<%
+} else {
+%>
+
+	</div>
+
+<%
+}
+%>
 			
 		<%
 			}
@@ -244,23 +322,150 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
     </div>
 
-    <div class="blk">
-      <h2>질문과 답변 <span style="font-weight:400;color:#9ba7a4;font-size:14px">8</span></h2>
-      <%-- TODO : for (AnswerBean q : qna) { ... } --%>
-      <div class="qa">
-        <div class="q"><i>Q</i><span>전동 침대는 설치도 해 주시나요? 3층인데 엘리베이터가 없습니다.</span></div>
-        <div class="a2"><i>A</i><span>네, 기사가 방문해 설치해 드립니다. 엘리베이터가 없는 3층은 추가 비용이 있어 전화로 먼저 상담드립니다.</span></div>
-        <div class="tm">2026-09-18</div>
-      </div>
-      <div class="qa">
-        <div class="q"><i>Q</i><span>휠체어를 한 달만 빌릴 수 있을까요?</span></div>
-        <div class="a2"><i>A</i><span>기본이 1개월입니다. 더 필요하시면 반납일 전에 연장 신청하시면 됩니다.</span></div>
-        <div class="tm">2026-09-12</div>
-      </div>
-      <a class="btn btn-ghost btn-sm" style="margin-top:12px"
-         href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문하기</a>
-    </div>
+	<div class="blk">
+		<h2>
+			질문과 답변
+			<span style="font-weight:400;color:#9ba7a4;font-size:14px">
+			<%=qnaList.size()%>
+		</span>
+	</h2>
+	
+	<%
+	if (qnaList.size() == 0) {
+	%>
+		<div class="qa">
+			아직 등록된 질문이 없습니다.
+		</div>
+	<%
+	} else {
+		for (int i = 0; i < qnaList.size(); i++) {
+			BoardBean qna = qnaList.get(i);
+			Vector<AnswerBean> answerList = answerMgr.getAnswerList(qna.getBoardNo());
+	%>
+		<div class="qa">
+		
+			<div class="q">
+				<i>Q</i>
+				<span>
+					<strong><%=qna.getTitle()%></strong><br>
+					<%=qna.getContent()%>
+				</span>
+			</div>
+			
+			<%
+			if (answerList.size() == 0) {
+			%>
+			
+				<div class="a2">
+					<i>A</i>
+					<span>아직 답변이 없습니다.</span>
+				</div>
+			
+			<%
+			} else {
+			
+				for (int j = 0; j < answerList.size(); j++) {
+			
+					AnswerBean answer = answerList.get(j);
+			%>
+			
+					<div class="a2">
+						<i>A</i>
+						<span><%=answer.getContent()%></span>
+					</div>
+			
+			<%
+				}
+			}
+			%>
+			
+			<div class="tm">
+				<%=qna.getRegDate()%>
+			</div>
+		</div>
+	
+	<%
+		}
+	}
+	%>
+	
+	<%
+	if ("USER".equals(loginType)) {
+	%>
+		<a class="btn btn-ghost btn-sm" style="margin-top:12px"
+		   href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">
+			질문하기
+		</a>
+	<%
+	}
+	%>
+	</div>
+	
+	<!--  -->
+	<div class="blk">
+	<h2>
+		이용 후기
+		<span style="font-weight:400;color:#9ba7a4;font-size:14px">
+			<%=reviewList.size()%>
+		</span>
+	</h2>
+
+	<%
+	if (reviewList.size() == 0) {
+	%>
+		<div class="qa">
+			아직 등록된 후기가 없습니다.
+		</div>
+	<%
+	} else {
+
+		for (int i = 0; i < reviewList.size(); i++) {
+
+			BoardBean review = reviewList.get(i);
+	%>
+
+		<div class="qa">
+
+			<div style="margin-bottom:6px;">
+				<strong><%=review.getTitle()%></strong>
+			</div>
+
+			<div style="color:#c99a1f;font-weight:700;margin-bottom:6px;">
+				<%
+				for (int s = 1; s <= 5; s++) {
+					if (s <= review.getSatisfaction()) {
+				%>
+					★
+				<%
+					} else {
+				%>
+					☆
+				<%
+					}
+				}
+				%>
+			</div>
+
+			<div style="font-size:14px;line-height:1.7;">
+				<%=review.getContent()%>
+			</div>
+
+			<div class="tm">
+				<%=review.getRegDate()%>
+			</div>
+
+		</div>
+
+	<%
+		}
+	}
+	%>
+</div>
+	
+	
   </div>
+  
+  
 
   <div class="side-col">
     <div class="act">
@@ -287,10 +492,19 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
       </dl>
     </div>
     <div class="act">
-      <h3>바로 하기</h3>
-      <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">질문 남기기</a>
+      <h3>바로 가기</h3>
+      <%
+		if ("USER".equals(loginType)) {
+		%>
+			<a class="btn btn-ghost"
+			   href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">
+				질문 남기기
+			</a>
+		<%
+		}
+		%>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/report.jsp?type=AGENCY&no=<%=agencyNo%>"
-         style="color:var(--danger)">신고하기</a>
+         style="color:var(--danger)">신고하기</a> 
     </div>
   </div>
 </main>

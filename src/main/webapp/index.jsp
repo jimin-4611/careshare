@@ -35,11 +35,15 @@ if (session.getAttribute("idKey") != null && "USER".equals(session.getAttribute(
 }
 /* 돌보미로 로그인했으면 CARE 칸을 돌보미 쪽으로 바꾼다.
    조건은 RequestMgr.listOpenSearch 의 fitId 가 건다 — 그 돌보미의 활동 지역과
-   돌봄 대상에 맞고 지금 모집 중이며 먼저 제안을 받는 요청서만 골라 온다. */
+   돌봄 대상·가능 요일에 맞고 지금 모집 중이며 먼저 제안을 받는 요청서만 골라 온다.
+   ★ 가능 요일(fitDay)까지 넘겨야 화면 9-2(requestList.jsp 78줄)와 조건이 같아진다.
+     안 넘기면 요일이 안 맞는 요청서가 메인에 떴다가, 눌러 들어간 목록에는 없다. */
 Vector<CareRequestBean> fitReq = new Vector<CareRequestBean>();
 if (session.getAttribute("idKey") != null && "CAREGIVER".equals(session.getAttribute("typeKey"))) {
 	String myCgvId = (String) session.getAttribute("idKey");
-	fitReq = new RequestMgr().listOpenSearch(null, null, null, null, myCgvId, null, null, myCgvId, 0, 1);
+	CaregiverBean myCgv = new CaregiverMgr().getCaregiver(myCgvId);
+	fitReq = new RequestMgr().listOpenSearch(null, null, null, null, myCgvId,
+	             (myCgv == null ? null : myCgv.getDayBit()), null, myCgvId, 0, 1);
 }
 
 /* 보여 줄 요청서도 없고 맞는 돌보미도 없으면, 예전처럼 전체에서 한 명 고른다 */
@@ -359,7 +363,9 @@ body.as-caregiver nav a.for-caregiver,
      String hhmm = (q.getStartTime() == null || q.getStartTime().length() < 5) ? ""
                  : q.getStartTime().substring(0, 5) + " ~ " + q.getEndTime().substring(0, 5); %>
         <h3>나에게 맞는 요청서</h3>
-        <a href="<%=request.getContextPath()%>/care/requestList.jsp" style="color:inherit;text-decoration:none">
+        <%-- 위에서 "나에게 맞는 요청서" 라고 보여 줬으니, 눌렀을 때도 같은 조건(fit=Y)으로
+             열려야 한다. 안 붙이면 전체 목록이 나와서 방금 본 요청서를 다시 찾아야 한다 --%>
+        <a href="<%=request.getContextPath()%>/care/requestList.jsp?fit=Y" style="color:inherit;text-decoration:none">
         <div class="profile">
           <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
           <div class="profile-text">

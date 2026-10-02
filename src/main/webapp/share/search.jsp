@@ -186,7 +186,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <button type="submit">검색</button>
     </form>
 
-    <a href="<%=request.getContextPath()%>/member/agencyJoin.jsp">기관 등록</a>
+ 
   </div>
 </section>
 

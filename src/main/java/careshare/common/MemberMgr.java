@@ -188,7 +188,7 @@ public class MemberMgr {
 			con = pool.getConnection();
 			sql = "update member"
 			    + "   set name = ?, phone = ?, email = ?,"
-			    + "       zipcode = ?, addr1 = ?, addr2 = ?, gu = ?"
+			    + "       zipcode = ?, addr1 = ?, addr2 = ?, gu = ?, care_grade_yn = ?"
 			    + " where member_id = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, bean.getName());
@@ -198,7 +198,8 @@ public class MemberMgr {
 			pstmt.setString(5, bean.getAddr1());
 			pstmt.setString(6, bean.getAddr2());
 			pstmt.setString(7, bean.getGu());
-			pstmt.setString(8, bean.getMemberId());
+			pstmt.setString(8, bean.getCareGradeYn());   // MEM-05 등급 보유 여부
+			pstmt.setString(9, bean.getMemberId());
 			pstmt.executeUpdate();
 		} catch (Exception e2) {
 			e2.printStackTrace();

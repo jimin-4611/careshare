@@ -162,7 +162,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
       <p>로그인하시면 내 요청서를 여기에서 보실 수 있습니다</p>
       <span>요청서를 쓰시면 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.</span>
       <div style="margin-top:18px">
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/member/login.jsp">로그인</a>
+        <%-- 로그인하면 이 화면으로 돌아온다 (MEM-04). 위 두 버튼과 모양을 맞춘다 --%>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/member/login.jsp?url=/care/home.jsp">로그인</a>
       </div>
     </div>
 

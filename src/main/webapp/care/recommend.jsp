@@ -2,6 +2,7 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="careshare.share.ProductBean" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 5 · 추천 목록      담당 : 케어 ① (팀장)
@@ -59,6 +60,11 @@ Vector<String> tagList  = rMgr.getOption(reqNo, "SITUATION");
 Map<String, String> tagName = new HashMap<String, String>();
 for (TagBean tb : new TagMgr().listTag("SITUATION")) tagName.put(tb.getTagCode(), tb.getTagName());
 
+/* 이 상황에서 많이 빌린 용품 (STA-02).
+   같은 상황 태그를 쓴 다른 분들이 실제로 빌린 제품을 품목별로 묶어 세 개만 가져온다.
+   상황 태그를 안 적은 요청서면 빈 목록이 온다 — 아래에서 안내로 받는다. */
+Vector<ProductBean> sitItem = new TotalSearchMgr().listPopularBySituation(reqNo, 3);
+
 /* 코드값을 사람이 읽는 말로 바꾼다 */
 String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 %>
@@ -75,7 +81,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 .req-box dt{color:var(--sub)}
 .req-box dd{margin:0}
 .req-box .btn{width:100%;margin-top:16px}
-.bars{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.bars{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;
+  margin-top:18px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 .bars h3{margin:0 0 6px;font-size:15px}
 .bars p{margin:0 0 14px;font-size:12px;color:var(--sub);line-height:1.6}
 .bars .b{display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:9px}
@@ -83,6 +90,17 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 .bars .b i{flex:1;height:7px;background:#eef3f1;border-radius:4px;overflow:hidden;font-style:normal}
 .bars .b i b{display:block;height:100%;background:var(--mint);border-radius:4px}
 .bars .b em{flex:none;font-style:normal;color:#9ba7a4;width:30px;text-align:right}
+.sit{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:20px 22px;
+  box-shadow:0 5px 18px rgba(35,66,61,.035)}
+.sit h3{margin:0 0 6px;font-size:15px}
+.sit > p{margin:0 0 14px;font-size:12px;color:var(--sub);line-height:1.6}
+.sit a.it{display:flex;align-items:baseline;gap:8px;padding:9px 0;border-top:1px solid #eef3f1;
+  text-decoration:none;color:inherit}
+.sit a.it:first-of-type{border-top:0}
+.sit a.it b{font-size:14px;font-weight:700}
+.sit a.it small{margin-left:auto;font-size:12px;color:#9ba7a4;flex:none}
+.sit a.it:hover b{color:var(--mint-dark)}
+.sit .none{font-size:13px;color:#9ba7a4;margin:0}
 .sortbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .sortbar .cnt{font-size:14px;color:var(--sub)}
 .sortbar .cnt b{color:var(--text);font-weight:800}
@@ -304,6 +322,24 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
       </dl>
       <a class="btn btn-ghost btn-sm"
          href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%=reqNo%>">요청서 고치기</a>
+    </div>
+
+    <%-- 이 상황에서 많이 빌린 용품 (STA-02) — 케어와 쉐어를 잇는 자리다.
+         품목 이름을 누르면 용품 찾기로 넘어간다 (share/search.jsp). gu= 를 비워 보내 내 활동 지역이 아니라 부산 전체로 연다 --%>
+    <div class="sit">
+      <h3>이 상황에서 많이 빌리는 용품</h3>
+<% if (sitItem.size() == 0) { %>
+      <p class="none">아직 모을 만한 대여 기록이 없습니다.<%= tagList.size() == 0 ? " 요청서에 상황 태그를 적으시면 보여 드립니다." : "" %></p>
+<% } else { %>
+      <p>같은 상황 태그를 적으신 분들이 실제로 빌린 용품입니다. 부산 전체 기준입니다.</p>
+<%   for (int v = 0; v < sitItem.size(); v++) {
+         ProductBean sp = sitItem.get(v); %>
+      <a class="it" href="<%=request.getContextPath()%>/share/search.jsp?gu=&keyword=<%= java.net.URLEncoder.encode(sp.getItemName(), "UTF-8") %>">
+        <b><%= sp.getItemName() %></b>
+        <small><%= sp.getRentalCount() %>회<%= sp.getAgencyCount() > 0 ? " · " + sp.getAgencyCount() + "곳에서 대여 가능" : "" %></small>
+      </a>
+<%   } %>
+<% } %>
     </div>
 
     <div class="bars">

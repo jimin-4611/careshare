@@ -1,3 +1,7 @@
+<%@page import="careshare.community.AnswerBean"%>
+<%@page import="careshare.community.AnswerMgr"%>
+<%@page import="careshare.community.BoardBean"%>
+<%@page import="careshare.community.BoardMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
@@ -10,10 +14,40 @@ request.setAttribute("title", "후기·질문 관리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }
 String tab = request.getParameter("tab");
 if (tab == null) tab = "qna";
-/* TODO (쉐어 ②)
-   AgencyMgr mgr = new AgencyMgr();
-   Vector<AnswerBean> qlist = mgr.listQna(agencyNo, "NOANSWER");
-   Vector<RentalBean> rlist = mgr.listReview(agencyNo); */
+
+String memberId = (String)session.getAttribute("idKey");
+
+AgencyMgr amgr = new AgencyMgr();
+AgencyBean abean = amgr.getAgencyByMemberId(memberId);
+
+int agencyNo = 0;
+
+if(abean != null){
+	agencyNo = abean.getAgencyNo();
+}
+
+BoardMgr bmgr = new BoardMgr();
+AnswerMgr answerMgr = new AnswerMgr();
+
+// 질문 목록 페이징
+int nowPage = 1;
+int numPerPage = 5;
+int pagePerBlock = 5;
+
+try {
+	nowPage = Integer.parseInt(request.getParameter("nowPage"));
+} catch (Exception e) {}
+
+int totalRecord = bmgr.countAgencyQna(agencyNo);
+int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
+int totalPage = (int)Math.ceil((double)totalRecord / numPerPage);
+
+if (nowPage < 1) nowPage = 1;
+if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
+
+int start = (nowPage - 1) * numPerPage;
+
+Vector<BoardBean> qlist = bmgr.listAgencyQna(agencyNo, start, numPerPage);
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -51,15 +85,15 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 
 <main>
   <div class="sum2">
-    <div class="s"><div class="lb">평균 평점</div><div class="nm star">4.8</div></div>
-    <div class="s"><div class="lb">받은 후기</div><div class="nm">36</div></div>
-    <div class="s"><div class="lb">답 없는 질문</div><div class="nm" style="color:#b5613a">3</div></div>
-    <div class="s"><div class="lb">답변률</div><div class="nm">92%</div></div>
+    <div class="s"><div class="lb">평균 평점</div><div class="nm star">-</div></div>
+    <div class="s"><div class="lb">받은 후기</div><div class="nm">-</div></div>
+    <div class="s"><div class="lb">답 없는 질문</div><div class="nm" style="color:#b5613a"><%=unansweredCount%></div></div>
+    <div class="s"><div class="lb">답변률</div><div class="nm">-</div></div>
   </div>
 
   <div class="tabs" style="margin-bottom:16px">
-    <a class="<%= "qna".equals(tab)?"on":"" %>"    href="?tab=qna">질문 <b>8</b></a>
-    <a class="<%= "review".equals(tab)?"on":"" %>" href="?tab=review">후기 <b>36</b></a>
+    <a class="<%= "qna".equals(tab)?"on":"" %>"    href="?tab=qna">질문 <b><%=totalRecord%></b></a>
+    <a class="<%= "review".equals(tab)?"on":"" %>" href="?tab=review">후기 <b>-</b></a>
   </div>
 
   <% if ("review".equals(tab)) { %>
@@ -91,46 +125,84 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 
   <% } else { %>
   <%-- 질문 목록 --%>
-  <div class="item no-ans">
-    <div class="ih">
-      <b>한○○</b><span class="pd">전동 침대</span>
-      <span class="tm">3시간 전</span>
-      <span class="badge b-yellow">답 없음</span>
-    </div>
-    <p class="ic">3층인데 엘리베이터가 없습니다. 설치가 가능할까요? 비용이 더 드나요?</p>
-    <form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
-      <input type="hidden" name="type" value="QNA">
-      <input type="hidden" name="target_no" value="141">
-      <textarea name="content" placeholder="답변을 적어 주세요."></textarea>
-      <div class="bl"><button type="submit" class="btn btn-primary btn-sm">답변 등록</button></div>
-    </form>
-  </div>
-  <div class="item no-ans">
-    <div class="ih">
-      <b>조○○</b><span class="pd">수동 휠체어</span>
-      <span class="tm">어제</span>
-      <span class="badge b-yellow">답 없음</span>
-    </div>
-    <p class="ic">체중 90kg 이신 분이 쓰실 수 있는 휠체어가 있나요?</p>
-    <form class="wf" method="post" action="<%=request.getContextPath()%>/share/answerProc.jsp">
-      <input type="hidden" name="type" value="QNA">
-      <input type="hidden" name="target_no" value="139">
-      <textarea name="content" placeholder="답변을 적어 주세요."></textarea>
-      <div class="bl"><button type="submit" class="btn btn-primary btn-sm">답변 등록</button></div>
-    </form>
-  </div>
-  <div class="item">
-    <div class="ih">
-      <b>정○○</b><span class="pd">보행 보조기</span>
-      <span class="tm">2026-09-12</span>
-    </div>
-    <p class="ic">한 달만 빌릴 수 있을까요?</p>
-    <div class="ans"><i>기관</i><span>기본이 1개월입니다. 더 필요하시면 반납일 전에 연장 신청하시면 됩니다.
-      <span class="tm2">2026-09-12</span></span></div>
-  </div>
-  <% } %>
+  <%if(qlist.size() == 0){ %>
+    	<div class="item">
+    		<p class="ic" style="margin: 0">등록된 질문이 없습니다.</p>
+    	</div>
+    <%}else {
+    		for(int i = 0; i < qlist.size(); i++){
+    			BoardBean qbean = qlist.get(i);
+    			
+    			Vector<AnswerBean> answerList = answerMgr.getAnswerList(qbean.getBoardNo());
+    			boolean hasAnswer = answerList.size() > 0;
+    %>
+    	<div class="item <%=hasAnswer ? "" : "no-ans"%>">
+    		<div class="ih">
+    			<b><%=qbean.getMemberId()%></b>
+    			<span class="tm"><%=qbean.getRegDate()%></span>
+    			<%if(!hasAnswer){ %>
+    				<span class="badge b-yellow">답 없음</span>
+    			<%} %>
+    		</div>
+    		<p class="ic">
+    			<b><%=qbean.getTitle()%></b><br>
+    			<%=qbean.getContent()%>
+    		</p>
+    		<%if(hasAnswer){ 
+    				AnswerBean answer = answerList.get(0);
+    		%>
+    			<div class="ans">
+    				<i>기관</i>
+    				<span>
+    					<%=answer.getContent()%>
+    					<span class="tm2"><%=answer.getRegDate()%></span>
+    				</span>
+    			</div>
+    		<%}else { %>
+	    		<form class="wf" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
+	    			<input type="hidden" name="board_no" value="<%=qbean.getBoardNo()%>">
+	    			<input type="hidden" name="from" value="agency">
+	    			<textarea name="content" placeholder="답변을 적어 주세요."></textarea>
+	    			<div class="bl">
+	    				<button type="submit" class="btn btn-primary btn-sm">답변 등록</button>
+	    			</div>
+	    		</form>
+	    	<%} %>
+    	</div>
+    <%
+    	}
+    }
+    %>
+    <%}%>
 
-  <div class="pager"><a class="on" href="#">1</a><a href="#">2</a><a href="#">다음</a></div>
+  	<%
+		int totalBlock = (int)Math.ceil((double)totalPage / pagePerBlock);
+		int nowBlock = (int)Math.ceil((double)nowPage / pagePerBlock);
+		
+		int pageStart = (nowBlock - 1) * pagePerBlock + 1;
+		int pageEnd = Math.min(pageStart + pagePerBlock - 1, totalPage);
+	%>
+	<% if (totalPage > 0) { %>
+		<div class="pager">
+			<%-- 이전 페이지 블록 --%>
+			<% if (nowBlock > 1) { %>
+				<a href="qnaManage.jsp?tab=qna&nowPage=<%=pageStart - 1%>">이전</a>
+			<% } %>
+
+			<%-- 페이지 번호 --%>
+			<% for (int p = pageStart; p <= pageEnd; p++) { %>
+				<a class="<%=p == nowPage ? "on" : ""%>"
+				   href="qnaManage.jsp?tab=qna&nowPage=<%=p%>">
+					<%=p%>
+				</a>
+			<% } %>
+
+			<%-- 다음 페이지 블록 --%>
+			<% if (nowBlock < totalBlock) { %>
+				<a href="qnaManage.jsp?tab=qna&nowPage=<%=pageEnd + 1%>">다음</a>
+			<% } %>
+		</div>
+	<% } %>
 </main>
 
 <%@ include file="/inc/bottom.jsp" %>
