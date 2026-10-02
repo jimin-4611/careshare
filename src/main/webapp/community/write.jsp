@@ -1,3 +1,4 @@
+<%@page import="careshare.common.UploadFileBean"%>
 <%@page import="careshare.common.TagBean"%>
 <%@page import="careshare.common.TagMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
@@ -16,12 +17,45 @@ String boardNo = request.getParameter("board_no");
 boolean isEdit = (boardNo != null && !"".equals(boardNo));
 String cat = request.getParameter("cat");
 if (cat == null) cat = "QNA";
-   // if (isEdit) { BoardBean b = mgr.getBoard(...); 값 채우기 }
-   
+
+String boardTitle = "";
+String boardContent = "";
+
+BoardMgr bmgr = new BoardMgr();
+Vector<BoardCategoryBean> categoryList = bmgr.getCategoryList();
+
 TagMgr tMgr = new TagMgr();
 Vector<TagBean> sitTags = tMgr.listTag("SITUATION");
+Vector<String> selectedTags = new Vector<String>();
+Vector<UploadFileBean> boardFiles = new Vector<UploadFileBean>();
 %>
 <%@ include file="/inc/top.jsp" %>
+<%
+/* 수정인 경우 본인이 작성한 게시글 조회 */
+if(isEdit){
+	try{
+		int no = Integer.parseInt(boardNo);
+		
+		BoardBean bean = bmgr.getBoard(no, idKey);
+
+        if (bean == null) {
+            response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+            return;
+        }
+
+        cat = bean.getCategory();
+        boardTitle = bean.getTitle();
+        boardContent = bean.getContent();
+        
+        selectedTags = bmgr.getBoardTagCodes(no);
+        boardFiles = bmgr.getBoardFiles(no);
+
+    } catch (NumberFormatException e) {
+        response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+        return;
+    }
+}
+%>
 
 <style>
 main{width:840px;margin:0 auto;padding:30px 0 120px}
@@ -29,6 +63,111 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 .cnt2{text-align:right;font-size:12px;color:#9ba7a4;margin-top:6px}
 .tipbox{background:var(--mint-soft);border-radius:var(--r-sm);padding:14px 16px;font-size:13px;
   color:#2c7d70;line-height:1.75;margin-bottom:18px}
+  
+/* 이미지 부분 style */
+.existing-files{
+    margin-bottom:20px;
+}
+
+.existing-file-list{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-top:10px;
+}
+
+.existing-file{
+    position:relative;
+    width:150px;
+    height:150px;
+    cursor:pointer;
+}
+
+.existing-file img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border-radius:10px;
+    border:1px solid var(--line);
+    display:block;
+}
+
+.existing-file input{
+    display:none;
+}
+
+.file-delete{
+    position:absolute;
+    top:7px;
+    right:7px;
+    z-index:2;
+    width:26px;
+    height:26px;
+    padding:0;
+    border:0;
+    border-radius:50%;
+    background:rgba(0, 0, 0, 0.65);
+    color:#fff;
+    font-size:18px;
+    line-height:26px;
+    text-align:center;
+    cursor:pointer;
+}
+
+.file-delete:hover{
+    background:#d9534f;
+}
+
+.existing-file:has(input:checked) img{
+    opacity:0.35;
+}
+
+.existing-file:has(input:checked) .file-delete{
+    background:#d9534f;
+}
+
+/* 사진 추가 style */
+.new-file-list{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+}
+
+.new-file{
+    position:relative;
+    width:150px;
+    height:150px;
+}
+
+.new-file img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border-radius:10px;
+    border:1px solid var(--line);
+    display:block;
+}
+
+.new-file-delete{
+    position:absolute;
+    top:7px;
+    right:7px;
+    width:26px;
+    height:26px;
+    padding:0;
+    border:0;
+    border-radius:50%;
+    background:rgba(0, 0, 0, 0.65);
+    color:#fff;
+    font-size:18px;
+    line-height:26px;
+    cursor:pointer;
+}
+
+.new-file-delete:hover{
+    background:#d9534f;
+}
 </style>
 
 <section class="page-head">
@@ -47,22 +186,23 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/community/boardProc.jsp">
   <% if (isEdit) { %><input type="hidden" name="board_no" value="<%=boardNo%>"><% } %>
-  <input type="hidden" name="act" value="<%= isEdit ? "update" : "insert" %>">
 
   <div class="form-sec">
     <h2>어떤 글인가요<span class="req">*</span></h2>
     <div class="seg">
-      <label><input type="radio" name="category" value="QNA" <%= "QNA".equals(cat)?"checked":"" %>><span>질문</span></label>
-      <label><input type="radio" name="category" value="STORY"    <%= "STORY".equals(cat)?"checked":"" %>><span>겪은 이야기</span></label>
-      <label><input type="radio" name="category" value="INFO"     <%= "INFO".equals(cat)?"checked":"" %>><span>정보</span></label>
-      <label><input type="radio" name="category" value="REVIEW"   <%= "REVIEW".equals(cat)?"checked":"" %>><span>물품 후기</span></label>
+      <%for(BoardCategoryBean cbean : categoryList){ %>
+      		<label>
+      			<input type="radio" name="category" value="<%=cbean.getCategory()%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
+      			<span><%=cbean.getCatName()%></span>
+      		</label>
+      <%}%>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>제목<span class="req">*</span></h2>
     <div class="field">
-      <input type="text" name="title" maxlength="100" id="ti"
+      <input type="text" name="title" maxlength="100" id="ti" value="<%=boardTitle%>"
              placeholder="예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" required>
       <div class="cnt2"><span id="tc">0</span> / 100</div>
     </div>
@@ -76,7 +216,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       		TagBean tag = sitTags.get(i);
       %>
       		<label>
-      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>">
+      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>"  
+      				<%=selectedTags.contains(tag.getTagCode()) ? "checked" : ""%>>
       			<span><%=tag.getTagName()%></span>
       		</label>
       <%} %>
@@ -86,18 +227,37 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2>내용<span class="req">*</span></h2>
     <div class="field">
-      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required></textarea>
+      <textarea name="content" id="ct" placeholder="어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요." required><%=boardContent%></textarea>
       <div class="cnt2"><span id="cc">0</span>자</div>
     </div>
   </div>
 
   <div class="form-sec">
     <h2>사진</h2>
+    <%if(isEdit && !boardFiles.isEmpty()){ %>
+    		<div class="existing-files">
+    			<p class="sh">현재 등록된 사진입니다.</p>
+				<div class="existing-file-list">    			
+	    			<%for(UploadFileBean fileBean : boardFiles){ %>
+	    				<div class="existing-file">
+	    					<img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=fileBean.getFileNo()%>"
+		    					alt="<%=fileBean.getOriginName()%>">
+		    				<input type="checkbox" name="delete_file" value="<%=fileBean.getFileNo()%>">
+		    				<button type="button" class="file-delete" onclick="removeBoardImage(this)">x</button>
+    					</div>
+    				<%}%>
+    			</div>
+    		</div>
+    <%}%>
+    
     	<div class="file-box">
     		<div style="display: flex; flex-direction: column; gap:10px; align-items: center;">
-    			<input type="file" name="upfile1" accept="image/*">
-    			<input type="file" name="upfile2" accept="image/*">
-    			<input type="file" name="upfile3" accept="image/*">
+    			<div class="new-file-list" id="newFileList"></div>
+    			<input type="file" name="upfile1" id="upfile1" accept="image/*" hidden>
+				<input type="file" name="upfile2" id="upfile2" accept="image/*" hidden>
+				<input type="file" name="upfile3" id="upfile3" accept="image/*" hidden>
+				
+				<button type="button" class="btn btn-ghost" id="addPhotoBtn">+ 사진 추가</button>
     		</div>
     		<p class="sh">최대 3장, 한 개당 5MB 까지 올리실 수 있습니다.</p>
     		<p>사진에 얼굴이나 주소가 나오지 않게 해 주세요.</p>
@@ -107,8 +267,13 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="foot-bar">
     <div class="fi">
       <span class="msg">올리신 글은 언제든 고치거나 지우실 수 있습니다.</span>
+      	<%if(isEdit){ %>
+      		<button type="submit" class="btn btn-ghost" name="act" value="delete" formnovalidate onclick="return confirm('글을 삭제하시겠습니까?');">
+      			삭제
+      		</button>
+      	<%}%>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/community/list.jsp">취소</a>
-      <button type="submit" class="btn btn-primary"><%= isEdit ? "고치기" : "올리기" %></button>
+      <button type="submit" class="btn btn-primary" name="act" value="<%= isEdit ? "update" : "insert" %>"><%= isEdit ? "고치기" : "올리기" %></button>
     </div>
   </div>
 </form>
@@ -121,6 +286,7 @@ document.getElementById('ti').addEventListener('input', function(){
 document.getElementById('ct').addEventListener('input', function(){
   document.getElementById('cc').textContent = this.value.length;
 });
+
 /* 태그는 3개까지만 */
 document.querySelectorAll('#tags input').forEach(function(c){
   c.addEventListener('change', function(){
@@ -128,6 +294,129 @@ document.querySelectorAll('#tags input').forEach(function(c){
     if (n > 3) { this.checked = false; }
   });
 });
+
+/* x를 눌렀을 때 바로 화면에서 사라짐 */
+function removeBoardImage(button) {
+    var fileBox = button.closest('.existing-file');
+    var checkbox = fileBox.querySelector('input[name="delete_file"]');
+
+    checkbox.checked = true;
+    fileBox.style.display = 'none';
+}
+
+/* 사진은 최대 3장까지만 */
+/* 현재 남아 있는 기존 사진 수 */
+function getExistingFileCount() {
+    var count = 0;
+
+    document.querySelectorAll('.existing-file').forEach(function(box) {
+        var checkbox = box.querySelector('input[name="delete_file"]');
+
+        if (!checkbox.checked) {
+            count++;
+        }
+    });
+
+    return count;
+}
+
+/* 현재 선택한 새 사진 수 */
+function getNewFileCount() {
+    var count = 0;
+
+    for (var i = 1; i <= 3; i++) {
+        var input = document.getElementById('upfile' + i);
+
+        if (input.files.length > 0) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/* 비어 있는 파일 input 찾기 */
+function getEmptyFileInput() {
+    for (var i = 1; i <= 3; i++) {
+        var input = document.getElementById('upfile' + i);
+
+        if (input.files.length === 0) {
+            return input;
+        }
+    }
+
+    return null;
+}
+
+/* 사진 추가 버튼 */
+document.getElementById('addPhotoBtn').addEventListener('click', function() {
+
+    var totalCount = getExistingFileCount() + getNewFileCount();
+
+    if (totalCount >= 3) {
+        alert('사진은 최대 3장까지 등록할 수 있습니다.');
+        return;
+    }
+
+    var input = getEmptyFileInput();
+
+    if (input != null) {
+        input.click();
+    }
+});
+
+/* 새 사진 선택 */
+for (let i = 1; i <= 3; i++) {
+
+    document.getElementById('upfile' + i).addEventListener('change', function() {
+
+        if (this.files.length === 0) {
+            return;
+        }
+
+        var input = this;
+        var file = this.files[0];
+
+        /*
+         * 파일을 선택한 현재 input도 이미 신규 사진 개수에 포함되므로
+         * 선택 직후 전체 개수를 다시 확인
+         */
+        if (getExistingFileCount() + getNewFileCount() > 3) {
+            alert('사진은 최대 3장까지 등록할 수 있습니다.');
+            input.value = '';
+            return;
+        }
+
+        var reader = new FileReader();
+
+        reader.onload = function(e) {
+
+            var box = document.createElement('div');
+            box.className = 'new-file';
+
+            var img = document.createElement('img');
+            img.src = e.target.result;
+            img.alt = '새 사진';
+
+            var deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.className = 'new-file-delete';
+            deleteButton.textContent = '×';
+
+            deleteButton.addEventListener('click', function() {
+                input.value = '';
+                box.remove();
+            });
+
+            box.appendChild(img);
+            box.appendChild(deleteButton);
+
+            document.getElementById('newFileList').appendChild(box);
+        };
+
+        reader.readAsDataURL(file);
+    });
+}
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

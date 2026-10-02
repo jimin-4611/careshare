@@ -4,7 +4,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%
 /* ════════════════════════════════════════════════════════════════
-   제품 등록 / 수정
+   제품 등록 / 수정 	쉐어② 담당
    신규 등록 : productForm.jsp
    제품 수정 : productForm.jsp?no=제품번호
    ════════════════════════════════════════════════════════════════ */
@@ -249,6 +249,25 @@ document.addEventListener("DOMContentLoaded", function() {
                                placeholder="제품명을 입력하세요"
                                required>
                     </div>
+                    <div class="form-row">
+                    	<label for="targetType">대상</label>
+                    	<select id="targetType" name="target_type" required>
+	                    	<option value="">대상 선택</option>
+	                    	<option value="SENIOR"
+	                    		<%=isEdit && "SENIOR".equals(pbean.getTargetType()) ? "selected" : ""%>>
+	                    		어르신 복지용구
+	                    	</option>
+	                    	<option value="DISABLED"
+	                    		<%=isEdit && "DISABLED".equals(pbean.getTargetType()) ? "selected" : ""%>>
+	                    		장애인 보조기기
+	                    	</option>
+	                    	<option value="INFANT"
+	                    		<%=isEdit && "INFANT".equals(pbean.getTargetType()) ? "selected" : ""%>>
+	                    		영유아 용품
+	                    	</option>
+                    	</select>
+  					</div>
+  					
                     <div class="form-row">
                         <label for="category">분류</label>
     					<select id="category" name="category" required>

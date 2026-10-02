@@ -1,3 +1,4 @@
+<%@page import="careshare.community.BoardMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
@@ -17,21 +18,21 @@ String loginId = (String) session.getAttribute("idKey");
 ProductMgr pmgr = new ProductMgr();
 ItemMgr imgr = new ItemMgr();
 RentalMgr rmgr = new RentalMgr();
+AgencyMgr amgr = new AgencyMgr();
+BoardMgr bmgr = new BoardMgr();
 
 int agencyNo = pmgr.getAgencyNo(loginId);
-int[] summary = pmgr.getSummary(agencyNo);
-Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
+AgencyBean agency = amgr.getAgency(agencyNo);
 
-Vector<ProductBean> plist = pmgr.getProductList(agencyNo);
-Vector<RentalBean> rlist = rmgr.getReturnSchedule(agencyNo);
+int requestedCount = rmgr.countRequestedRental(agencyNo);
+int todayReturnCount = rmgr.countTodayReturn(agencyNo);
+int overdueCount = rmgr.countOverdueRental(agencyNo);
+int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
 
-/* TODO (쉐어 ②)
-   AgencyMgr mgr = new AgencyMgr();
-   int waitCnt   = mgr.countRental(agencyNo, "WAIT");     // 승인 기다리는 신청
-   int todayRtn  = mgr.countReturnToday(agencyNo);        // 오늘 반납 예정
-   int overdue   = mgr.countOverdue(agencyNo);            // 연체
-   int qnaCnt    = mgr.countQnaNoAnswer(agencyNo);        // 답 없는 질문
-   Vector<RentalBean> recent = mgr.listRecent(agencyNo, 5); */
+Vector<ProductBean> plist = pmgr.getProductList(agencyNo); // 물품 현황 리스트
+Vector<RentalBean> rlist = rmgr.getReturnSchedule(agencyNo); // 반납 예정 리스트
+Vector<RentalBean> recentList = rmgr.getRecentRentalList(agencyNo); // 최근 신청 리스트
+
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -80,63 +81,84 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1>해운대복지용구센터</h1>
+    <h1><%=agency.getAgencyName()%></h1>
     <p>오늘 처리하실 일과 물품 현황입니다.</p>
   </div>
 </section>
 
 <main>
   <div class="kpi">
-    <a class="k todo" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=WAIT">
+    <a class="k todo" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=REQUESTED">
       <div class="lb">승인 기다리는 신청</div>
-      <div class="nm">4<small>건</small></div>
+      <div class="nm"><%=requestedCount%><small>건</small></div>
       <div class="go">지금 처리하기</div>
     </a>
-    <a class="k" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURN">
+    <a class="k" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURNED">
       <div class="lb">오늘 반납 예정</div>
-      <div class="nm">2<small>건</small></div>
+      <div class="nm"><%=todayReturnCount%><small>건</small></div>
       <div class="go">반납 처리로 가기</div>
     </a>
     <a class="k alert" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=OVERDUE">
       <div class="lb">연체</div>
-      <div class="nm">1<small>건</small></div>
+      <div class="nm"><%=overdueCount%><small>건</small></div>
       <div class="go">연락하기</div>
     </a>
     <a class="k" href="<%=request.getContextPath()%>/share/qnaManage.jsp">
       <div class="lb">답 없는 질문</div>
-      <div class="nm">3<small>건</small></div>
+      <div class="nm"><%=unansweredCount%><small>건</small></div>
       <div class="go">답변하기</div>
     </a>
   </div>
 
   <div class="two">
   	 <div class="panel">
-      <h2>최근 신청 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp">모두 보기</a></h2>
-      <%-- TODO : for (RentalBean r : recent) { ... } --%>
-      <div class="r">
-        <span class="badge b-yellow">승인 대기</span>
-        <span class="t"><b>수동 휠체어 · 이○○</b><small>1개월 · 방문 수령 · 10월 1일 희망</small></span>
-        <span class="d">10분 전</span>
-      </div>
-      <div class="r">
-        <span class="badge b-yellow">승인 대기</span>
-        <span class="t"><b>전동 침대 · 박○○</b><small>3개월 · 배송 · 설치 문의 있음</small></span>
-        <span class="d">1시간 전</span>
-      </div>
-      <div class="r">
-        <span class="badge b-mint">대여 중</span>
-        <span class="t"><b>보행 보조기 · 최○○</b><small>1개월 · 반납 예정 10월 20일</small></span>
-        <span class="d">어제</span>
-      </div>
-      <div class="r">
-        <span class="badge b-gray">반납 완료</span>
-        <span class="t"><b>수동 휠체어 · 정○○</b><small>점검 필요</small></span>
-        <span class="d">2일 전</span>
-      </div>
-    </div>
+      	<h2>최근 신청 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp">모두 보기</a></h2>
+      	<%if(recentList.isEmpty()){ %>
+      			<div class="empty">최근 대여 신청이 없습니다.</div>
+      	<%}else { 
+      			for(RentalBean rbean : recentList){
+      				String statusName = "";
+      				String statusClass = "badge";
+      				
+      				if ("REQUESTED".equals(rbean.getStatus())) {
+      			        statusName = "승인 대기";
+      			     	statusClass = "badge b-yellow";
+      			    } else if ("APPROVED".equals(rbean.getStatus())) {
+      			        statusName = "승인 완료";
+      			        statusClass = "badge b-mint";
+      			    } else if ("REJECTED".equals(rbean.getStatus())) {
+      			        statusName = "승인 거절";
+      			        statusClass = "badge b-danger";
+      			    } else if ("CANCELED".equals(rbean.getStatus())) {
+      			        statusName = "신청 취소";
+      			        statusClass = "badge b-gray";
+      			    } else if ("RENTED".equals(rbean.getStatus())) {
+      			        statusName = "대여 중";
+      			        statusClass = "badge b-yellow";
+      			    } else if ("OVERDUE".equals(rbean.getStatus())) {
+      			        statusName = "연체";
+      			        statusClass = "badge b-danger";
+      			    } else if ("RETURNED".equals(rbean.getStatus())) {
+      			        statusName = "반납 완료";
+      			        statusClass = "badge b-gray";
+      			    }
+      	%>
+      			<div class="r">
+        			<span class="<%=statusClass %>"><%=statusName%></span>
+					<span class="t">
+						<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
+            			<small>신청일 <%=rbean.getRegDate()%></small>
+        			</span>
+        			<a class="d" href="<%=request.getContextPath()%>/share/rentalManage.jsp">처리하기</a>
+    			</div>	
+      	<%
+      			}
+      		}      	
+      	%>
+     </div>
     
 	<div class="panel">
-		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURN">모두 보기</a></h2>
+		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURNED">모두 보기</a></h2>
 			<%if (rlist.isEmpty()) {%>
 					<div class="empty2">반납 예정인 대여가 없습니다.</div>
 			<%} else {
@@ -165,7 +187,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
     <h2>물품 현황</h2>
     <%
     for (ProductBean pbean : plist) {
-    	int[] itemCount = imgr.getItemCount(pbean.getProductNo());
+    	int[] itemCount = imgr.getItemStatusCount(pbean.getProductNo());
 
     	int total = itemCount[0];
     	int available = itemCount[1];

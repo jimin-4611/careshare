@@ -514,7 +514,7 @@ public class BoardMgr {
 	}
 	
 	/* ─────────────────────────────────────────────────────────────
-	   게시글 작성(write.jsp)
+	   게시글 작성(write.jsp) 쉐어② 담당
 	   ───────────────────────────────────────────────────────────── */
 	
 	/**
@@ -965,4 +965,412 @@ public class BoardMgr {
 		}
 		return result;
 	}
-}
+
+	/**
+	 * 수정할 게시글 조회
+	 * 게시글 번호와 작성자 ID가 모두 일치하는 경우에만 조회
+	 */
+	public BoardBean getMyBoard(int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    BoardBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select board_no, member_id, category, title, content, gu, status, pick_answer_no, hit, reg_date "
+	            + "from board where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setString(2, memberId);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setGu(rs.getString("gu"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setPickAnswerNo(rs.getInt("pick_answer_no"));
+	            bean.setHit(rs.getInt("hit"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 게시글 수정
+	 * 게시글 번호와 작성자 ID가 일치하는 경우에만 수정
+	 */
+	public void updateBoard(BoardBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "update board set category = ?, title = ?, content = ?, gu = ? where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getCategory());
+	        pstmt.setString(2, bean.getTitle());
+	        pstmt.setString(3, bean.getContent());
+	        pstmt.setString(4, bean.getGu());
+	        pstmt.setInt(5, bean.getBoardNo());
+	        pstmt.setString(6, bean.getMemberId());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 게시글에 등록된 태그 코드 조회
+	 */
+	public Vector<String> getBoardTagCodes(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<String> vlist = new Vector<String>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select tag_code from board_tag where board_no = ? order by 1";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            vlist.add(rs.getString("tag_code"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 게시글에 등록된 태그 연결 삭제
+	 */
+	public void deleteBoardTags(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+
+	        sql = "delete from board_tag where board_no = ?";
+
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 게시글 삭제
+	 * 실제 행을 삭제하지 않고 상태를 DELETED로 변경
+	 * 게시글 번호와 작성자 ID가 모두 일치해야 처리
+	 */
+	public void deleteBoard(int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "update board set status = 'DELETED' where board_no = ? and member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setString(2, memberId);
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 게시글에 등록된 사진 목록 조회
+	 */
+	public Vector<UploadFileBean> getBoardFiles(int boardNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<UploadFileBean> vlist = new Vector<UploadFileBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select file_no, use_kind, target_no, origin_name, saved_name, file_size, reg_date from upload_file "
+	            + "where use_kind = 'BOARD' and target_no = ? order by 1";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            UploadFileBean bean = new UploadFileBean();
+
+	            bean.setFileNo(rs.getInt("file_no"));
+	            bean.setUseKind(rs.getString("use_kind"));
+	            bean.setTargetNo(rs.getInt("target_no"));
+	            bean.setOriginName(rs.getString("origin_name"));
+	            bean.setSavedName(rs.getString("saved_name"));
+	            bean.setFileSize(rs.getInt("file_size"));
+	            bean.setRegDate(rs.getString("reg_date"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 게시글 사진 번호로 사진 정보 한 건 조회
+	 */
+	public UploadFileBean getBoardFile(int fileNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    UploadFileBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select file_no, use_kind, target_no, origin_name, saved_name, file_size, reg_date from upload_file "
+	            + "where file_no = ? and use_kind = 'BOARD'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, fileNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new UploadFileBean();
+
+	            bean.setFileNo(rs.getInt("file_no"));
+	            bean.setUseKind(rs.getString("use_kind"));
+	            bean.setTargetNo(rs.getInt("target_no"));
+	            bean.setOriginName(rs.getString("origin_name"));
+	            bean.setSavedName(rs.getString("saved_name"));
+	            bean.setFileSize(rs.getInt("file_size"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 본인 게시글에 등록된 사진 삭제
+	 */
+	public void deleteBoardFile(int fileNo, int boardNo, String memberId) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "delete from upload_file where file_no = ? and use_kind = 'BOARD' and target_no = ? and exists "
+	            + "(select 1 from board where board_no = ? and member_id = ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, fileNo);
+	        pstmt.setInt(2, boardNo);
+	        pstmt.setInt(3, boardNo);
+	        pstmt.setString(4, memberId);
+
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 기관에 등록된 질문 한 건 조회
+	 * 해당 기관에 들어온 QNA이며 숨김 상태가 아닌 경우에만 조회
+	 */
+	public BoardBean getAgencyQna(int boardNo, int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    BoardBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select board_no, member_id, category, title, content, status, reg_date, agency_no "
+	            + "from board "
+	            + "where board_no = ? and agency_no = ? and category = 'QNA' and status != 'HIDDEN'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setInt(2, agencyNo);
+
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	            bean.setAgencyNo(rs.getInt("agency_no"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+	
+	/**
+	 * 기관별 질문 전체 개수 조회
+	 */
+	public int countAgencyQna(int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int count = 0;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*) from board where category = 'QNA' and agency_no = ? and status != 'HIDDEN'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            count = rs.getInt(1);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 기관별 답변이 없는 질문 개수 조회
+	 */
+	public int countUnansweredAgencyQna(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from board b where b.category = 'QNA' and b.agency_no = ? and b.status != 'HIDDEN' "
+					+ "and not exists (select 1 from answer a where a.board_no = b.board_no)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				count = rs.getInt(1);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+	
+	/**
+	 * 기간별 질문 목록 페이징 조회
+	 */
+	public Vector<BoardBean> listAgencyQna(int agencyNo, int start, int cnt) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select board_no, member_id, category, title, content, status, reg_date, agency_no "
+		            + "from board "
+		            + "where category = 'QNA' and agency_no = ? and status != 'HIDDEN' "
+		            + "order by reg_date desc, board_no desc limit ?, ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        pstmt.setInt(2, start);
+	        pstmt.setInt(3, cnt);
+
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            BoardBean bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	            bean.setAgencyNo(rs.getInt("agency_no"));
+
+	            vlist.addElement(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+}

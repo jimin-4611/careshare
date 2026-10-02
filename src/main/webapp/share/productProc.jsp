@@ -56,6 +56,7 @@
 	/* 전달값 */
 	String productNoStr = multi.getParameter("product_no");
 	String category = multi.getParameter("category");
+	String targetType = multi.getParameter("target_type");
 	String itemName = multi.getParameter("item_name");
 	String maker = multi.getParameter("maker");
 	String modelName = multi.getParameter("model_name");
@@ -66,8 +67,17 @@
 
 	/* 서버 측 필수값 검사 */
 	if (category == null || category.trim().equals("")
+			|| targetType == null || targetType.trim().equals("")
 	        || itemName == null || itemName.trim().equals("")
 	        || rentFeeStr == null || rentFeeStr.trim().equals("")) {
+
+	    response.sendRedirect(request.getContextPath() + "/share/productForm.jsp");
+	    return;
+	}
+	
+	if (!"SENIOR".equals(targetType)
+	        && !"DISABLED".equals(targetType)
+	        && !"INFANT".equals(targetType)) {
 
 	    response.sendRedirect(request.getContextPath() + "/share/productForm.jsp");
 	    return;
@@ -109,6 +119,7 @@
 	bean.setProductNo(productNo);
 	bean.setAgencyNo(agencyNo);
 	bean.setCategory(category.trim());
+	bean.setTargetType(targetType);
 	bean.setItemName(itemName.trim());
 	bean.setMaker(maker != null ? maker.trim() : "");
 	bean.setModelName(modelName != null ? modelName.trim() : "");
