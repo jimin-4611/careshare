@@ -9,7 +9,8 @@ public class ProductBean {
 
 	private int productNo;		// 제품 번호
 	private int agencyNo;		// 보유 기관
-	private String category;		// SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품)
+	private String category;	// 품목 분류
+	private String targetType; // SENIOR(어르신 복지용구) / DISABLED(장애인 보조기기) / INFANT(영유아 용품)
 	private String itemName;		// 품목명. 물품 태그와 이름을 맞춘다
 	private String maker;		// 제조사
 	private String modelName;		// 모델명
@@ -63,4 +64,6 @@ public class ProductBean {
 	public void setAvailableCount(int availableCount) { this.availableCount = availableCount; }
 	public int getAgencyCount() { return agencyCount; }
 	public void setAgencyCount(int agencyCount) { this.agencyCount = agencyCount; }
+	public String getTargetType() {return targetType;}
+	public void setTargetType(String targetType) {this.targetType = targetType;}
 }

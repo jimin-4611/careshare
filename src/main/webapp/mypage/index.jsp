@@ -204,6 +204,19 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
           <input type="text" name="addr2" style="margin-top:8px"
                  value="<%= me.getAddr2() == null ? "" : me.getAddr2() %>">
         </div>
+        <%-- 등급 보유 여부 (MEM-05). 용품 찾기에서 급여 적용 기관을 먼저 보여 주는 데 쓴다 (SCH-04).
+             설계서가 "동의 시에만 저장" 이라고 해서 안내 문구를 같이 둔다 --%>
+        <div class="field" style="margin-top:14px">
+          <label>장기요양등급</label>
+          <label style="display:flex;align-items:center;gap:8px;font-weight:400;font-size:14px">
+            <input type="checkbox" name="care_grade_yn" value="Y"
+                   <%= "Y".equals(me.getCareGradeYn()) ? "checked" : "" %>>
+            장기요양등급을 받으셨습니다
+          </label>
+          <p style="margin:8px 0 0;font-size:12px;color:#8a9694">
+            표시해 두시면 용품을 찾으실 때 급여가 적용되는 기관을 먼저 보여 드립니다.
+            이 항목은 동의하신 경우에만 저장됩니다.</p>
+        </div>
         <button type="submit" class="btn btn-primary" style="margin-top:18px">저장</button>
       </form>
     </div>

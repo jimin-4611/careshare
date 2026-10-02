@@ -402,7 +402,4 @@ response.sendRedirect(
 	request.getContextPath() + "/share/search.jsp?rental=ok"
 );
 
-
-
 %>
-

@@ -83,7 +83,13 @@ INSERT INTO tag (tag_code, tag_name, tag_kind, target_type, keywords, use_yn, so
 ('I03', '목욕 관련',   'ITEM', NULL, NULL, 'Y', 103),
 ('I04', '침대 · 침구', 'ITEM', NULL, NULL, 'Y', 104),
 ('I05', '보행 보조',   'ITEM', NULL, NULL, 'Y', 105),
-('I06', '자세 유지',   'ITEM', NULL, NULL, 'Y', 106)
+('I06', '자세 유지',   'ITEM', NULL, NULL, 'Y', 106),
+-- 영유아 용품 (설계서 1.4 — 유축기 · 젖병소독기 · 카시트 · 아기 욕조 · 아기 체중계)
+('I07', '수유 · 이유', 'ITEM', NULL, NULL, 'Y', 107),
+('I08', '아기 이동',   'ITEM', NULL, NULL, 'Y', 108),
+('I09', '아기 위생',   'ITEM', NULL, NULL, 'Y', 109),
+-- 장애인 보조기기 (설계서 1.4). 이동식 경사로는 기존 '이동 보조' 에 넣는다
+('I10', '의사소통 · 학습 보조', 'ITEM', NULL, NULL, 'Y', 110)
 AS new
 ON DUPLICATE KEY UPDATE
   tag_name = new.tag_name, tag_kind = new.tag_kind,

@@ -1,43 +1,120 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="careshare.common.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+	}
+	static String enc(String v) {
+		try { return URLEncoder.encode(v, "UTF-8"); } catch (Exception e) { return ""; }
+	}
+%>
 <%
 /* 화면 18 · 게시글 목록   담당 : 케어 ②
    기능 : CMU-02, CMU-03, CMU-11, CMU-12 / 테이블 : board, board_tag, tag, answer, helpful
-   ── 수업 ch15 계층형 게시판의 목록과 같은 구조(번호·제목·글쓴이·날짜·조회).
-      다만 답글 들여쓰기는 상세 화면(19)의 answer 에서 한다. */
+   ── 수업 ch15 게시판 목록과 같은 구조(번호·제목·글쓴이·날짜·조회).
+      분류 · 태그(상황/물품) · 지역 · 정렬 · 검색(제목/내용/글쓴이/태그) 을 한 화면에서 건다.
+   ── 태그는 태그 코드(tag=S01)로 받는다. 커뮤니티 홈의 태그 링크와 같다.
+   ── 태그를 고르면 위쪽에 그 태그의 요약(글 수 · 활동 돌보미 · 열린 요청서 · 인기 물품)이 나온다 (CMU-12). */
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "게시글 목록");
 
-String cat  = request.getParameter("cat");
-String tag  = request.getParameter("tag");
+BoardMgr mgr = new BoardMgr();
+TagMgr tMgr = new TagMgr();
+
+/* 분류는 board_category 표에 있는 것만 쓴다 (화면에 글자를 박아 두지 않는다) */
+Vector<BoardCategoryBean> cats = mgr.getCategoryList();
+HashMap<String, String> catMap = mgr.getCategoryMap();
+
+String cat = request.getParameter("cat");
+if (cat != null && !catMap.containsKey(cat)) cat = null;
+
+/* 태그 코드는 글자·숫자·밑줄만 받고, 없는 코드면 뺀다 */
+String tag = request.getParameter("tag");
+TagBean tagBean = null;
+if (tag != null && tag.matches("[A-Za-z0-9_]+")) tagBean = tMgr.getTag(tag);
+if (tagBean == null) tag = null;
+
+String gu = request.getParameter("gu");
+String[] guOpt = { "해운대구","수영구","남구","동래구","연제구","부산진구","금정구","북구",
+                   "사상구","사하구","강서구","서구","중구","동구","영도구","기장군" };
+if (gu != null && !Arrays.asList(guOpt).contains(gu)) gu = null;
+
 String sort = request.getParameter("sort");
-if (sort == null) sort = "new";
+if (!"helpful".equals(sort) && !"hit".equals(sort) && !"noans".equals(sort)) sort = "new";
+
+String field = request.getParameter("field");
+if (!"title".equals(field) && !"content".equals(field) && !"writer".equals(field) && !"tag".equals(field)) field = "all";
+String keyword = request.getParameter("keyword");
+if (keyword != null) keyword = keyword.trim();
+if (keyword != null && keyword.length() > 50) keyword = keyword.substring(0, 50);
+if (keyword != null && keyword.length() == 0) keyword = null;
+
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
+final int PER = 10;
 
-/* TODO (케어 ②)
-   BoardMgr mgr = new BoardMgr();
-   Vector<BoardBean> list = mgr.listBoard(cat, tag, sort, keyword, nowPage);
-   int total = mgr.countBoard(cat, tag, keyword);
-   // 목록 쿼리에서 답변 수와 도움됐어요 수를 함께 가져온다(화면에서 다시 세지 않는다) */
+int total = mgr.countBoard(cat, tag, gu, sort, field, keyword);
+int totalPage = Math.max(1, (total + PER - 1) / PER);
+if (nowPage < 1) nowPage = 1;
+if (nowPage > totalPage) nowPage = totalPage;
+Vector<BoardBean> list = mgr.listBoard(cat, tag, gu, sort, field, keyword, (nowPage - 1) * PER, PER);
+
+/* 링크마다 붙일 조건. 정렬·쪽은 뺀 것(cond) / 태그까지 뺀 것(condNoTag) */
+String qCat   = (cat == null) ? "" : "&cat=" + enc(cat);
+String qTag   = (tag == null) ? "" : "&tag=" + enc(tag);
+String qGu    = (gu  == null) ? "" : "&gu=" + enc(gu);
+String qSrch  = (keyword == null) ? "" : "&field=" + field + "&keyword=" + enc(keyword);
+String cond      = qCat + qTag + qGu + qSrch;
+String condNoTag = qCat + qGu + qSrch;
+String condNoCat = qTag + qGu + qSrch;
+
+Vector<TagBean> sitTags  = tMgr.listTag("SITUATION");
+Vector<TagBean> itemTags = tMgr.listTag("ITEM");
+
+/* CMU-12 태그 요약 */
+int[] sum = null;
+Vector<String[]> prod = null;
+if (tag != null) {
+	sum  = mgr.getTagSummary(tag);
+	prod = mgr.listTagProduct(tag, 3);
+}
+boolean isSit = tagBean != null && "SITUATION".equals(tagBean.getTagKind());
+
+String myGu = (String) session.getAttribute("guKey");      // 로그인한 회원의 구 — "우리 동네" 버튼에 쓴다
 %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
 main{width:1100px;margin:0 auto;padding:30px 0 80px}
-.tg2{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
-.tg2 a{border:1px solid #dce9e5;background:#fff;border-radius:var(--r-pill);padding:8px 15px;
+.cats{display:flex;gap:8px;margin-bottom:12px}
+.cats a{padding:9px 18px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff;font-size:14px;color:#5b6b68;text-decoration:none}
+.cats a.on{background:var(--mint);border-color:var(--mint);color:#fff;font-weight:700}
+.tg2{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;align-items:center}
+.tg2 .k{font-size:12px;color:var(--sub);width:46px}
+.tg2 a{border:1px solid #dce9e5;background:#fff;border-radius:var(--r-pill);padding:7px 14px;
   font-size:13px;color:#5b6b68;text-decoration:none}
 .tg2 a.on{background:var(--mint-soft);border-color:var(--mint);color:var(--mint-dark);font-weight:700}
-.bar2{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.sum{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 22px;
+  margin:6px 0 18px;box-shadow:0 5px 18px rgba(35,66,61,.035);flex-wrap:wrap}
+.sum .it{flex:1;min-width:150px}
+.sum .it span{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+.sum .it b{font-size:20px;font-weight:800;color:#263b37}
+.sum .it small{font-size:12px;color:var(--sub);font-weight:400;margin-left:4px}
+.sum .it a{font-size:12px;color:var(--mint-dark);margin-left:8px}
+.bar2{display:flex;align-items:center;gap:12px;margin:16px 0 14px;flex-wrap:wrap}
 .bar2 .cnt{font-size:14px;color:var(--sub)}
 .bar2 .cnt b{color:var(--text);font-weight:800}
-.bar2 .tabs{margin-left:auto}
+.bar2 .tabs{margin-left:auto;margin-bottom:0}
 .bar2 .srch{display:flex;gap:8px}
 .bar2 .srch select{height:40px;width:96px}
 .bar2 .srch input{height:40px;width:190px;border:1px solid #dce9e5;border-radius:var(--r-sm);
   padding:0 13px;font-size:14px;outline:0}
+.loc{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.loc select{height:38px;width:130px}
 .tb{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 table.list .c{text-align:center;color:var(--sub);font-size:13px}
 table.list .ti a{color:inherit;text-decoration:none;font-weight:600}
@@ -53,41 +130,94 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">커뮤니티 &nbsp;›&nbsp;
-      <b><%= "QNA".equals(cat) ? "질문"
-           : "STORY".equals(cat)    ? "겪은 이야기"
-           : "INFO".equals(cat)     ? "정보"
-           : "REVIEW".equals(cat)   ? "물품 후기" : "전체 글" %></b></div>
-    <h1>게시글 목록</h1>
+      <b><%= cat != null ? h(catMap.get(cat)) : "전체 글" %></b></div>
+    <h1><%= tagBean != null ? "#" + h(tagBean.getTagName()) + " 글 모음" : "게시글 목록" %></h1>
     <p>같은 상황을 겪은 분들의 글을 찾아보세요.</p>
   </div>
 </section>
 
 <main>
+  <div class="cats">
+    <a class="<%= cat == null ? "on" : "" %>" href="?sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>">전체</a>
+<% for (BoardCategoryBean cb : cats) { %>
+    <a class="<%= cb.getCategory().equals(cat) ? "on" : "" %>" href="?cat=<%=enc(cb.getCategory())%>&sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>"><%=h(cb.getCatName())%></a>
+<% } %>
+  </div>
+
   <div class="tg2">
-    <a class="<%= tag==null?"on":"" %>" href="?cat=<%= cat==null?"":cat %>">전체</a>
-    <a class="<%= "1".equals(tag)?"on":"" %>" href="?tag=1">치매 초기</a>
-    <a class="<%= "2".equals(tag)?"on":"" %>" href="?tag=2">거동 불편</a>
-    <a class="<%= "3".equals(tag)?"on":"" %>" href="?tag=3">퇴원 후 회복기</a>
-    <a class="<%= "4".equals(tag)?"on":"" %>" href="?tag=4">재활 중</a>
-    <a class="<%= "5".equals(tag)?"on":"" %>" href="?tag=5">와상 상태</a>
-    <a class="<%= "6".equals(tag)?"on":"" %>" href="?tag=6">혼자 계심</a>
+    <span class="k">상황</span>
+    <a class="<%= tag == null ? "on" : "" %>" href="?sort=<%=sort%><%=condNoTag%>">전체</a>
+<% for (TagBean t : sitTags) { %>
+    <a class="<%= t.getTagCode().equals(tag) ? "on" : "" %>" href="?sort=<%=sort%><%=condNoTag%>&tag=<%=enc(t.getTagCode())%>"><%=h(t.getTagName())%></a>
+<% } %>
+  </div>
+<% if (itemTags.size() > 0) { %>
+  <div class="tg2">
+    <span class="k">물품</span>
+<%   for (TagBean t : itemTags) { %>
+    <a class="<%= t.getTagCode().equals(tag) ? "on" : "" %>" href="?sort=<%=sort%><%=condNoTag%>&tag=<%=enc(t.getTagCode())%>"><%=h(t.getTagName())%></a>
+<%   } %>
+  </div>
+<% } %>
+
+<% if (tagBean != null && sum != null) { %>
+  <div class="sum">
+    <div class="it"><span>이 태그가 붙은 글</span><b><%=sum[0]%></b><small>건</small></div>
+<%   if (isSit) { %>
+    <div class="it"><span>이 상황 경험이 있는 활동 돌보미</span><b><%=sum[1]%></b><small>명</small>
+      <% if (sum[1] > 0) { %><a href="<%=request.getContextPath()%>/care/caregiverList.jsp?exp=<%=enc(tag)%>">보기</a><% } %></div>
+    <div class="it"><span>지금 모집 중인 요청서</span><b><%=sum[2]%></b><small>건</small>
+      <% if (sum[2] > 0) { %><a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=<%=enc(tag)%>">보기</a><% } %></div>
+<%   } %>
+    <div class="it"><span>이 태그의 인기 물품 · 대여 가능</span>
+<%   if (prod == null || prod.size() == 0) { %>
+      <small style="margin-left:0">아직 인증 후기가 없습니다</small>
+<%   } else { for (String[] pr : prod) { %>
+      <div style="font-size:14px;font-weight:700;margin-top:3px"><%=h(pr[0])%><small>후기 <%=pr[1]%> · 대여 가능 <%=pr[2]%>대</small></div>
+<%   } } %>
+    </div>
+  </div>
+<% } %>
+
+  <div class="loc">
+    <form method="get" style="display:flex;gap:8px;align-items:center;margin:0">
+      <input type="hidden" name="sort" value="<%=sort%>">
+<% if (cat != null) { %><input type="hidden" name="cat" value="<%=h(cat)%>"><% } %>
+<% if (tag != null) { %><input type="hidden" name="tag" value="<%=h(tag)%>"><% } %>
+<% if (keyword != null) { %><input type="hidden" name="field" value="<%=field%>"><input type="hidden" name="keyword" value="<%=h(keyword)%>"><% } %>
+      <select name="gu" onchange="this.form.submit()">
+        <option value="">부산 전체</option>
+<% for (String g : guOpt) { %>
+        <option <%= g.equals(gu) ? "selected" : "" %>><%=g%></option>
+<% } %>
+      </select>
+<% if (myGu != null && !"".equals(myGu) && !myGu.equals(gu)) { %>
+      <a class="btn btn-ghost btn-sm" href="?sort=<%=sort%><%=qCat%><%=qTag%>&gu=<%=enc(myGu)%>">우리 동네(<%=h(myGu)%>)만 보기</a>
+<% } %>
+    </form>
   </div>
 
   <div class="bar2">
-    <span class="cnt">모두 <b>142</b>건</span>
+    <span class="cnt">모두 <b><%=total%></b>건</span>
     <div class="tabs">
-      <a class="<%= "new".equals(sort)?"on":"" %>"     href="?sort=new">최신 순</a>
-      <a class="<%= "helpful".equals(sort)?"on":"" %>" href="?sort=helpful">도움됨 순</a>
-      <a class="<%= "hit".equals(sort)?"on":"" %>"     href="?sort=hit">조회 순</a>
-      <a class="<%= "noans".equals(sort)?"on":"" %>"   href="?sort=noans">답변 없는 글</a>
+      <a class="<%= "new".equals(sort)?"on":"" %>"     href="?sort=new<%=cond%>">최신 순</a>
+      <a class="<%= "helpful".equals(sort)?"on":"" %>" href="?sort=helpful<%=cond%>">도움됨 순</a>
+      <a class="<%= "hit".equals(sort)?"on":"" %>"     href="?sort=hit<%=cond%>">조회 순</a>
+      <a class="<%= "noans".equals(sort)?"on":"" %>"   href="?sort=noans<%=cond%>">답변 없는 글</a>
     </div>
     <form class="srch" method="get">
+      <input type="hidden" name="sort" value="<%=sort%>">
+<% if (cat != null) { %><input type="hidden" name="cat" value="<%=h(cat)%>"><% } %>
+<% if (tag != null) { %><input type="hidden" name="tag" value="<%=h(tag)%>"><% } %>
+<% if (gu != null) { %><input type="hidden" name="gu" value="<%=h(gu)%>"><% } %>
       <select name="field">
-        <option value="title">제목</option>
-        <option value="content">내용</option>
-        <option value="writer">글쓴이</option>
+        <option value="all"     <%= "all".equals(field) ? "selected" : "" %>>제목+내용</option>
+        <option value="title"   <%= "title".equals(field) ? "selected" : "" %>>제목</option>
+        <option value="content" <%= "content".equals(field) ? "selected" : "" %>>내용</option>
+        <option value="writer"  <%= "writer".equals(field) ? "selected" : "" %>>글쓴이</option>
+        <option value="tag"     <%= "tag".equals(field) ? "selected" : "" %>>태그</option>
       </select>
-      <input type="text" name="keyword" placeholder="검색어">
+      <input type="text" name="keyword" maxlength="50" placeholder="검색어" value="<%= keyword == null ? "" : h(keyword) %>">
       <button type="submit" class="btn btn-ghost">찾기</button>
     </form>
   </div>
@@ -105,82 +235,49 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
         </tr>
       </thead>
       <tbody>
-      <%-- TODO : for (BoardBean b : list) { ... } --%>
+<% if (list.size() == 0) { %>
+      <tr><td colspan="6" class="c" style="padding:46px 0">조건에 맞는 글이 없습니다.</td></tr>
+<% } %>
+<%
+for (BoardBean b : list) {
+  String catName = catMap.get(b.getCategory()) == null ? b.getCategory() : catMap.get(b.getCategory());
+  boolean qna = "QNA".equals(b.getCategory());
+  int replyCnt = qna ? b.getAnswerCount() : b.getCommentCount();
+  String day = (b.getRegDate() == null || b.getRegDate().length() < 10) ? "" : b.getRegDate().substring(5, 10);
+  String state = "";
+  if (qna) state = (b.getPickAnswerNo() > 0 || "SOLVED".equals(b.getStatus())) ? " · 해결됨" : (b.getAnswerCount() == 0 ? " · 답변 기다리는 중" : "");
+%>
       <tr>
-        <td class="c">229</td>
+        <td class="c"><%= "PINNED".equals(b.getStatus()) ? "공지" : String.valueOf(b.getBoardNo()) %></td>
         <td class="ti">
-          <span class="tgs"><span>퇴원 후 회복기</span><span>재활 중</span></span>
-          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=229">퇴원하시고 집에서 재활을 하는데 방문 재활이 되나요?</a>
-          <span class="cat2">질문 · 답변 기다리는 중</span>
+<%   if (b.getTagNames() != null && b.getTagNames().length() > 0) { String[] tn = b.getTagNames().split(","); %>
+          <span class="tgs"><% for (int k = 0; k < tn.length && k < 3; k++) { %><span><%=h(tn[k])%></span><% } %></span>
+<%   } %>
+          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%=b.getBoardNo()%>"><%=h(b.getTitle())%></a>
+<%   if (replyCnt > 0) { %><span class="ans">[<%=replyCnt%>]</span><% } %>
+          <span class="cat2"><%=h(catName)%><%=state%></span>
         </td>
-        <td class="c">한○○</td>
-        <td class="c">09-23</td>
-        <td class="c">14</td>
-        <td class="c">0</td>
+        <td class="c"><%=h(b.getWriterName())%></td>
+        <td class="c"><%=day%></td>
+        <td class="c"><%=b.getHit()%></td>
+        <td class="c"><%=b.getHelpfulCount()%></td>
       </tr>
-      <tr>
-        <td class="c">228</td>
-        <td class="ti">
-          <span class="tgs"><span>치매 초기</span></span>
-          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=228">같은 말씀을 계속 하실 때 어떻게 받아 드리나요</a>
-          <span class="ans">[7]</span>
-          <span class="cat2">겪은 이야기</span>
-        </td>
-        <td class="c">김○○ 돌보미</td>
-        <td class="c">09-22</td>
-        <td class="c">186</td>
-        <td class="c">23</td>
-      </tr>
-      <tr>
-        <td class="c">227</td>
-        <td class="ti">
-          <span class="tgs"><span>와상 상태</span></span>
-          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=227">야간에만 돌봐 주실 분을 구할 수 있을까요</a>
-          <span class="cat2">질문 · 답변 기다리는 중</span>
-        </td>
-        <td class="c">조○○</td>
-        <td class="c">09-22</td>
-        <td class="c">47</td>
-        <td class="c">1</td>
-      </tr>
-      <tr>
-        <td class="c">226</td>
-        <td class="ti">
-          <span class="tgs"><span>거동 불편</span></span>
-          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=226">휠체어 빌릴 때 폭을 꼭 재 보세요 (현관에 안 들어갔습니다)</a>
-          <span class="ans">[12]</span>
-          <span class="cat2">물품 후기</span>
-        </td>
-        <td class="c">박○○</td>
-        <td class="c">09-21</td>
-        <td class="c">412</td>
-        <td class="c">35</td>
-      </tr>
-      <tr>
-        <td class="c">225</td>
-        <td class="ti">
-          <a href="<%=request.getContextPath()%>/community/read.jsp?board_no=225">부산시 노인맞춤돌봄서비스 신청 방법 정리</a>
-          <span class="ans">[5]</span>
-          <span class="cat2">정보</span>
-        </td>
-        <td class="c">최○○ 돌보미</td>
-        <td class="c">09-20</td>
-        <td class="c">298</td>
-        <td class="c">29</td>
-      </tr>
+<% } %>
       </tbody>
     </table>
   </div>
-
   <div class="wb">
-    <a class="btn btn-primary" href="<%=request.getContextPath()%>/community/write.jsp?cat=<%= cat==null?"":cat %>">글 쓰기</a>
+    <a class="btn btn-primary" href="<%=request.getContextPath()%>/community/write.jsp<%= cat == null ? "" : "?cat=" + enc(cat) %>">글 쓰기</a>
   </div>
 
+<% if (list.size() > 0) { %>
   <div class="pager">
-    <a href="?nowPage=<%= nowPage>1?nowPage-1:1 %>">이전</a>
-    <a class="on" href="?nowPage=1">1</a><a href="?nowPage=2">2</a><a href="?nowPage=3">3</a>
-    <a href="?nowPage=<%= nowPage+1 %>">다음</a>
+<%   int from = Math.max(1, nowPage - 4), to = Math.min(totalPage, from + 9);
+     if (nowPage > 1) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage - 1%>">이전</a><% }
+     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="?sort=<%=sort%><%=cond%>&nowPage=<%=p%>"><%=p%></a><% }
+     if (nowPage < totalPage) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage + 1%>">다음</a><% } %>
   </div>
+<% } %>
 </main>
 
 <%@ include file="/inc/bottom.jsp" %>

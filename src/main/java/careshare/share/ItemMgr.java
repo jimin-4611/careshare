@@ -15,6 +15,7 @@ public class ItemMgr {
 		pool = DBConnectionMgr.getInstance();
 	}
 	
+	///// 쉐어② 담당 ///////////////////////////////////////////////////
 	/**
 	 * 실물 번호로 개별 실물 정보를 조회한다.
 	 */
@@ -110,6 +111,43 @@ public class ItemMgr {
 	        if (rs.next()) {
 	            count[0] = rs.getInt(1);
 	            count[1] = rs.getInt(2);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return count;
+	}
+	
+	/**
+	 * 제품의 실물 상태별 수량을 조회
+	 * 전체, 대여 가능, 대여 중, 점검·수리 수량 순으로 반환
+	 */
+	public int[] getItemStatusCount(int productNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    int[] count = new int[4];
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select count(*), "
+	            + "sum(case when status = 'AVAILABLE' then 1 else 0 end), "
+	            + "sum(case when status = 'RENTED' then 1 else 0 end), "
+	            + "sum(case when status in ('CHECKING', 'REPAIR') then 1 else 0 end) "
+	            + "from item where product_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            count[0] = rs.getInt(1);
+	            count[1] = rs.getInt(2);
+	            count[2] = rs.getInt(3);
+	            count[3] = rs.getInt(4);
 	        }
 
 	    } catch (Exception e) {

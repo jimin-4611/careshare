@@ -221,6 +221,55 @@ public class CaregiverMgr {
 		return src;
 	}
 
+	/**
+	 * 돌보미 승인·반려 (ADM-02) — 관리자 화면(쉐어 ①)이 부른다.
+	 * status : APPROVED / REJECTED. 반려에는 사유가 있어야 한다.
+	 * 처음 등록·재신청으로 승인 대기(PENDING)인 행만 바뀐다. 바뀌면 그 돌보미에게 알림을 만들고,
+	 * 추천 결과가 달라지므로 관련 요청서의 추천을 다시 계산한다 (5장 "추천 다시 계산").
+	 */
+	public void updateApprove(String memberId, String status, String rejectReason) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) return;
+		if ("REJECTED".equals(status) && (rejectReason == null || "".equals(rejectReason.trim()))) return;
+
+		int changed = 0;
+		try {
+			con = pool.getConnection();
+			sql = "update caregiver set approve_status = ?, reject_reason = ?"
+			    + " where member_id = ? and approve_status = 'PENDING'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			pstmt.setString(2, "REJECTED".equals(status) ? rejectReason.trim() : null);
+			pstmt.setString(3, memberId);
+			changed = pstmt.executeUpdate();
+			pstmt.close();
+
+			if (changed > 0) {
+				sql = "insert into alarm (member_id, alarm_kind, content, link_url, read_yn, reg_date)"
+				    + " values (?, 'MATCH', ?, '/care/caregiverMypage.jsp', 'N', now())";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, memberId);
+				pstmt.setString(2, "APPROVED".equals(status)
+				    ? "돌보미 등록이 승인되었습니다. 이제 추천과 검색에 나옵니다."
+				    : "돌보미 등록이 반려되었습니다. 사유 : " + rejectReason.trim());
+				pstmt.executeUpdate();
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+
+		if (changed > 0) {
+			RecommendMgr rec = new RecommendMgr();
+			Vector<Integer> nos = listRecalcRequestNo(memberId);
+			for (int i = 0; i < nos.size(); i++) rec.makeRecommend(nos.get(i).intValue());
+		}
+	}
+
 	/** 프로필을 고칠 때 새로 올린 파일만 upload_file 에 더한다 (CGV-03) */
 	public void insertUploadFiles(String memberId, Vector<UploadFileBean> fileList) {
 		Connection con = null;
@@ -734,7 +783,7 @@ public class CaregiverMgr {
 	   ═══════════════════════════════════════════════════════════════ */
 
 	/** 검색 조건 where 절. 값은 params 에 순서대로 담고, 요일 번호는 0~6 만 걸러서 숫자로 붙인다 */
-	private String whereSearch(String region, String[] targets, String[] tasks, String[] days, java.util.List<String> params) {
+	private String whereSearch(String region, String[] targets, String[] tasks, String[] days, String exp, java.util.List<String> params) {
 		String w = " from caregiver c join member m on m.member_id = c.member_id"
 		         + " where c.approve_status = 'APPROVED' and c.active_yn = 'Y'"
 		         + "   and m.status = 'ACTIVE' and m.match_grade != 'LIMITED'";
@@ -745,6 +794,11 @@ public class CaregiverMgr {
 		}
 		w += whereIn("TARGET", targets, params);
 		w += whereIn("TASK", tasks, params);
+		if (exp != null && !"".equals(exp)) {                        // 경험 상황 태그 (EXP 는 tag_code 로 저장돼 있다)
+			w += " and exists (select 1 from caregiver_option o where o.member_id = c.member_id"
+			   + "              and o.kind = 'EXP' and o.tag_code = ?)";
+			params.add(exp);
+		}
 		if (days != null && days.length > 0) {
 			String or = "";
 			for (int i = 0; i < days.length; i++) {
@@ -770,7 +824,7 @@ public class CaregiverMgr {
 	}
 
 	/** 검색된 돌보미 수 */
-	public int countList(String region, String[] targets, String[] tasks, String[] days) {
+	public int countList(String region, String[] targets, String[] tasks, String[] days, String exp) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -780,7 +834,7 @@ public class CaregiverMgr {
 		try {
 			con = pool.getConnection();
 			java.util.List<String> params = new java.util.ArrayList<String>();
-			sql = "select count(*)" + whereSearch(region, targets, tasks, days, params);
+			sql = "select count(*)" + whereSearch(region, targets, tasks, days, exp, params);
 			pstmt = con.prepareStatement(sql);
 			for (int i = 0; i < params.size(); i++) pstmt.setString(i + 1, params.get(i));
 			rs = pstmt.executeQuery();
@@ -797,7 +851,7 @@ public class CaregiverMgr {
 	 * 검색된 돌보미 한 쪽. sort : rating(평점 순) / career(경력 순) / pay(금액 낮은 순)
 	 * 금액을 적지 않은 돌보미(협의)는 금액 순에서 맨 뒤로 보낸다.
 	 */
-	public Vector<CaregiverBean> listSearch(String region, String[] targets, String[] tasks, String[] days,
+	public Vector<CaregiverBean> listSearch(String region, String[] targets, String[] tasks, String[] days, String exp,
 	                                        String sort, int start, int cnt) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -811,7 +865,7 @@ public class CaregiverMgr {
 			sql = "select c.member_id, c.gender, c.age_range, c.career_year, c.career_text, c.day_bit,"
 			    + "       c.start_time, c.end_time, c.pay, c.avg_rating, c.review_count, c.match_done_count,"
 			    + "       c.reg_date, (c.pay = 0) as no_pay"
-			    + whereSearch(region, targets, tasks, days, params);
+			    + whereSearch(region, targets, tasks, days, exp, params);
 			if ("career".equals(sort))    sql += " order by 4 desc, 10 desc, 12 desc";
 			else if ("pay".equals(sort))  sql += " order by 14, 9, 10 desc";
 			else                          sql += " order by 10 desc, 11 desc, 12 desc";
