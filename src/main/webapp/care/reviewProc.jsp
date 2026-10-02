@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="careshare.care.CareLinkBean" %>
 <%@ page import="careshare.care.CareRequestBean" %>
 <%@ page import="careshare.care.MatchMgr" %>
 <%
@@ -27,6 +28,12 @@ try { rating = Integer.parseInt(request.getParameter("rating")); } catch (Except
 String review = request.getParameter("review");
 
 MatchMgr mgr = new MatchMgr();
+int givenLink = 0;
+try { givenLink = Integer.parseInt(request.getParameter("link_no")); } catch (Exception e) {}
+if (requestNo == 0 && givenLink > 0 && mgr.isMember(givenLink, idKey)) {       // 매칭 상세는 연결 번호만 보낸다
+	CareLinkBean lk = mgr.getLink(givenLink);
+	if (lk != null) requestNo = lk.getRequestNo();
+}
 int linkNo = (requestNo == 0) ? 0 : mgr.getMatchLinkNo(requestNo, idKey);     // 당사자인지도 함께 확인된다
 if (linkNo == 0) {
 	response.sendRedirect(ctx + "/care/home.jsp");
