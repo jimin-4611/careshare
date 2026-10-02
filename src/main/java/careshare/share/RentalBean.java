@@ -27,8 +27,12 @@ public class RentalBean {
 	private String checkResult;		// 점검 결과 — NORMAL / REPAIR / DISCARD
 	private String checkMemo;		// 점검 비고
 	private String regDate;		// 신청 일시
-
 	
+	//(10월 2일 추가)
+	private String getType;      // 수령 방식 VISIT / DELIVERY
+	private String recvName;     // 배송 수령인 이름
+	private String recvPhone;    // 배송 수령인 연락처
+	private String recvAddr;     // 배송 주소
 	
 	/* ── 아래는 rental 테이블의 컬럼이 아니다.
 	      마이페이지(화면 22) 대여 내역에서 물품·기관 이름을 함께 보여 주려고
@@ -90,4 +94,14 @@ public class RentalBean {
 	public void setReviewCount(int reviewCount) { this.reviewCount = reviewCount; }
 	public int getProductNo() { return productNo; }
 	public void setProductNo(int productNo) { this.productNo = productNo; }
+	
+	// 10월 2일 추가
+	public String getGetType() {return getType;}
+	public void setGetType(String getType) {this.getType = getType;}
+	public String getRecvName() {return recvName;}
+	public void setRecvName(String recvName) {this.recvName = recvName;}
+	public String getRecvPhone() {return recvPhone;}
+	public void setRecvPhone(String recvPhone) {this.recvPhone = recvPhone;}
+	public String getRecvAddr() {return recvAddr;}
+	public void setRecvAddr(String recvAddr) {this.recvAddr = recvAddr;}
 }

@@ -196,9 +196,15 @@ String startDate = request.getParameter("start_date");
 
 String getType = request.getParameter("get_type");
 
+//(10월 2일 추가 recv 써야함)
+String recvName = request.getParameter("recv_name");
+String recvPhone = request.getParameter("recv_phone");
+String recvAddr = request.getParameter("recv_addr");
+
 String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
 String userPhone = request.getParameter("user_phone");
+
 
 String visitDate = request.getParameter("visit_date");
 String visitTime = request.getParameter("visit_time");
@@ -212,6 +218,11 @@ if (gradeAgreeYn == null) {
 	gradeAgreeYn = "N";
 }
 
+/* 테스트용으로 잠시 넣음 */
+System.out.println("productNo = " + productNo);
+System.out.println("periodDays = " + periodDays);
+System.out.println("startDate = " + startDate);
+System.out.println("getType = " + getType);
 
 /* 3. 기본값 검증 */
 if (productNo <= 0 ||
@@ -243,13 +254,14 @@ try {
 }
 
 
-/* 5. 기관 방문일 경우 방문 정보 검증 */
+/* 5. 기관 방문일 경우 방문 정보 검증 */ /* 5번 수정(10월 2일 수정) */
 String visitDatetime = null;
 
 if ("VISIT".equals(getType)) {
 
 	if (userName == null || userName.trim().equals("") ||
 		userPhone == null || userPhone.trim().equals("") ||
+		userRelation == null || userRelation.equals("") || /*10월 2일 1줄 추가   */
 		visitDate == null || visitDate.equals("") ||
 		visitTime == null || visitTime.equals("")) {
 
@@ -261,6 +273,28 @@ if ("VISIT".equals(getType)) {
 	}
 
 	visitDatetime = visitDate + " " + visitTime + ":00";
+
+	/* 10월 2일 수정 272부터 292까지 통째로 복사하면 될듯 */
+} else if ("DELIVERY".equals(getType)) {
+
+    if (recvName == null || recvName.trim().equals("") ||
+        recvPhone == null || recvPhone.trim().equals("") ||
+        recvAddr == null || recvAddr.trim().equals("")) {
+
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/rentalForm.jsp?product_no=" + productNo + "&error=delivery"
+        );
+        return;
+    }
+
+} else {
+
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
+	);
+	return;
 }
 
 
@@ -269,7 +303,7 @@ ItemMgr itemMgr = new ItemMgr();
 ProductBean product = itemMgr.getProduct(productNo);
 
 if (product == null) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp?rental=ok"); /*10월 2일 수정  */
 	return;
 }
 
@@ -352,6 +386,12 @@ bean.setUserPhone(userPhone);
 bean.setGradeAgreeYn(gradeAgreeYn);
 bean.setRequestMemo(requestMemo);
 
+/* 10월 2일 추가 */
+bean.setGetType(getType);
+bean.setRecvName(recvName);
+bean.setRecvPhone(recvPhone);
+bean.setRecvAddr(recvAddr);
+
 
 /* 11. DB 저장 */
 mgr.insertRental(bean);
@@ -361,4 +401,5 @@ mgr.insertRental(bean);
 response.sendRedirect(
 	request.getContextPath() + "/share/search.jsp?rental=ok"
 );
+
 %>
