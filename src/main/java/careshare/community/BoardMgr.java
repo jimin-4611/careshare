@@ -1567,4 +1567,5 @@ public class BoardMgr {
 	    }
 	    return bean;
 	}
+
 }

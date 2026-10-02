@@ -118,10 +118,6 @@ boolean canPick = session.getAttribute("idKey") != null
       </p>
     <% } %>
 
-    <% if ("REVIEW".equals(board.getCategory())) { %>
-      <p><span class="badge b-yellow">만족도 <%=board.getSatisfaction()%>점</span></p>
-    <% } %>
-
     <div style="white-space:pre-wrap;"><%=board.getContent()%></div>
     <%-- 게시글 첨부 이미지 출력 (10월 2일 추가) --%>
     <% if (hasBoardFile) { %>
@@ -129,7 +125,8 @@ boolean canPick = session.getAttribute("idKey") != null
         <% for (int i = 0; i < boardFileList.size(); i++) {
              UploadFileBean boardFile = boardFileList.get(i);
              if (boardFile != null && boardFile.getFileNo() > 0) { %>
-          <img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=boardFile.getFileNo()%>" alt="게시글 첨부 이미지">
+          <%-- 게시글 첨부 이미지 표시 크기 조정 (10월 2일 추가) --%>
+          <img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=boardFile.getFileNo()%>" alt="게시글 첨부 이미지" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;">
         <%   }
            } %>
       </div>
@@ -142,6 +139,8 @@ boolean canPick = session.getAttribute("idKey") != null
       <span class="badge b-gray">도움됐어요 <%=boardHelpfulCount%></span>
       <% if (helpfulMemberId == null) { %>
         <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
+      <% } else if (board.getMemberId().equals(helpfulMemberId)) { %>
+        <%-- 작성자 본인에게는 게시글 도움됐어요 버튼 미표시 (10월 2일 추가) --%>
       <% } else if (boardHelpful) { %>
         <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
       <% } else { %>
@@ -215,20 +214,31 @@ boolean canPick = session.getAttribute("idKey") != null
 		  <% int answerHelpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
 		     boolean answerHelpful = helpfulMemberId != null
 					 && mgr.isHelpful("ANSWER", answer.getAnswerNo(), helpfulMemberId); %>
-		  <%-- 답변 도움됐어요 등록 연결 (10월 2일 추가) --%>
-		  <form method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
-		    <input type="hidden" name="target_kind" value="ANSWER">
-		    <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
-		    <input type="hidden" name="board_no" value="<%=boardNo%>">
-		    <span class="badge b-gray">도움됐어요 <%=answerHelpfulCount%></span>
-		    <% if (helpfulMemberId == null) { %>
-		      <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
-		    <% } else if (answerHelpful) { %>
-		      <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
-		    <% } else { %>
-		      <button type="submit" class="btn btn-ghost btn-sm">도움됐어요</button>
+		  <%-- 답변 도움됐어요와 채택 버튼 한 줄 정렬 (10월 2일 추가) --%>
+		  <div class="submit-bar">
+		    <form method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+		      <input type="hidden" name="target_kind" value="ANSWER">
+		      <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
+		      <input type="hidden" name="board_no" value="<%=boardNo%>">
+		      <span class="badge b-gray">도움됐어요 <%=answerHelpfulCount%></span>
+		      <% if (helpfulMemberId == null) { %>
+		        <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
+		      <% } else if (answerHelpful) { %>
+		        <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
+		      <% } else { %>
+		        <button type="submit" class="btn btn-ghost btn-sm">도움됐어요</button>
+		      <% } %>
+		    </form>
+
+		    <% if (canPick) { %>
+		      <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
+		        <input type="hidden" name="act" value="pick">
+		        <input type="hidden" name="board_no" value="<%=boardNo%>">
+		        <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
+		        <button type="submit" class="btn btn-ghost btn-sm">이 답변 채택</button>
+		      </form>
 		    <% } %>
-		  </form>
+		  </div>
 
 		  <% Vector<CommentBean> answerCommentList = mgr.getCommentList("ANSWER", answer.getAnswerNo()); %>
 		  <% for (int j = 0; j < answerCommentList.size(); j++) {
@@ -262,15 +272,6 @@ boolean canPick = session.getAttribute("idKey") != null
 		  <% } else if (session.getAttribute("idKey") == null) { %>
 		    <%-- 비로그인 답변 댓글 작성 안내와 로그인 연결 (10월 2일 추가) --%>
 		    <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=commentLoginUrl%>">로그인</a>해 주세요.</div>
-		  <% } %>
-
-		  <% if (canPick) { %>
-		    <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-		      <input type="hidden" name="act" value="pick">
-		      <input type="hidden" name="board_no" value="<%=boardNo%>">
-		      <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
-		      <button type="submit" class="btn btn-ghost btn-sm">이 답변 채택</button>
-		    </form>
 		  <% } %>
         </div>
       <% } %>

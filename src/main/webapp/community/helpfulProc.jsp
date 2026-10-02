@@ -35,6 +35,11 @@ if ("BOARD".equals(targetKind)) {
 		return;
 	}
 	boardNo = board.getBoardNo();
+	// 게시글 작성자의 자기 글 도움됐어요 등록 차단 (10월 2일 추가)
+	if (idKey.equals(board.getMemberId())) {
+		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
+		return;
+	}
 } else {
 	AnswerBean answer = new AnswerMgr().getAnswer(targetNo);
 	if (answer == null) {
