@@ -195,7 +195,6 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   </div>
 
   <div class="field" style="margin-top:14px">
-    <label>받을 주소<span class="req">*</span></label>
     <div class="field">
     <label>배송 주소<span class="req">*</span></label>
 
