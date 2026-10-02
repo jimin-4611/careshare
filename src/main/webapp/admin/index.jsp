@@ -1,11 +1,14 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="careshare.care.*" %>
+<%@ page import="careshare.community.*" %>
+<%@ page import="careshare.share.*" %>
 <%
 /* 화면 24 · 관리자   담당 : 쉐어 ①
    기능 : ADM-01 ~ ADM-08, TRS-01 ~ TRS-04 / 테이블 : member, agency, report, tag, board
    ── 관리자만 들어올 수 있다. 세션 검사를 화면 맨 위에서 한다.
-   ── 관리자가 하는 일 : 기관 승인 · 신고 처리 · 상황 태그 관리 · 회원 관리 */
+   ── 관리자가 하는 일 : 기관/돌보미 승인 · 신고 처리 · 태그/회원 관리 · 상태 일괄 갱신 */
 request.setAttribute("menu",  "admin");
 request.setAttribute("title", "관리자");
 if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
@@ -14,12 +17,24 @@ if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
 }
 String tab = request.getParameter("tab");
 if (tab == null) tab = "agency";
+
 /* TODO (쉐어 ①)
    AdminMgr mgr = new AdminMgr();
    Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
    Vector<ReportBean> reports    = mgr.listReport("WAIT");
    Vector<TagBean>    tags       = mgr.listTag(null);
    Vector<MemberBean> members    = mgr.listMember(keyword, page); */
+%>
+
+<%
+AdminMgr mgr = new AdminMgr();
+
+Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
+Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING");
+Vector<MemberBean> members = mgr.listMember();
+Vector<ReportBean> waitReport = mgr.listReport();
+Vector<TagBean> tags = new TagMgr().listAllTag();
+CaregiverMgr caregiverMgr = new CaregiverMgr();
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -60,21 +75,77 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
 <main>
   <div class="kpi">
-    <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm">3<small>곳</small></div></div>
-    <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm">5<small>건</small></div></div>
+    <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=waitAgency.size()%><small>곳</small></div></div>
+    <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=waitReport.size()%><small>건</small></div></div>
     <div class="k"><div class="lb">전체 회원</div><div class="nm">1,248<small>명</small></div></div>
     <div class="k"><div class="lb">진행 중 매칭</div><div class="nm">86<small>건</small></div></div>
     <div class="k"><div class="lb">대여 중 물품</div><div class="nm">134<small>대</small></div></div>
   </div>
 
   <div class="tabs" style="margin-bottom:16px">
-    <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b>3</b></a>
-    <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b>5</b></a>
+    <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=waitAgency.size()%></b></a>
+    <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=waitCaregiver.size()%></b></a>
+    <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b><%=waitReport.size()%></b></a>
     <a class="<%= "tag".equals(tab)?"on":"" %>"    href="?tab=tag">상황 태그</a>
     <a class="<%= "member".equals(tab)?"on":"" %>" href="?tab=member">회원 관리</a>
+    <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
   </div>
 
-  <% if ("report".equals(tab)) { %>
+  <% if ("caregiver".equals(tab)) { %>
+  <div class="tb">
+    <table class="list">
+      <thead><tr>
+        <th style="width:110px">아이디</th><th style="width:70px">성별</th><th style="width:90px">연령대</th>
+        <th style="width:80px">경력</th><th>활동 가능 시간</th><th style="width:110px">자격증</th>
+        <th style="width:150px">신청일</th><th style="width:300px">관리</th>
+      </tr></thead>
+      <tbody>
+      <% if (waitCaregiver.size() == 0) { %>
+      <tr>
+        <td colspan="8" class="empty">승인 대기 중인 돌보미가 없습니다.</td>
+      </tr>
+      <% } else {
+           for (int i = 0; i < waitCaregiver.size(); i++) {
+             CaregiverBean bean = waitCaregiver.get(i);
+             String certName = caregiverMgr.getSavedName(bean.getMemberId(), "CERT");
+             String certUrl = null;
+             if (certName != null) {
+               try { certUrl = java.net.URLEncoder.encode(certName, "UTF-8"); } catch (Exception e2) {}
+             }
+      %>
+      <tr>
+        <td class="nm3"><%=bean.getMemberId()%></td>
+        <td><%= "M".equals(bean.getGender()) ? "남" : "F".equals(bean.getGender()) ? "여" : "-" %></td>
+        <td><%=bean.getAgeRange()%></td>
+        <td><%=bean.getCareerYear()%>년</td>
+        <td><%=bean.getStartTime()%> ~ <%=bean.getEndTime()%></td>
+        <td>
+        <% if (certUrl == null) { %>
+          <span class="badge b-gray">자격증 없음</span>
+        <% } else { %>
+          <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener"
+             href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=certUrl%>">자격증 보기</a>
+        <% } %>
+        </td>
+        <td><%=bean.getRegDate()%></td>
+        <td>
+          <form method="post" action="<%=request.getContextPath()%>/admin/caregiverProc.jsp" class="act2">
+            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <span class="badge b-yellow">승인 대기</span>
+            <button type="submit" name="act" value="approve" class="btn btn-primary btn-sm">승인</button>
+            <input type="text" name="reject_reason" placeholder="반려 사유">
+            <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm">반려</button>
+          </form>
+        </td>
+      </tr>
+      <%   }
+         }
+      %>
+      </tbody>
+    </table>
+  </div>
+
+  <% } else if ("report".equals(tab)) { %>
   <div class="tb">
     <table class="list">
       <thead><tr>
@@ -82,95 +153,118 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <th style="width:110px">신고한 사람</th><th style="width:100px">날짜</th><th style="width:200px">처리</th>
       </tr></thead>
       <tbody>
-      <%-- TODO : for (ReportBean r : reports) { ... } --%>
+      <% if (waitReport.size() == 0) { %>
       <tr>
-        <td>41</td><td><span class="badge b-gray">게시글</span></td>
-        <td><span class="nm3">광고성 글입니다</span>
-          <span class="sm">"○○보험 상담 받으세요" · 게시글 #231</span></td>
-        <td>한○○</td><td>09-23</td>
+        <td colspan="6" class="empty">처리할 신고가 없습니다.</td>
+      </tr>
+      <% } else {
+           for (int i = 0; i < waitReport.size(); i++) {
+             ReportBean report = waitReport.get(i);
+             BoardBean board = mgr.getReportBoard(report.getBoardNo());
+      %>
+      <tr>
+        <td><%=report.getReportNo()%></td><td><span class="badge b-gray">게시글</span></td>
+        <td>
+          <span class="nm3"><%=board == null ? "게시글을 찾을 수 없습니다." : board.getTitle()%></span>
+          <span class="sm"><%=report.getReason()%> · 게시글 #<%=report.getBoardNo()%>
+          <% if (board != null) { %> · <%= "HIDDEN".equals(board.getStatus()) ? "비공개" : board.getStatus() %><% } %></span>
+        </td>
+        <td><%=report.getMemberId()%></td><td><%=report.getRegDate()%></td>
         <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=231">글 보기</a>
-          <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/admin/reportProc.jsp?report_no=41&act=hide">숨기기</a>
-          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/admin/reportProc.jsp?report_no=41&act=pass">문제없음</a>
+          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%=report.getBoardNo()%>">글 보기</a>
+          <form method="post" action="<%=request.getContextPath()%>/admin/reportProc.jsp">
+            <input type="hidden" name="report_no" value="<%=report.getReportNo()%>">
+            <button type="submit" name="act" value="hide" class="btn btn-primary btn-sm">숨기기</button>
+            <button type="submit" name="act" value="dismiss" class="btn btn-ghost btn-sm">문제없음</button>
+          </form>
         </div></td>
       </tr>
-      <tr>
-        <td>40</td><td><span class="badge b-gray">매칭</span></td>
-        <td><span class="nm3">약속한 시간에 오지 않았습니다</span>
-          <span class="sm">매칭 #52 · 3회 반복</span></td>
-        <td>이○○</td><td>09-22</td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">내용 보기</a>
-          <a class="btn btn-primary btn-sm" href="#">경고</a>
-          <a class="btn btn-ghost btn-sm" href="#">문제없음</a>
-        </div></td>
-      </tr>
-      <tr>
-        <td>39</td><td><span class="badge b-gray">기관</span></td>
-        <td><span class="nm3">보증금을 돌려주지 않습니다</span>
-          <span class="sm">○○복지용구 · 대여 #91</span></td>
-        <td>박○○</td><td>09-21</td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">내용 보기</a>
-          <a class="btn btn-primary btn-sm" href="#">기관 정지</a>
-          <a class="btn btn-ghost btn-sm" href="#">문제없음</a>
-        </div></td>
-      </tr>
+      <%   }
+         }
+      %>
       </tbody>
     </table>
   </div>
 
   <% } else if ("tag".equals(tab)) { %>
   <div class="tagbox">
-    <h2>상황 태그</h2>
-    <p class="sh">여기 등록한 태그만 요청서, 돌보미 경험, 게시글에서 쓸 수 있습니다.
-       회원이 새 태그를 만들 수는 없습니다.</p>
-    <%-- TODO : for (TagBean t : tags) { ... } --%>
-    <div class="tagrow">
-      <span class="tn">치매 초기</span>
-      <span class="tc">요청 14 · 글 38</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
-    </div>
-    <div class="tagrow">
-      <span class="tn">거동 불편</span>
-      <span class="tc">요청 22 · 글 54</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
-    </div>
-    <div class="tagrow">
-      <span class="tn">퇴원 후 회복기</span>
-      <span class="tc">요청 9 · 글 27</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
-    </div>
-    <div class="tagrow">
-      <span class="tn">재활 중</span>
-      <span class="tc">요청 7 · 글 19</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
-    </div>
-    <div class="tagrow">
-      <span class="tn">와상 상태</span>
-      <span class="tc">요청 4 · 글 15</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
-    </div>
-    <div class="tagrow">
-      <span class="tn">혼자 계심</span>
-      <span class="tc">요청 18 · 글 41</span>
-      <a class="btn btn-ghost btn-sm" href="#">이름 바꾸기</a>
-      <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">숨기기</a>
+    <h2>태그 · 단어 사전</h2>
+    <p class="sh">사용 중지된 태그는 새 선택에서 빠지며, 기존 요청·경험·게시글 기록은 유지됩니다.</p>
+    <div class="tb">
+      <table class="list">
+        <thead><tr>
+          <th>코드</th><th>태그명</th><th>종류</th><th>대상</th><th>자동 추천 단어</th>
+          <th>순서</th><th>사용 여부</th><th>관리</th>
+        </tr></thead>
+        <tbody>
+        <% if (tags.size() == 0) { %>
+        <tr><td colspan="8" class="empty">등록된 태그가 없습니다.</td></tr>
+        <% } else {
+             for (int i = 0; i < tags.size(); i++) {
+               TagBean tag = tags.get(i);
+               String formId = "tagEdit" + i;
+        %>
+        <tr>
+          <td class="nm3"><%=tag.getTagCode()%></td>
+          <td><input form="<%=formId%>" type="text" name="tag_name" maxlength="30" value="<%=tag.getTagName()%>"></td>
+          <td><select form="<%=formId%>" name="tag_kind">
+            <option value="SITUATION" <%= "SITUATION".equals(tag.getTagKind()) ? "selected" : "" %>>상황</option>
+            <option value="ITEM" <%= "ITEM".equals(tag.getTagKind()) ? "selected" : "" %>>물품</option>
+          </select></td>
+          <td><select form="<%=formId%>" name="target_type">
+            <option value="" <%= tag.getTargetType() == null ? "selected" : "" %>>-</option>
+            <option value="SENIOR" <%= "SENIOR".equals(tag.getTargetType()) ? "selected" : "" %>>어르신</option>
+            <option value="DISABLED" <%= "DISABLED".equals(tag.getTargetType()) ? "selected" : "" %>>장애인</option>
+            <option value="INFANT" <%= "INFANT".equals(tag.getTargetType()) ? "selected" : "" %>>영유아</option>
+          </select></td>
+          <td><input form="<%=formId%>" type="text" name="keywords" maxlength="500" value="<%=tag.getKeywords() == null ? "" : tag.getKeywords()%>"></td>
+          <td><input form="<%=formId%>" type="number" name="sort_no" value="<%=tag.getSortNo()%>"></td>
+          <td><span class="badge <%= "Y".equals(tag.getUseYn()) ? "b-mint" : "b-gray" %>"><%= "Y".equals(tag.getUseYn()) ? "사용" : "미사용" %></span></td>
+          <td><div class="act2">
+            <form id="<%=formId%>" method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
+              <input type="hidden" name="act" value="update">
+              <input type="hidden" name="tag_code" value="<%=tag.getTagCode()%>">
+            </form>
+            <button form="<%=formId%>" type="submit" class="btn btn-ghost btn-sm">수정</button>
+            <form method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
+              <input type="hidden" name="act" value="<%= "Y".equals(tag.getUseYn()) ? "disable" : "enable" %>">
+              <input type="hidden" name="tag_code" value="<%=tag.getTagCode()%>">
+              <button type="submit" class="btn btn-ghost btn-sm" <%= "Y".equals(tag.getUseYn()) ? "style=\"color:var(--danger)\"" : "" %>><%= "Y".equals(tag.getUseYn()) ? "사용 중지" : "사용" %></button>
+            </form>
+          </div></td>
+        </tr>
+        <%   }
+           }
+        %>
+        </tbody>
+      </table>
     </div>
 
     <form class="addtag" method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
       <input type="hidden" name="act" value="insert">
-      <select name="tag_type">
+      <input type="text" name="tag_code" maxlength="10" placeholder="코드 (예: S01)">
+      <input type="text" name="tag_name" maxlength="30" placeholder="새 태그 이름">
+      <select name="tag_kind">
         <option value="SITUATION">상황</option>
-        <option value="TASK">업무</option>
+        <option value="ITEM">물품</option>
       </select>
-      <input type="text" name="tag_name" placeholder="새 태그 이름">
+      <select name="target_type">
+        <option value="">대상 없음</option><option value="SENIOR">어르신</option>
+        <option value="DISABLED">장애인</option><option value="INFANT">영유아</option>
+      </select>
+      <input type="text" name="keywords" maxlength="500" placeholder="자동 추천 단어 (쉼표 구분)">
+      <input type="number" name="sort_no" value="0" placeholder="순서">
       <button type="submit" class="btn btn-primary">태그 추가</button>
+    </form>
+  </div>
+
+  <% } else if ("status".equals(tab)) { %>
+  <div class="card">
+    <div class="card-head"><h2>상태 일괄 갱신</h2></div>
+    <p class="notice-mini">서버의 오늘 날짜를 기준으로 대여 연체, 돌봄 요청서 만료, 구직 공고 만료 상태를 갱신합니다.</p>
+    <form method="post" action="<%=request.getContextPath()%>/admin/statusProc.jsp">
+      <input type="hidden" name="act" value="refresh">
+      <button type="submit" class="btn btn-primary">상태 갱신 실행</button>
     </form>
   </div>
 
@@ -182,34 +276,55 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <th>지역</th><th style="width:100px">가입일</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
       </tr></thead>
       <tbody>
+      <% if (members.size() == 0) { %>
       <tr>
-        <td class="nm3">aaa</td><td>이철수</td><td>보호자</td><td>해운대구</td><td>2026-09-15</td>
-        <td><span class="badge b-mint">정상</span></td>
+        <td colspan="7" class="empty">등록된 회원이 없습니다.</td>
+      </tr>
+      <% } else {
+           for (int i = 0; i < members.size(); i++) {
+             MemberBean bean = members.get(i);
+             String typeName = "USER".equals(bean.getMemberType()) ? "이용자"
+                 : "CAREGIVER".equals(bean.getMemberType()) ? "돌보미"
+                 : "AGENCY".equals(bean.getMemberType()) ? "기관"
+                 : "ADMIN".equals(bean.getMemberType()) ? "관리자" : "-";
+      %>
+      <tr>
+        <td class="nm3"><%=bean.getMemberId()%></td>
+        <td><%=bean.getName()%><span class="sm"><%=bean.getPhone()%></span></td>
+        <td><%=typeName%></td><td><%=bean.getGu()%></td><td><%=bean.getRegDate()%></td>
+        <td>
+        <% if ("ACTIVE".equals(bean.getStatus())) { %>
+          <span class="badge b-mint">정상</span>
+        <% } else if ("SUSPENDED".equals(bean.getStatus())) { %>
+          <span class="badge b-danger">정지</span>
+        <% } else if ("WITHDRAWN".equals(bean.getStatus())) { %>
+          <span class="badge b-gray">탈퇴</span>
+        <% } else { %>
+          <span class="badge b-gray">-</span>
+        <% } %>
+        </td>
         <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">상세</a>
-          <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">정지</a>
+        <% if ("ACTIVE".equals(bean.getStatus())) { %>
+          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
+            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <button type="submit" name="act" value="suspend" class="btn btn-ghost btn-sm" style="color:var(--danger)">정지</button>
+          </form>
+        <% } else if ("SUSPENDED".equals(bean.getStatus())) { %>
+          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
+            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <button type="submit" name="act" value="release" class="btn btn-primary btn-sm">정지 해제</button>
+          </form>
+        <% } else { %>
+          <span class="sm">상태 변경 불가</span>
+        <% } %>
         </div></td>
       </tr>
-      <tr>
-        <td class="nm3">bbb</td><td>김영순</td><td>돌보미</td><td>해운대구</td><td>2026-08-02</td>
-        <td><span class="badge b-mint">정상</span></td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">상세</a>
-          <a class="btn btn-ghost btn-sm" href="#" style="color:var(--danger)">정지</a>
-        </div></td>
-      </tr>
-      <tr>
-        <td class="nm3">ddd</td><td>정민호</td><td>돌보미</td><td>남구</td><td>2026-07-19</td>
-        <td><span class="badge b-danger">정지</span></td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">상세</a>
-          <a class="btn btn-primary btn-sm" href="#">해제</a>
-        </div></td>
-      </tr>
+      <%   }
+         }
+      %>
       </tbody>
     </table>
   </div>
-  <div class="pager"><a class="on" href="#">1</a><a href="#">2</a><a href="#">3</a><a href="#">다음</a></div>
 
   <% } else { %>
   <%-- 기본 : 기관 승인 --%>
@@ -221,43 +336,33 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <th style="width:230px">처리</th>
       </tr></thead>
       <tbody>
-      <%-- TODO : for (AgencyBean a : waitAgency) { ... } --%>
+      <% if (waitAgency.size() == 0) { %>
       <tr>
-        <td>12</td>
-        <td><span class="nm3">수영복지용구센터</span><span class="sm">051-000-1111</span></td>
-        <td>123-45-67890</td><td>김대표</td>
-        <td>수영구 광안해변로 100<span class="sm">월~금 09:00 ~ 18:00</span></td>
-        <td>09-22</td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/admin/agencyView.jsp?agency_no=12">서류 보기</a>
-          <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/admin/agencyProc.jsp?agency_no=12&act=approve">승인</a>
-          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/admin/agencyProc.jsp?agency_no=12&act=reject">반려</a>
-        </div></td>
+        <td colspan="7" class="empty">승인 대기 중인 기관이 없습니다.</td>
       </tr>
+      <% } else {
+           for (int i = 0; i < waitAgency.size(); i++) {
+             AgencyBean bean = waitAgency.get(i);
+      %>
       <tr>
-        <td>11</td>
-        <td><span class="nm3">동래돌봄용품</span><span class="sm">051-000-2222</span></td>
-        <td>234-56-78901</td><td>박대표</td>
-        <td>동래구 충렬대로 250<span class="sm">월~토 10:00 ~ 19:00</span></td>
-        <td>09-21</td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">서류 보기</a>
-          <a class="btn btn-primary btn-sm" href="#">승인</a>
-          <a class="btn btn-ghost btn-sm" href="#">반려</a>
-        </div></td>
+        <td><%=bean.getAgencyNo()%></td>
+        <td><span class="nm3"><%=bean.getAgencyName()%></span><span class="sm"><%=bean.getPhone()%></span></td>
+        <td><%=bean.getBizNo()%></td><td>-</td>
+        <td><%=bean.getAddr1()%><span class="sm"><%=bean.getAddr2()%></span></td>
+        <td><%=bean.getRegDate()%></td>
+        <td>
+          <form method="post" action="<%=request.getContextPath()%>/admin/agencyProc.jsp" class="act2">
+            <input type="hidden" name="agency_no" value="<%=bean.getAgencyNo()%>">
+            <span class="badge b-yellow">승인 대기</span>
+            <button type="submit" name="act" value="approve" class="btn btn-primary btn-sm">승인</button>
+            <input type="text" name="reject_reason" placeholder="반려 사유">
+            <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm">반려</button>
+          </form>
+        </td>
       </tr>
-      <tr>
-        <td>10</td>
-        <td><span class="nm3">사상실버케어</span><span class="sm">051-000-3333</span></td>
-        <td>345-67-89012</td><td>최대표</td>
-        <td>사상구 사상로 77<span class="sm">월~금 09:00 ~ 17:00</span></td>
-        <td>09-20</td>
-        <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="#">서류 보기</a>
-          <a class="btn btn-primary btn-sm" href="#">승인</a>
-          <a class="btn btn-ghost btn-sm" href="#">반려</a>
-        </div></td>
-      </tr>
+      <%   }
+         }
+      %>
       </tbody>
     </table>
   </div>

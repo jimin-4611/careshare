@@ -348,6 +348,61 @@ public class BoardMgr {
 	}
 
 	/**
+	 * 게시글 상세 한 건 조회 (화면 19).
+	 * 신고로 가려진 글은 작성자 본인에게만 돌려준다.
+	 * 분류 이름은 board_category 표를 별도로 읽어 화면에서 바꿔 보여 준다.
+	 */
+	public BoardBean getBoard(int boardNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		BoardBean bean = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.gu, "
+				+ "b.rental_no, b.satisfaction, b.agency_no, b.status, b.hit, "
+				+ "b.pick_answer_no, b.reg_date, m.name, m.status as member_status, "
+				+ "(select group_concat(t.tag_name order by t.sort_no separator ',') "
+				+ "   from board_tag bt join tag t on bt.tag_code = t.tag_code "
+				+ "  where bt.board_no = b.board_no) as tag_names "
+				+ "from board b join member m on b.member_id = m.member_id "
+				+ "where b.board_no = ? "
+				+ "and (b.status != 'HIDDEN' or b.member_id = ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, boardNo);
+			pstmt.setString(2, memberId);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				bean = new BoardBean();
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setGu(rs.getString("gu"));
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setSatisfaction(rs.getInt("satisfaction"));
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setStatus(rs.getString("status"));
+				bean.setHit(rs.getInt("hit"));
+				bean.setPickAnswerNo(rs.getInt("pick_answer_no"));
+				bean.setRegDate(rs.getString("reg_date"));
+				bean.setWriterName("WITHDRAWN".equals(rs.getString("member_status"))
+						? "탈퇴한 회원" : maskName(rs.getString("name")));
+				bean.setTagNames(rs.getString("tag_names"));
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
+	}
+
+	/**
 	 * 최근 days 일 동안 답변을 많이 쓴 회원.
 	 * 탈퇴·정지 회원은 뺀다. 기관은 이름을 그대로, 사람은 가운데를 가려서 담는다.
 	 */
@@ -474,13 +529,19 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into board(member_id, category, title, content, gu) values (?, ?, ?, ?, ?)";
+			sql = "insert into board(member_id, category, title, content, gu, agency_no) "
+					+ "values (?, ?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
 			pstmt.setString(1, bean.getMemberId());
 			pstmt.setString(2, bean.getCategory());
 			pstmt.setString(3, bean.getTitle());
 			pstmt.setString(4, bean.getContent());
 			pstmt.setString(5, bean.getGu());
+			if (bean.getAgencyNo() > 0) {
+				pstmt.setInt(6, bean.getAgencyNo());
+			} else {
+				pstmt.setNull(6, java.sql.Types.INTEGER);
+			}
 			pstmt.executeUpdate();
 
 			rs = pstmt.getGeneratedKeys();
@@ -550,7 +611,6 @@ public class BoardMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	}
-
 	/* ═══════════════════════════════════════════════════════════════
 	   게시글 목록 (CMU-02, CMU-03, CMU-11, CMU-12) — 화면 18   담당 : 케어 ②
 	   분류 · 태그 · 지역 · 검색(제목/내용/글쓴이/태그) · 정렬을 한 번에 건다.
@@ -718,5 +778,191 @@ public class BoardMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return vlist;
+	}
+	
+	// 기관별 질문 목록 조회
+	public Vector<BoardBean> listAgencyQna(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+
+			String sql = "select board_no, member_id, category, title, content, "
+					+ "status, reg_date, agency_no "
+					+ "from board "
+					+ "where category = 'QNA' "
+					+ "and agency_no = ? "
+					+ "and status != 'HIDDEN' "
+					+ "order by reg_date desc, board_no desc";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+				bean.setAgencyNo(rs.getInt("agency_no"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
+	}
+	
+	// 기관별 후기 목록 조회
+	public Vector<BoardBean> listAgencyReview(int agencyNo) {
+
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+
+			String sql =
+				"select b.board_no, b.member_id, b.category, b.title, b.content, "
+				+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
+				+ "from board b "
+				+ "join rental r on b.rental_no = r.rental_no "
+				+ "join item i on r.item_no = i.item_no "
+				+ "join product p on i.product_no = p.product_no "
+				+ "where b.category = 'REVIEW' "
+				+ "and p.agency_no = ? "
+				+ "and b.status != 'HIDDEN' "
+				+ "order by b.reg_date desc, b.board_no desc";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setSatisfaction(rs.getInt("satisfaction"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
+	}
+
+	/** 게시글 또는 답변에 달린 댓글 목록을 등록순으로 조회한다 (CMU-07). */
+	public Vector<CommentBean> getCommentList(String targetKind, int targetNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<CommentBean> vlist = new Vector<CommentBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select comment_no, target_kind, target_no, member_id, content, reg_date "
+					+ "from comment where target_kind = ? and target_no = ? order by 6, 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, targetKind);
+			pstmt.setInt(2, targetNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				CommentBean bean = new CommentBean();
+				bean.setCommentNo(rs.getInt("comment_no"));
+				bean.setTargetKind(rs.getString("target_kind"));
+				bean.setTargetNo(rs.getInt("target_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setContent(rs.getString("content"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 게시글 또는 답변의 도움됐어요 수를 조회한다 (CMU-10). */
+	public int getHelpfulCount(String targetKind, int targetNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from helpful where target_kind = ? and target_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, targetKind);
+			pstmt.setInt(2, targetNo);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 로그인 회원이 같은 대상에 이미 도움됐어요를 남겼는지 조회한다 (CMU-10). */
+	public boolean isHelpful(String targetKind, int targetNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		boolean result = false;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from helpful where target_kind = ? and target_no = ? and member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, targetKind);
+			pstmt.setInt(2, targetNo);
+			pstmt.setString(3, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) result = rs.getInt(1) > 0;
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return result;
 	}
 }
