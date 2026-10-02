@@ -21,17 +21,31 @@ Vector<TagBean> hotTags = tagMgr.listPopularTag(8);
 
 /* ── "케어쉐어에서 찾고 있어요" 세 칸 ──
    CARE 칸   : 돌보미로 로그인했으면 자기 활동 지역·돌봄 대상에 맞는 열린 요청서,
-                 보호자로 로그인했으면 돌봄 프로필(대상·지역)에 맞는 구직 중 돌보미 (MAT-15),
-                 그 밖에는(비로그인·맞는 것이 없음) 전체에서 우수 등급·평점 순으로 돌보미 한 명.
+                 보호자로 로그인했으면 내 모집 중 요청서에 맞는 돌보미 1위 (MAT-04 추천 결과).
+                   요청서가 여럿이면 칸 오른쪽 위에서 고른다 (?req=요청서 번호),
+                 그 밖에는(비로그인·모집 중 요청서 없음) 전체에서 우수 등급·평점 순으로 돌보미 한 명.
                  돌보미에게 돌보미를 보여 줄 이유가 없어서 갈랐다.
    인기 용품   : 누적 대여가 가장 많은 품목
    미해결 질문 : 채택된 답변이 없는 질문 (CMU-09) */
 RecommendMgr recMgr = new RecommendMgr();
 Vector<RecommendBean> topCgv = new Vector<RecommendBean>();
 boolean cgvFit = false;
+/* 보호자 : 모집 중인 내 요청서 가운데 고른 것(없으면 가장 최근 것)의 추천 결과를 점수 순으로 읽어
+   1위를 보여 준다. 추천 결과는 요청서를 저장할 때 RecommendMgr.makeRecommend 가 미리 만들어 둔다.
+   ★ req 값은 주소창에서 바꿀 수 있으므로 내 모집 중 요청서 번호일 때만 쓴다. */
+Vector<CareRequestBean> myReqs = new Vector<CareRequestBean>();
+CareRequestBean selReq = null;
 if (session.getAttribute("idKey") != null && "USER".equals(session.getAttribute("typeKey"))) {
-	topCgv = recMgr.listForProfile((String) session.getAttribute("idKey"), 1);
-	cgvFit = (topCgv.size() > 0);
+	myReqs = new RequestMgr().listByMember((String) session.getAttribute("idKey"), "RECRUIT");
+	String reqParam = request.getParameter("req");
+	for (int i = 0; i < myReqs.size(); i++) {
+		if (String.valueOf(myReqs.get(i).getRequestNo()).equals(reqParam)) selReq = myReqs.get(i);
+	}
+	if (selReq == null && myReqs.size() > 0) selReq = myReqs.get(0);
+	if (selReq != null) {
+		topCgv = recMgr.listRecommend(selReq.getRequestNo(), null);
+		cgvFit = (topCgv.size() > 0);
+	}
 }
 /* 돌보미로 로그인했으면 CARE 칸을 돌보미 쪽으로 바꾼다.
    조건은 RequestMgr.listOpenSearch 의 fitId 가 건다 — 그 돌보미의 활동 지역과
@@ -46,8 +60,9 @@ if (session.getAttribute("idKey") != null && "CAREGIVER".equals(session.getAttri
 	             (myCgv == null ? null : myCgv.getDayBit()), null, myCgvId, 0, 1);
 }
 
-/* 보여 줄 요청서도 없고 맞는 돌보미도 없으면, 예전처럼 전체에서 한 명 고른다 */
-if (fitReq.size() == 0 && topCgv.size() == 0) topCgv = recMgr.listForProfile(null, 1);
+/* 보여 줄 요청서도 없고 맞는 돌보미도 없으면, 예전처럼 전체에서 한 명 고른다.
+   보호자가 요청서를 골랐는데 맞는 돌보미가 없을 때는 고르지 않는다 (다른 사람을 "맞는 돌보미" 로 보이면 안 된다) */
+if (fitReq.size() == 0 && topCgv.size() == 0 && selReq == null) topCgv = recMgr.listForProfile(null, 1);
 
 Vector<ProductBean> hotItem = new TotalSearchMgr().listPopularProduct(1);
 Vector<BoardBean>   openQna = new BoardMgr().listNoAnswer(3);
@@ -168,6 +183,20 @@ main{width:1200px;margin:0 auto;padding:48px 0 70px}
     padding:22px;min-height:225px;
   }
 .panel-label{font-size:12px;color:var(--mint-dark);font-weight:800;margin-bottom:9px}
+/* CARE 칸 머리 — 왼쪽 CARE, 오른쪽 요청서 고르기 */
+.panel#care{transition:opacity .15s}
+.care-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+.care-head .panel-label{margin-bottom:0}
+/* 요청서 고르기 — 브라우저 기본 모양을 지우고 민트색 알약 모양으로. 화살표는 그림으로 그린다 */
+.care-req{-webkit-appearance:none;appearance:none;max-width:72%;height:30px;padding:0 30px 0 13px;
+  font-family:inherit;font-size:12px;font-weight:700;color:var(--mint-dark);
+  background:var(--mint-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232d9788' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 12px 12px;
+  border:1px solid transparent;border-radius:999px;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .15s, box-shadow .15s}
+.care-req:hover{border-color:#bfe4dc}
+.care-req:focus{outline:none;border-color:var(--mint);box-shadow:0 0 0 3px rgba(45,151,136,.15)}
+.care-req option{color:var(--text);font-weight:400;background:#fff}
+.care-more{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;color:var(--mint-dark);text-decoration:none}
 .panel h3{font-size:17px;margin:0 0 18px}
 .profile{display:flex;align-items:center;gap:12px;margin-bottom:15px}
 .profile .avatar{width:46px;height:46px}
@@ -339,9 +368,25 @@ body.as-caregiver nav a.for-caregiver,
 
     <div class="three-grid">
 
-      <%-- CARE : 돌보미면 나에게 맞는 요청서, 아니면 돌보미 한 명 --%>
-      <div class="panel">
-        <div class="panel-label">CARE</div>
+      <%-- CARE : 돌보미면 나에게 맞는 요청서, 보호자면 고른 요청서에 맞는 돌보미 1위, 아니면 돌보미 한 명 --%>
+      <div class="panel" id="care">
+        <div class="care-head">
+          <div class="panel-label">CARE</div>
+<% if (myReqs.size() > 0) { %>
+          <%-- 고르면 화면 전체를 다시 열지 않고 이 칸만 바꾼다 (아래 changeCareReq) --%>
+          <select class="care-req" title="요청서 고르기" onchange="changeCareReq(this.value)">
+<%   for (int i = 0; i < myReqs.size(); i++) {
+       CareRequestBean mq = myReqs.get(i);
+       String mt = "SENIOR".equals(mq.getTargetType())   ? "어르신"
+                 : "DISABLED".equals(mq.getTargetType()) ? "장애가 있는 가족"
+                 : "INFANT".equals(mq.getTargetType())   ? "영유아·아동" : "돌봄";
+       String md = mq.getStartDate() == null || mq.getStartDate().length() < 10 ? ""
+                 : " · " + mq.getStartDate().substring(5, 7) + "/" + mq.getStartDate().substring(8, 10) + " 부터"; %>
+            <option value="<%= mq.getRequestNo() %>" <%= mq.getRequestNo() == selReq.getRequestNo() ? "selected" : "" %>><%= mt %> · <%= mq.getGu() %><%= md %></option>
+<%   } %>
+          </select>
+<% } %>
+        </div>
 <% if (fitReq.size() > 0) {
      CareRequestBean q = fitReq.get(0);
      String tgName = "SENIOR".equals(q.getTargetType())   ? "어르신"
@@ -377,13 +422,19 @@ body.as-caregiver nav a.for-caregiver,
         <div class="rating" style="color:#8a9694"><%= q.getStartDate() %> 부터</div>
         <div class="info-row"><span>형태</span><span><%= ctName %></span></div>
         <div class="info-row"><span>금액</span><span><%= q.getPay() > 0 ? "시간당 " + String.format("%,d", q.getPay()) + "원" : "협의" %></span></div>
+<% } else if (topCgv.size() == 0 && selReq != null) { %>
+        <h3>내 요청서에 맞는 돌보미</h3>
+        <p style="font-size:13px;color:#8a9694">이 요청서의 조건에 맞는 돌보미를 아직 찾지 못했습니다.<br>
+          요일·시간이나 지역을 넓히면 더 많은 돌보미를 만날 수 있습니다.</p>
+        <a class="care-more" href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=<%= selReq.getRequestNo() %>">추천 화면에서 보기 ›</a>
 <% } else if (topCgv.size() == 0) { %>
         <h3>추천 돌보미</h3>
         <p style="font-size:13px;color:#8a9694">지금 구직 중인 돌보미가 없습니다.</p>
 <% } else {
      RecommendBean cg = topCgv.get(0); %>
-        <h3><%= cgvFit ? "내 프로필에 맞는 돌보미" : "추천 돌보미" %></h3>
-        <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %>" style="color:inherit;text-decoration:none">
+        <h3><%= cgvFit ? "내 요청서에 맞는 돌보미" : "추천 돌보미" %></h3>
+        <%-- 요청서에 맞는 돌보미면 프로필에서 그 요청서가 미리 골라져 있게 request_no 를 넘긴다 --%>
+        <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %><%= cgvFit ? "&request_no=" + selReq.getRequestNo() : "" %>" style="color:inherit;text-decoration:none">
         <div class="profile">
           <%-- 사진을 올린 돌보미는 사진, 아니면 사람 모양 아이콘.
                주소를 고르는 일은 RecommendMgr 가 한다 --%>
@@ -400,8 +451,16 @@ body.as-caregiver nav a.for-caregiver,
         </div>
         </a>
         <div class="rating"><%= cg.getReviewCount() > 0 ? "★ " + cg.getAvgRating() + " (후기 " + cg.getReviewCount() + ")" : "새 돌보미" %></div>
+<%   if (cgvFit) { %>
+        <div class="info-row"><span>추천 점수</span><span><b style="color:var(--mint-dark)"><%= cg.getScore() %>점</b> · <%= topCgv.size() %>명 중 1위</span></div>
+<%   } %>
         <div class="info-row"><span>경력</span><span><%= cg.getCareerYear() %>년</span></div>
         <div class="info-row"><span>희망 금액</span><span><%= cg.getPay() > 0 ? "시간당 " + String.format("%,d", cg.getPay()) + "원" : "협의" %></span></div>
+<%   if (cgvFit) { %>
+        <a class="care-more" href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=<%= selReq.getRequestNo() %>">추천 돌보미 모두 보기 ›</a>
+<%   } else if ("USER".equals(session.getAttribute("typeKey"))) { %>
+        <a class="care-more" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서를 쓰면 조건에 맞는 돌보미를 찾아 드립니다 ›</a>
+<%   } %>
 <% } %>
       </div>
 
@@ -471,5 +530,29 @@ body.as-caregiver nav a.for-caregiver,
   </section>
 
 </main>
+
+<script>
+/* CARE 칸 요청서 고르기
+   같은 메인 화면을 ?req=번호 로 몰래 받아 와서 CARE 칸(#care)만 갈아 끼운다.
+   화면 전체를 새로 열면 깜빡이고 스크롤이 움직이기 때문이다.
+   주소창도 ?req=번호 로 바꿔 두어, 새로고침해도 고른 요청서가 그대로 나온다.
+   받아 오지 못하면 예전처럼 화면을 통째로 연다. */
+function changeCareReq(no) {
+  var url  = '<%=request.getContextPath()%>/index.jsp?req=' + encodeURIComponent(no);
+  var care = document.getElementById('care');
+  care.style.opacity = '0.5';
+  fetch(url)
+    .then(function(res) { return res.text(); })
+    .then(function(html) {
+      var doc   = new DOMParser().parseFromString(html, 'text/html');
+      var fresh = doc.getElementById('care');
+      if (!fresh) { location.href = url; return; }
+      care.innerHTML = fresh.innerHTML;
+      care.style.opacity = '';
+      history.replaceState(null, '', url);
+    })
+    .catch(function() { location.href = url; });
+}
+</script>
 
 <%@ include file="/inc/bottom.jsp" %>
