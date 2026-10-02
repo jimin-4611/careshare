@@ -892,6 +892,35 @@ LEFT JOIN (SELECT i.product_no, count(*) cnt FROM rental r JOIN item i ON i.item
 SET p.rental_count = ifnull(s.cnt,0),
     p.avg_satisfaction = if(ifnull(s.cnt,0) = 0, 0.0,
                             round(3.5 + mod(crc32(concat('만족도',p.product_no)),16)/10.0, 1));
+-- ════════ 배송 수령 시연 데이터 ════════
+--  화면 12 대여 신청에서 "배송(실비)" 을 고르면 받는 분 정보를 받는다.
+--  신청 965건 가운데 일부를 배송 건으로 바꿔 둔다.
+--    · 휠체어·침대처럼 부피가 큰 것(이동 보조 · 침대 · 침구)은 방문만 둔다.
+--    · 배송이면 방문 일시가 없으므로 visit_datetime 을 비운다.
+--    · 10건 중 7건은 신청하신 분이 직접 받고, 3건은 실제 쓰실 분이 받는다.
+--    · 10건 중 8건은 회원 주소 그대로, 2건은 같은 구의 다른 집으로 보낸다
+--      (따로 사시는 부모님 댁으로 보내는 경우).
+UPDATE rental r
+  JOIN member  m ON m.member_id  = r.member_id
+  JOIN product p ON p.product_no = r.product_no
+   SET r.get_type       = 'DELIVERY',
+       r.visit_datetime = NULL,
+       r.recv_name  = if(mod(crc32(concat('받는분', r.rental_no)), 10) < 7, m.name,  r.user_name),
+       r.recv_phone = if(mod(crc32(concat('받는분', r.rental_no)), 10) < 7, m.phone, r.user_phone),
+       r.recv_addr  = if(mod(crc32(concat('받는주소', r.rental_no)), 10) < 8,
+                         concat(m.addr1, ' ', m.addr2),
+                         ifnull((SELECT concat(z.area1, ' ', z.area2, ' ', z.area3, ' ',
+                                               mod(crc32(concat('번지', r.rental_no)), 80) + 1, ' ',
+                                               mod(crc32(concat('호수', r.rental_no)), 15) + 1, '0',
+                                               mod(crc32(concat('호수2', r.rental_no)), 9) + 1, '호')
+                                   FROM zipcode z
+                                  WHERE z.area2 = m.gu
+                                  ORDER BY crc32(concat(z.zip_no, r.rental_no))
+                                  LIMIT 1),
+                                concat(m.addr1, ' ', m.addr2)))
+ WHERE p.category NOT IN ('이동 보조', '침대 · 침구')
+   AND mod(crc32(concat('배송여부', r.rental_no)), 100) < 20;
+
 -- ════════ 커뮤니티 ════════
 
 -- 게시글 320건
