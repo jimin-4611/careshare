@@ -19,7 +19,8 @@ import careshare.common.UploadFileBean;
  *
  * 게시판 분류는 board_category 표에서 읽는다. 화면에 글자를 박아 두지 않는다.
  *   getCategoryList() 는 화면에 보일 목록, getCategoryMap() 은 코드→이름 표를 준다.
- * 신고로 가려진 글(status = HIDDEN)은 남의 목록에는 나오지 않는다.
+ * 신고로 가려진 글(status = HIDDEN)은 남의 목록에는 나오지 않고,
+ * 작성자가 지운 글(status = DELETED)은 작성자 본인을 포함해 어디에도 나오지 않는다.
  */
 public class BoardMgr {
 
@@ -62,7 +63,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = LIST_SQL
-			    + " where b.status != 'HIDDEN'"
+			    + " where b.status not in ('HIDDEN', 'DELETED')"
 			    + " order by 14 desc, 9 desc"
 			    + " limit ?";
 			pstmt = con.prepareStatement(sql);
@@ -88,7 +89,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = LIST_SQL
-			    + " where b.status != 'HIDDEN'"
+			    + " where b.status not in ('HIDDEN', 'DELETED')"
 			    + " order by 9 desc, 1 desc"
 			    + " limit ?";
 			pstmt = con.prepareStatement(sql);
@@ -117,7 +118,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = LIST_SQL
-			    + " where b.status != 'HIDDEN'"
+			    + " where b.status not in ('HIDDEN', 'DELETED')"
 			    + "   and b.category = 'QNA'"
 			    + "   and b.pick_answer_no is null"
 			    + " order by 12, 9 desc"
@@ -151,7 +152,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = LIST_SQL
-			    + " where b.status != 'HIDDEN'"
+			    + " where b.status not in ('HIDDEN', 'DELETED')"
 			    + "   and exists (select 1 from board_tag bt join tag t on bt.tag_code = t.tag_code"
 			    + "                where bt.board_no = b.board_no"
 			    + "                  and (bt.tag_code in (select o.tag_code from member_option o"
@@ -185,7 +186,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = LIST_SQL
-			    + " where b.member_id = ?"
+			    + " where b.member_id = ? and b.status != 'DELETED'"
 			    + " order by 9 desc, 1 desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
@@ -214,7 +215,7 @@ public class BoardMgr {
 			con = pool.getConnection();
 			/* 16번째 컬럼 = 제목에 들어 있으면 1. ORDER BY 에서 번호로 쓴다 */
 			sql = LIST_SQL.replace(" from board b", ", (b.title like ?) as in_title from board b")
-			    + " where b.status != 'HIDDEN'"
+			    + " where b.status not in ('HIDDEN', 'DELETED')"
 			    + "   and (b.title like ? or b.content like ?)"
 			    + " order by 16 desc, 14 desc, 9 desc"
 			    + " limit ?";
@@ -244,7 +245,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select count(*) from board"
-			    + " where status != 'HIDDEN' and (title like ? or content like ?)";
+			    + " where status not in ('HIDDEN', 'DELETED') and (title like ? or content like ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "%" + keyword + "%");
 			pstmt.setString(2, "%" + keyword + "%");
@@ -268,7 +269,7 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select count(*) from board where category = ? and status != 'HIDDEN'";
+			sql = "select count(*) from board where category = ? and status not in ('HIDDEN', 'DELETED')";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, category);
 			rs = pstmt.executeQuery();
@@ -369,7 +370,7 @@ public class BoardMgr {
 				+ "  where bt.board_no = b.board_no) as tag_names "
 				+ "from board b join member m on b.member_id = m.member_id "
 				+ "where b.board_no = ? "
-				+ "and (b.status != 'HIDDEN' or b.member_id = ?)";
+				+ "and b.status != 'DELETED' and (b.status != 'HIDDEN' or b.member_id = ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, boardNo);
 			pstmt.setString(2, memberId);
@@ -459,12 +460,12 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select"
-			    + " (select count(*) from board   where member_id = ?),"
+			    + " (select count(*) from board   where member_id = ? and status != 'DELETED'),"
 			    + " (select count(*) from answer  where member_id = ?),"
 			    + " (select count(*) from comment where member_id = ?),"
 			    + " (select count(*) from helpful h"
 			    + "   where (h.target_kind = 'BOARD'"
-			    + "          and h.target_no in (select board_no from board where member_id = ?))"
+			    + "          and h.target_no in (select board_no from board where member_id = ? and status != 'DELETED'))"
 			    + "      or (h.target_kind = 'ANSWER'"
 			    + "          and h.target_no in (select answer_no from answer where member_id = ?))),"
 			    + " (select count(*) from answer  where member_id = ? and pick_yn = 'Y')";
@@ -620,7 +621,7 @@ public class BoardMgr {
 	/** 목록 조건 where 절. 값은 params 에 순서대로 담는다. field : title / content / writer / tag, 없으면 제목+내용 */
 	private String whereBoard(String cat, String tag, String gu, String sort, String field, String keyword,
 	                          java.util.List<String> params) {
-		String w = " where b.status != 'HIDDEN'";
+		String w = " where b.status not in ('HIDDEN', 'DELETED')";
 		if (cat != null && !"".equals(cat)) { w += " and b.category = ?"; params.add(cat); }
 		if (tag != null && !"".equals(tag)) {
 			w += " and exists (select 1 from board_tag x where x.board_no = b.board_no and x.tag_code = ?)";
@@ -722,7 +723,7 @@ public class BoardMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select (select count(*) from board_tag bt join board b on b.board_no = bt.board_no"
-			    + "         where bt.tag_code = ? and b.status != 'HIDDEN'),"
+			    + "         where bt.tag_code = ? and b.status not in ('HIDDEN', 'DELETED')),"
 			    + "       (select count(distinct o.member_id) from caregiver_option o join caregiver c on c.member_id = o.member_id"
 			    + "         where o.kind = 'EXP' and o.tag_code = ? and c.approve_status = 'APPROVED' and c.active_yn = 'Y'),"
 			    + "       (select count(distinct q.request_no) from request_option q join care_request r on r.request_no = q.request_no"
@@ -758,7 +759,7 @@ public class BoardMgr {
 			    + "       (select count(*) from item i join product p2 on p2.product_no = i.product_no"
 			    + "         where p2.item_name = p.item_name and i.status = 'AVAILABLE') as avail"
 			    + "  from board_tag bt"
-			    + "  join board b on b.board_no = bt.board_no and b.status != 'HIDDEN'"
+			    + "  join board b on b.board_no = bt.board_no and b.status not in ('HIDDEN', 'DELETED')"
 			    + "  join rental r on r.rental_no = b.rental_no"
 			    + "  join product p on p.product_no = r.product_no"
 			    + " where bt.tag_code = ?"
@@ -795,7 +796,7 @@ public class BoardMgr {
 					+ "from board "
 					+ "where category = 'QNA' "
 					+ "and agency_no = ? "
-					+ "and status != 'HIDDEN' "
+					+ "and status not in ('HIDDEN', 'DELETED') "
 					+ "order by reg_date desc, board_no desc";
 
 			pstmt = con.prepareStatement(sql);
@@ -844,11 +845,10 @@ public class BoardMgr {
 				+ "b.rental_no, b.satisfaction, b.status, b.reg_date "
 				+ "from board b "
 				+ "join rental r on b.rental_no = r.rental_no "
-				+ "join item i on r.item_no = i.item_no "
-				+ "join product p on i.product_no = p.product_no "
+				+ "join product p on r.product_no = p.product_no "
 				+ "where b.category = 'REVIEW' "
 				+ "and p.agency_no = ? "
-				+ "and b.status != 'HIDDEN' "
+				+ "and b.status not in ('HIDDEN', 'DELETED') "
 				+ "order by b.reg_date desc, b.board_no desc";
 
 			pstmt = con.prepareStatement(sql);
@@ -980,7 +980,7 @@ public class BoardMgr {
 	    try {
 	        con = pool.getConnection();
 	        sql = "select board_no, member_id, category, title, content, gu, status, pick_answer_no, hit, reg_date "
-	            + "from board where board_no = ? and member_id = ?";
+	            + "from board where board_no = ? and member_id = ? and status != 'DELETED'";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, boardNo);
 	        pstmt.setString(2, memberId);
@@ -1240,7 +1240,7 @@ public class BoardMgr {
 	        con = pool.getConnection();
 	        sql = "select board_no, member_id, category, title, content, status, reg_date, agency_no "
 	            + "from board "
-	            + "where board_no = ? and agency_no = ? and category = 'QNA' and status != 'HIDDEN'";
+	            + "where board_no = ? and agency_no = ? and category = 'QNA' and status not in ('HIDDEN', 'DELETED')";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, boardNo);
 	        pstmt.setInt(2, agencyNo);
@@ -1280,7 +1280,7 @@ public class BoardMgr {
 
 	    try {
 	        con = pool.getConnection();
-	        sql = "select count(*) from board where category = 'QNA' and agency_no = ? and status != 'HIDDEN'";
+	        sql = "select count(*) from board where category = 'QNA' and agency_no = ? and status not in ('HIDDEN', 'DELETED')";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
 	        rs = pstmt.executeQuery();
@@ -1309,7 +1309,7 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select count(*) from board b where b.category = 'QNA' and b.agency_no = ? and b.status != 'HIDDEN' "
+			sql = "select count(*) from board b where b.category = 'QNA' and b.agency_no = ? and b.status not in ('HIDDEN', 'DELETED') "
 					+ "and not exists (select 1 from answer a where a.board_no = b.board_no)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
@@ -1329,9 +1329,9 @@ public class BoardMgr {
 	}
 	
 	/**
-	 * 기간별 질문 목록 페이징 조회
+	 * 기관별 질문 목록 페이징 조회
 	 */
-	public Vector<BoardBean> listAgencyQna(int agencyNo, int start, int cnt) {
+	public Vector<BoardBean> listAgencyQnaPage(int agencyNo, int start, int cnt) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
@@ -1342,7 +1342,7 @@ public class BoardMgr {
 	        con = pool.getConnection();
 	        sql = "select board_no, member_id, category, title, content, status, reg_date, agency_no "
 		            + "from board "
-		            + "where category = 'QNA' and agency_no = ? and status != 'HIDDEN' "
+		            + "where category = 'QNA' and agency_no = ? and status not in ('HIDDEN', 'DELETED') "
 		            + "order by reg_date desc, board_no desc limit ?, ?";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
@@ -1373,4 +1373,155 @@ public class BoardMgr {
 	    }
 	    return vlist;
 	}
-}
+	
+	/**
+	 * 기관별 후기 전체 개수 조회
+	 */
+	public int countAgencyReview(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "join product p on r.product_no = p.product_no "
+					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status not in ('HIDDEN', 'DELETED')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				count = rs.getInt(1);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+	
+	/**
+	 * 기관별 후기 목록 페이징 조회
+	 */
+	public Vector<BoardBean> listAgencyReviewPage(int agencyNo, int start, int cnt) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
+					+ "from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "join product p on r.product_no = p.product_no "
+					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status not in ('HIDDEN', 'DELETED') "
+					+ "order by b.reg_date desc, b.board_no desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, cnt);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				BoardBean bean = new BoardBean();
+
+				bean.setBoardNo(rs.getInt("board_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setCategory(rs.getString("category"));
+				bean.setTitle(rs.getString("title"));
+				bean.setContent(rs.getString("content"));
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setSatisfaction(rs.getInt("satisfaction"));
+				bean.setStatus(rs.getString("status"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+	
+	/**
+	 * 후기 댓글 등록
+	 */
+	public void insertComment(CommentBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "insert into comment(target_kind, target_no, member_id, content) values (?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getTargetKind());
+	        pstmt.setInt(2, bean.getTargetNo());
+	        pstmt.setString(3, bean.getMemberId());
+	        pstmt.setString(4, bean.getContent());
+	        pstmt.executeUpdate();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	}
+	
+	/**
+	 * 기관에 등록된 후기 한 건 조회
+	 */
+	public BoardBean getAgencyReview(int boardNo, int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    String sql = null;
+	    BoardBean bean = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
+	                + "from board b "
+	                + "join rental r on b.rental_no = r.rental_no "
+	                + "join product p on r.product_no = p.product_no "
+	                + "where b.board_no = ? and p.agency_no = ? and b.category = 'REVIEW' and b.status not in ('HIDDEN', 'DELETED')";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, boardNo);
+	        pstmt.setInt(2, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            bean = new BoardBean();
+
+	            bean.setBoardNo(rs.getInt("board_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setCategory(rs.getString("category"));
+	            bean.setTitle(rs.getString("title"));
+	            bean.setContent(rs.getString("content"));
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setSatisfaction(rs.getInt("satisfaction"));
+	            bean.setStatus(rs.getString("status"));
+	            bean.setRegDate(rs.getString("reg_date"));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return bean;
+	}
+}
