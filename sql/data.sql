@@ -1043,44 +1043,80 @@ WHERE mod(crc32(concat('도움여부',n.k,'_',b.board_no)),100) < 35
 ON DUPLICATE KEY UPDATE helpful.reg_date = helpful.reg_date;
 
 -- 신고 (드물게). 대상은 게시글 · 기관 · 매칭 상대 세 가지다 (CMU-15)
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'BOARD', b.board_no,
        concat('usr', lpad(mod(crc32(concat('신고자',b.board_no)),300)+1,3,'0')),
        elt(mod(crc32(concat('신고사유',b.board_no)),4)+1,
            '광고성 글로 보입니다.','같은 글이 여러 번 올라왔습니다.',
-           '내용이 사실과 다른 것 같습니다.','불쾌한 표현이 있습니다.'),
-       if(mod(crc32(concat('신고처리',b.board_no)),10) < 4,'Y','N')
+           '내용이 사실과 다른 것 같습니다.','불쾌한 표현이 있습니다.')
 FROM board b
 WHERE mod(crc32(concat('신고여부',b.board_no)),100) < 4;
 
 -- 기관 신고 (화면 11)
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'AGENCY', a.agency_no,
        concat('usr', lpad(mod(crc32(concat('기관신고자', a.agency_no)),300)+1, 3, '0')),
        elt(mod(crc32(concat('기관신고사유', a.agency_no)),4)+1,
            '전화를 받지 않습니다.',
            '올라온 물품과 실제 상태가 다릅니다.',
            '운영 시간이 안내와 다릅니다.',
-           '예약을 해 두고 갔는데 물품이 없었습니다.'),
-       if(mod(crc32(concat('기관신고처리', a.agency_no)),10) < 3, 'Y', 'N')
+           '예약을 해 두고 갔는데 물품이 없었습니다.')
 FROM agency a
 WHERE a.approve_status = 'APPROVED'
   AND mod(crc32(concat('기관신고여부', a.agency_no)),100) < 30;
 
 -- 매칭 상대 신고 (화면 8). 신고하는 사람은 요청서를 쓴 보호자다.
 --   care_link 에는 보호자 아이디가 없어 request_no 를 타고 care_request 에서 가져온다
-INSERT INTO report (target_kind, target_no, member_id, reason, process_yn)
+INSERT INTO report (target_kind, target_no, member_id, reason)
 SELECT 'LINK', l.link_no, cr.member_id,
        elt(mod(crc32(concat('매칭신고사유', l.link_no)),4)+1,
            '약속한 시간에 오지 않으셨습니다.',
            '연락이 되지 않습니다.',
            '대화에서 불쾌한 말을 들었습니다.',
-           '처음 이야기한 조건과 다릅니다.'),
-       if(mod(crc32(concat('매칭신고처리', l.link_no)),10) < 2, 'Y', 'N')
+           '처음 이야기한 조건과 다릅니다.')
 FROM care_link l
 JOIN care_request cr ON cr.request_no = l.request_no
 WHERE l.status IN ('ACCEPTED', 'CLOSED')
   AND mod(crc32(concat('매칭신고여부', l.link_no)),100) < 6;
+
+-- 신고 일시를 흩뜨린다. 그냥 두면 reg_date 기본값 때문에
+--   35건이 전부 "스크립트 돌린 그 시각" 으로 똑같이 찍혀서 목록이 어색해진다.
+--   게시글 신고는 그 글이 올라온 뒤, 매칭 상대 신고는 문의가 열린 뒤에 들어온다.
+UPDATE report r
+  LEFT JOIN board     b ON r.target_kind = 'BOARD'  AND b.board_no  = r.target_no
+  LEFT JOIN agency    a ON r.target_kind = 'AGENCY' AND a.agency_no = r.target_no
+  LEFT JOIN care_link l ON r.target_kind = 'LINK'   AND l.link_no   = r.target_no
+   SET r.reg_date = CASE r.target_kind
+         WHEN 'BOARD'  THEN date_add(b.reg_date,
+                           interval mod(crc32(concat('신고일시', b.board_no)),
+                                        greatest(timestampdiff(hour, b.reg_date, '2026-09-27 23:00:00') - 1, 1))
+                                  + 1 hour)
+         WHEN 'AGENCY' THEN date_sub('2026-09-27 20:00:00',
+                                  interval mod(crc32(concat('기관신고일시', a.agency_no)), 2160) hour)
+         WHEN 'LINK'   THEN date_add(l.reg_date,
+                           interval mod(crc32(concat('매칭신고일시', l.link_no)), 480) + 24 hour)
+       END;
+
+-- 신고 처리 결과 (ADM-05)
+--   10건 중 4건은 관리자가 이미 처리한 것으로 둔다.
+--   게시글은 숨김 · 경고 · 문제없음 세 가지, 기관과 매칭 상대는 경고 · 문제없음 두 가지다.
+--     · 기관을 숨기면(승인 대기로 되돌리면) 그 기관 물품이 검색에서 통째로 빠져
+--       다른 화면 시연이 흔들린다. 그래서 시연 데이터에는 숨김을 두지 않는다.
+--     · 매칭 상대는 설계상 숨김이 없다. 경고만 남기고 정지는 회원 관리에서 따로 한다.
+UPDATE report
+   SET process_result = if(target_kind = 'BOARD',
+                           elt(mod(crc32(concat('처리결과', report_no)), 3) + 1, 'HIDE', 'WARN', 'PASS'),
+                           elt(mod(crc32(concat('처리결과', report_no)), 2) + 1, 'WARN', 'PASS')),
+       process_date   = date_add(reg_date,
+                                 interval mod(crc32(concat('처리시각', report_no)), 48) + 2 hour)
+ WHERE mod(crc32(concat('처리여부', report_no)), 10) < 4;
+
+-- 숨김으로 처리한 게시글은 실제로 가린다. 처리 결과와 글 상태가 어긋나면 안 된다.
+UPDATE board b
+  JOIN report r ON r.target_kind = 'BOARD' AND r.target_no = b.board_no
+   SET b.status = 'HIDDEN'
+ WHERE r.process_result = 'HIDE';
+
 -- ════════ 구직 공고 · 알림 · 알림 설정 ════════
 
 -- 돌보미 구직 공고 (활동 중인 돌보미의 일부가 올린다)

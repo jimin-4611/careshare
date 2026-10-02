@@ -448,7 +448,8 @@ CREATE TABLE `report` (
   `target_no` INT NOT NULL  COMMENT '신고 대상 번호. target_kind 에 따라 board_no · agency_no · link_no 를 가리킨다',
   `member_id` VARCHAR(20) NOT NULL  COMMENT '신고한 회원',
   `reason` VARCHAR(200) NULL  COMMENT '신고 사유',
-  `process_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '처리 여부 Y/N',
+  `process_result` VARCHAR(10) NOT NULL DEFAULT 'WAIT'  COMMENT 'WAIT(미처리) / HIDE(숨김) / WARN(경고) / PASS(문제없음)',
+  `process_date` DATETIME NULL  COMMENT '관리자가 처리한 일시. 미처리면 비어 있다',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '신고 일시',
   PRIMARY KEY (`report_no`),
   UNIQUE KEY `uq_report_target` (`target_kind`, `target_no`, `member_id`)

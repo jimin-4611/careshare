@@ -83,4 +83,3 @@ SELECT r.rental_no 번호, p.item_name 물품, m.name 신청자,
   JOIN product p ON p.product_no = r.product_no
  WHERE r.get_type = 'DELIVERY'
  ORDER BY r.rental_no LIMIT 10;
-

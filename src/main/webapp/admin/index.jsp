@@ -160,22 +160,42 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <% } else {
            for (int i = 0; i < waitReport.size(); i++) {
              ReportBean report = waitReport.get(i);
-             BoardBean board = mgr.getReportBoard(report.getBoardNo());
+
+             /* 대상에 따라 뱃지 글자와 "보기" 주소가 달라진다.
+                매칭 상대는 관리자가 들어갈 화면이 없어 보기 단추를 두지 않는다. */
+             String kind     = report.getTargetKind();
+             String kindName = "게시글";
+             String viewUrl  = request.getContextPath()
+                             + "/community/read.jsp?board_no=" + report.getTargetNo();
+             if ("AGENCY".equals(kind)) {
+               kindName = "기관";
+               viewUrl  = request.getContextPath()
+                        + "/share/agencyDetail.jsp?agency_no=" + report.getTargetNo();
+             } else if ("LINK".equals(kind)) {
+               kindName = "매칭 상대";
+               viewUrl  = null;
+             }
       %>
       <tr>
-        <td><%=report.getReportNo()%></td><td><span class="badge b-gray">게시글</span></td>
+        <td><%=report.getReportNo()%></td>
+        <td><span class="badge b-gray"><%=kindName%></span></td>
         <td>
-          <span class="nm3"><%=board == null ? "게시글을 찾을 수 없습니다." : board.getTitle()%></span>
-          <span class="sm"><%=report.getReason()%> · 게시글 #<%=report.getBoardNo()%>
-          <% if (board != null) { %> · <%= "HIDDEN".equals(board.getStatus()) ? "비공개" : board.getStatus() %><% } %></span>
+          <span class="nm3"><%= report.getTargetName() == null
+                                ? "대상을 찾을 수 없습니다." : report.getTargetName() %></span>
+          <span class="sm"><%=report.getReason()%> · <%=kindName%> #<%=report.getTargetNo()%></span>
         </td>
         <td><%=report.getMemberId()%></td><td><%=report.getRegDate()%></td>
         <td><div class="act2">
-          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%=report.getBoardNo()%>">글 보기</a>
+          <% if (viewUrl != null) { %>
+          <a class="btn btn-ghost btn-sm" href="<%=viewUrl%>">보기</a>
+          <% } %>
           <form method="post" action="<%=request.getContextPath()%>/admin/reportProc.jsp">
             <input type="hidden" name="report_no" value="<%=report.getReportNo()%>">
+            <% if (!"LINK".equals(kind)) { %>
             <button type="submit" name="act" value="hide" class="btn btn-primary btn-sm">숨기기</button>
-            <button type="submit" name="act" value="dismiss" class="btn btn-ghost btn-sm">문제없음</button>
+            <% } %>
+            <button type="submit" name="act" value="warn" class="btn btn-ghost btn-sm">경고</button>
+            <button type="submit" name="act" value="pass" class="btn btn-ghost btn-sm">문제없음</button>
           </form>
         </div></td>
       </tr>
