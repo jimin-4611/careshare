@@ -413,7 +413,7 @@ public class AdminMgr {
 				/* 2. 숨기기 — 대상에 따라 뜻이 다르다 */
 				if ("HIDE".equals(result)) {
 					if ("BOARD".equals(targetKind)) {
-						sql = "update board set status = 'HIDDEN' where board_no = ?";
+						sql = "update board set status = 'HIDDEN' where board_no = ? and status != 'DELETED'";
 					} else {
 						sql = "update agency set approve_status = 'PENDING' where agency_no = ?";
 					}

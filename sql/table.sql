@@ -389,7 +389,7 @@ CREATE TABLE `board` (
   `rental_no` INT NULL  COMMENT '인증 후기일 때 연결된 대여 건 (CMU-13)',
   `satisfaction` TINYINT NULL  COMMENT '인증 후기의 만족도 1~5',
   `agency_no` INT NULL  COMMENT '기관에 한 질문일 때 그 기관 (CMU-14). 일반 글이면 NULL',
-  `status` VARCHAR(10) NOT NULL DEFAULT 'NORMAL'  COMMENT 'NORMAL / OPEN / SOLVED / PINNED / HIDDEN',
+  `status` VARCHAR(10) NOT NULL DEFAULT 'NORMAL'  COMMENT 'NORMAL / OPEN / SOLVED / PINNED / HIDDEN(신고로 숨김) / DELETED(작성자가 지움)',
   `hit` INT NOT NULL DEFAULT 0  COMMENT '조회수',
   `pick_answer_no` INT NULL  COMMENT '채택된 답변 번호 (CMU-08)',
   `reg_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP  COMMENT '작성 일시',
