@@ -41,7 +41,18 @@ if (showFit) fitCgv = mMgr.listForProfile(loginId, 4);
 int openCount = rMgr.countOpen();                        // 지금 열려 있는 요청 수
 Vector<TagBean> sitTags = tMgr.listTagWithOpenCount(8);  // 상황 태그와 요청 수
 
+/* 돌보미 둘러보기 — 승인 완료 · 활동 중인 돌보미 중 평점 높은 순 3명 (돌보미 찾기 화면과 같은 조회) */
+CaregiverMgr cgMgr = new CaregiverMgr();
+Vector<CaregiverBean> topCg = cgMgr.listSearch(null, null, null, null, null, "rating", 0, 3);
+
 String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
+%>
+<%!
+	/* 화면에 찍는 값에서 HTML 을 막는다 */
+	static String esc(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+	}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -76,6 +87,12 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 .mine .t small{font-size:13px;color:var(--sub)}
 .mine .n{text-align:right;font-size:13px;color:var(--sub);flex:none}
 .mine .n b{display:block;font-size:17px;color:var(--mint-dark);font-weight:800}
+.split{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-bottom:34px;align-items:stretch}
+.split .sec{margin-bottom:0;min-width:0;display:flex;flex-direction:column}
+.split .sec > .mine,.split .sec > .empty{flex:1}
+.cglist .r{color:inherit;text-decoration:none}
+.cglist .t b{white-space:nowrap}
+.cglist .t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tagbar{display:flex;flex-wrap:wrap;gap:8px}
 .tagbar a{border:1px solid #dce9e5;background:#fff;border-radius:var(--r-pill);padding:9px 16px;
   font-size:13px;color:#5b6b68;text-decoration:none}
@@ -144,6 +161,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
     </div>
   </div>
 
+  <div class="split">
   <div class="sec">
     <div class="sec-h">
       <h3>내 요청서</h3>
@@ -247,6 +265,39 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 <%    } %>
     </div>
 <%  } %>
+  </div>
+
+  <%-- 돌보미 둘러보기 — 요청서 없이도 돌보미 찾기(SCH-05)로 들어가는 길. 평점 높은 순 3명 --%>
+  <div class="sec">
+    <div class="sec-h">
+      <h3>돌보미 찾아보기</h3>
+      <a href="<%=request.getContextPath()%>/care/caregiverList.jsp">전체 보기</a>
+    </div>
+<% if (topCg.size() == 0) { %>
+    <div class="empty">
+      <p>아직 활동 중인 돌보미가 없습니다</p>
+    </div>
+<% } else { %>
+    <div class="mine cglist">
+<%   for (int i = 0; i < topCg.size(); i++) {
+         CaregiverBean cg = topCg.get(i);
+         MemberBean cm = cgMgr.getMember(cg.getMemberId());
+         String cn = (cm == null || cm.getName() == null || cm.getName().length() == 0) ? "돌" : cm.getName();
+         Vector<CaregiverOptionBean> crg = cgMgr.listOption(cg.getMemberId(), "REGION");
+         String cRegion = crg.size() == 0 ? "" : crg.get(0).getCodeValue() + (crg.size() > 1 ? " 외 " + (crg.size() - 1) : "");
+%>
+      <a class="r" href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= esc(cg.getMemberId()) %>">
+        <span class="t">
+          <b><%= esc(cn.substring(0, 1)) %>○○ 돌보미<% if (cm != null && "EXCELLENT".equals(cm.getMatchGrade())) { %> <span class="badge b-mint">우수</span><% } %></b>
+          <small><%= "M".equals(cg.getGender()) ? "남성" : "여성" %><%= cRegion.length() == 0 ? "" : " · " + esc(cRegion) %>
+            · <%= cg.getReviewCount() > 0 ? "★ " + String.format("%.1f", cg.getAvgRating()) : "새 돌보미" %>
+            · <%= cg.getCareerYear() > 0 ? "경력 " + cg.getCareerYear() + "년" : "경력 신규" %></small>
+        </span>
+      </a>
+<%   } %>
+    </div>
+<% } %>
+  </div>
   </div>
 
 <% if (showFit) { %>
