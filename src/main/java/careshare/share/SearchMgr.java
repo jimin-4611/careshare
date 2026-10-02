@@ -103,6 +103,7 @@ public class SearchMgr {
 					+ "AND bp.item_name LIKE ? "
 					+ "AND (? = '' OR bp.category = ?) "
 					+ "AND bp.benefit_yn = 'Y' "
+					+ "AND bp.target_type = 'SENIOR' "
 					+ "AND (? = 0 OR bi.status = 'AVAILABLE') "
 					+ ") THEN 1 ELSE 0 END AS benefit_priority "
 					+ "FROM agency a "

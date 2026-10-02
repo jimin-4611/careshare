@@ -22,11 +22,11 @@
 	}
 	
 	/* 게시글 작성은 이용자만 가능 */
-	if (!"USER".equals(typeKey)) {
-		response.sendRedirect(request.getContextPath() + "/community/list.jsp");
-		return;
-	}
-	
+	   if (!"USER".equals(typeKey)) {
+	      response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+	      return;
+	   }
+		
 	String boardDir = UploadPath.BOARD;
 	
 	File boardFolder = new File(boardDir);
@@ -388,4 +388,6 @@
 	}
 	
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+
+
 %>

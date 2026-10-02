@@ -1,12 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.community.*" %>
+<%@ page import="careshare.common.UploadFileBean" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
 <%
 /* 화면 19 · 게시글 상세
-   답변 조회·등록·채택, 댓글 조회, 도움됐어요 조회까지 연결했다.
-   댓글 등록·삭제, 도움됐어요 등록, 신고·수정/삭제는 담당자 협의 뒤 연결한다. */
+   답변 조회·등록·채택, 댓글 조회, 도움됐어요 조회·등록까지 연결했다 (10월 2일 추가).
+   댓글 등록·삭제는 담당자 협의 뒤 연결한다. */
 request.setAttribute("menu", "community");
 request.setAttribute("title", "게시글 상세");
 int boardNo = 0;
@@ -44,10 +45,30 @@ if ("QNA".equals(board.getCategory())) {
 
 Vector<CommentBean> boardCommentList = mgr.getCommentList("BOARD", boardNo);
 
+// 게시글 첨부 이미지 목록 조회와 출력 여부 확인 (10월 2일 추가)
+Vector<UploadFileBean> boardFileList = mgr.getBoardFiles(boardNo);
+boolean hasBoardFile = false;
+if (boardFileList != null) {
+	for (int i = 0; i < boardFileList.size(); i++) {
+		UploadFileBean boardFile = boardFileList.get(i);
+		if (boardFile != null && boardFile.getFileNo() > 0) {
+			hasBoardFile = true;
+			break;
+		}
+	}
+}
+
 String helpfulMemberId = (String)session.getAttribute("idKey");
 int boardHelpfulCount = mgr.getHelpfulCount("BOARD", boardNo);
 boolean boardHelpful = helpfulMemberId != null && mgr.isHelpful("BOARD", boardNo, helpfulMemberId);
-String helpfulLoginUrl = request.getContextPath() + "/member/login.jsp?url="
+
+// 댓글 작성 가능 회원 유형과 로그인 복귀 주소 확인 (10월 2일 추가)
+boolean canWriteComment = session.getAttribute("idKey") != null
+		&& ("USER".equals(session.getAttribute("typeKey"))
+				|| "CAREGIVER".equals(session.getAttribute("typeKey"))
+				|| "AGENCY".equals(session.getAttribute("typeKey"))
+				|| "ADMIN".equals(session.getAttribute("typeKey")));
+String commentLoginUrl = request.getContextPath() + "/member/login.jsp?url="
 		+ java.net.URLEncoder.encode("/community/read.jsp?board_no=" + boardNo,
 				java.nio.charset.StandardCharsets.UTF_8);
 
@@ -97,21 +118,35 @@ boolean canPick = session.getAttribute("idKey") != null
       </p>
     <% } %>
 
-    <% if ("REVIEW".equals(board.getCategory())) { %>
-      <p><span class="badge b-yellow">만족도 <%=board.getSatisfaction()%>점</span></p>
-    <% } %>
-
     <div style="white-space:pre-wrap;"><%=board.getContent()%></div>
-    <p>
+    <%-- 게시글 첨부 이미지 출력 (10월 2일 추가) --%>
+    <% if (hasBoardFile) { %>
+      <div class="field">
+        <% for (int i = 0; i < boardFileList.size(); i++) {
+             UploadFileBean boardFile = boardFileList.get(i);
+             if (boardFile != null && boardFile.getFileNo() > 0) { %>
+          <%-- 게시글 첨부 이미지 표시 크기 조정 (10월 2일 추가) --%>
+          <img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=boardFile.getFileNo()%>" alt="게시글 첨부 이미지" style="display:block;max-width:100%;max-height:480px;width:auto;height:auto;">
+        <%   }
+           } %>
+      </div>
+    <% } %>
+    <%-- 게시글 도움됐어요 등록 연결 (10월 2일 추가) --%>
+    <form method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+      <input type="hidden" name="target_kind" value="BOARD">
+      <input type="hidden" name="target_no" value="<%=boardNo%>">
+      <input type="hidden" name="board_no" value="<%=boardNo%>">
       <span class="badge b-gray">도움됐어요 <%=boardHelpfulCount%></span>
       <% if (helpfulMemberId == null) { %>
-        <a class="btn btn-ghost btn-sm" href="<%=helpfulLoginUrl%>">로그인 후 이용</a>
+        <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
+      <% } else if (board.getMemberId().equals(helpfulMemberId)) { %>
+        <%-- 작성자 본인에게는 게시글 도움됐어요 버튼 미표시 (10월 2일 추가) --%>
       <% } else if (boardHelpful) { %>
         <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
       <% } else { %>
-        <span class="badge b-mint">아직 도움됐어요를 누르지 않았습니다</span>
+        <button type="submit" class="btn btn-ghost btn-sm">도움됐어요</button>
       <% } %>
-    </p>
+    </form>
   </article>
 
   <section class="card">
@@ -124,7 +159,32 @@ boolean canPick = session.getAttribute("idKey") != null
       <div class="field">
         <p><b><%=comment.getMemberId()%></b> <span class="badge b-mint"><%=comment.getRegDate()%></span></p>
         <div style="white-space:pre-wrap;"><%=comment.getContent()%></div>
+        <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
+          <%-- 본인 게시글 댓글에만 삭제 버튼 표시 (10월 2일 추가) --%>
+          <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
+            <input type="hidden" name="act" value="delete">
+            <input type="hidden" name="comment_no" value="<%=comment.getCommentNo()%>">
+            <input type="hidden" name="board_no" value="<%=boardNo%>">
+            <button type="submit" class="btn btn-ghost btn-sm" onclick="return confirm('댓글을 삭제하시겠습니까?');">삭제</button>
+          </form>
+        <% } %>
       </div>
+    <% } %>
+    <%-- 게시글 댓글 등록 폼 (10월 2일 추가) --%>
+    <% if (canWriteComment) { %>
+      <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
+        <input type="hidden" name="target_kind" value="BOARD">
+        <input type="hidden" name="target_no" value="<%=boardNo%>">
+        <input type="hidden" name="board_no" value="<%=boardNo%>">
+        <div class="field">
+          <label for="boardCommentContent">댓글</label>
+          <textarea id="boardCommentContent" name="content" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">댓글 등록</button>
+      </form>
+    <% } else if (session.getAttribute("idKey") == null) { %>
+      <%-- 비로그인 댓글 작성 안내와 로그인 연결 (10월 2일 추가) --%>
+      <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=commentLoginUrl%>">로그인</a>해 주세요.</div>
     <% } %>
   </section>
 
@@ -154,16 +214,31 @@ boolean canPick = session.getAttribute("idKey") != null
 		  <% int answerHelpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
 		     boolean answerHelpful = helpfulMemberId != null
 					 && mgr.isHelpful("ANSWER", answer.getAnswerNo(), helpfulMemberId); %>
-		  <p>
-		    <span class="badge b-gray">도움됐어요 <%=answerHelpfulCount%></span>
-		    <% if (helpfulMemberId == null) { %>
-		      <span class="badge b-mint">로그인 후 이용</span>
-		    <% } else if (answerHelpful) { %>
-		      <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
-		    <% } else { %>
-		      <span class="badge b-mint">아직 도움됐어요를 누르지 않았습니다</span>
+		  <%-- 답변 도움됐어요와 채택 버튼 한 줄 정렬 (10월 2일 추가) --%>
+		  <div class="submit-bar">
+		    <form method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+		      <input type="hidden" name="target_kind" value="ANSWER">
+		      <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
+		      <input type="hidden" name="board_no" value="<%=boardNo%>">
+		      <span class="badge b-gray">도움됐어요 <%=answerHelpfulCount%></span>
+		      <% if (helpfulMemberId == null) { %>
+		        <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
+		      <% } else if (answerHelpful) { %>
+		        <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
+		      <% } else { %>
+		        <button type="submit" class="btn btn-ghost btn-sm">도움됐어요</button>
+		      <% } %>
+		    </form>
+
+		    <% if (canPick) { %>
+		      <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
+		        <input type="hidden" name="act" value="pick">
+		        <input type="hidden" name="board_no" value="<%=boardNo%>">
+		        <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
+		        <button type="submit" class="btn btn-ghost btn-sm">이 답변 채택</button>
+		      </form>
 		    <% } %>
-		  </p>
+		  </div>
 
 		  <% Vector<CommentBean> answerCommentList = mgr.getCommentList("ANSWER", answer.getAnswerNo()); %>
 		  <% for (int j = 0; j < answerCommentList.size(); j++) {
@@ -171,16 +246,32 @@ boolean canPick = session.getAttribute("idKey") != null
 		    <div class="field" style="margin-left:32px;">
 		      <p><b><%=comment.getMemberId()%></b> <span class="badge b-mint"><%=comment.getRegDate()%></span></p>
 		      <div style="white-space:pre-wrap;"><%=comment.getContent()%></div>
+		      <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
+		        <%-- 본인 답변 댓글에만 삭제 버튼 표시 (10월 2일 추가) --%>
+		        <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
+		          <input type="hidden" name="act" value="delete">
+		          <input type="hidden" name="comment_no" value="<%=comment.getCommentNo()%>">
+		          <input type="hidden" name="board_no" value="<%=boardNo%>">
+		          <button type="submit" class="btn btn-ghost btn-sm" onclick="return confirm('댓글을 삭제하시겠습니까?');">삭제</button>
+		        </form>
+		      <% } %>
 		    </div>
 		  <% } %>
-
-		  <% if (canPick) { %>
-		    <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-		      <input type="hidden" name="act" value="pick">
+		  <%-- 답변 댓글 등록 폼 (10월 2일 추가) --%>
+		  <% if (canWriteComment) { %>
+		    <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
+		      <input type="hidden" name="target_kind" value="ANSWER">
+		      <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
 		      <input type="hidden" name="board_no" value="<%=boardNo%>">
-		      <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
-		      <button type="submit" class="btn btn-ghost btn-sm">이 답변 채택</button>
+		      <div class="field">
+		        <label for="answerCommentContent_<%=answer.getAnswerNo()%>">댓글</label>
+		        <textarea id="answerCommentContent_<%=answer.getAnswerNo()%>" name="content" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
+		      </div>
+		      <button type="submit" class="btn btn-primary btn-sm">댓글 등록</button>
 		    </form>
+		  <% } else if (session.getAttribute("idKey") == null) { %>
+		    <%-- 비로그인 답변 댓글 작성 안내와 로그인 연결 (10월 2일 추가) --%>
+		    <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=commentLoginUrl%>">로그인</a>해 주세요.</div>
 		  <% } %>
         </div>
       <% } %>
@@ -218,6 +309,19 @@ boolean canPick = session.getAttribute("idKey") != null
         <p><span class="badge b-yellow"><%=agency.getAgencyName()%>기관에 한 질문</span></p>
       <% } %>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/list.jsp">목록으로</a>
+      <% if (helpfulMemberId != null && board.getMemberId().equals(helpfulMemberId)) { %>
+        <%-- 게시글 작성자 본인에게만 기존 수정·삭제 기능으로 연결 (10월 2일 추가) --%>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?board_no=<%=boardNo%>">수정</a>
+        <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/community/boardProc.jsp">
+          <input type="hidden" name="act" value="delete">
+          <input type="hidden" name="board_no" value="<%=boardNo%>">
+          <button type="submit" class="btn btn-ghost btn-sm" onclick="return confirm('글을 삭제하시겠습니까?');">삭제</button>
+        </form>
+      <% } %>
+      <% if (helpfulMemberId == null || !board.getMemberId().equals(helpfulMemberId)) { %>
+        <%-- 게시글 작성자 본인을 제외하고 기존 신고 화면으로 이동하는 링크 (10월 2일 추가) --%>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/report.jsp?type=BOARD&no=<%=boardNo%>">신고하기</a>
+      <% } %>
     </section>
   </aside>
 </main>
