@@ -34,6 +34,14 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
      int[] itemCount = itemMgr.getItemCount(productNo);
      able = itemCount[1];
    }
+
+  String rentalError = request.getParameter("error");
+  String rentalErrorMessage = null;
+  if ("visit".equals(rentalError)) {
+      rentalErrorMessage = "방문 수령 정보를 모두 입력해 주세요.";
+  } else if ("delivery".equals(rentalError)) {
+      rentalErrorMessage = "배송 받는 분 이름, 연락처, 주소를 모두 입력해 주세요.";
+  }
    
    
 %>
@@ -75,6 +83,10 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <input type="hidden" name="product_no" value="<%=productNo%>">
 
   <div class="fcol">
+    <% if (rentalErrorMessage != null) { %>
+      <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)"><%=rentalErrorMessage%></div>
+    <% } %>
+
     <div class="warn">
       신청하신다고 바로 빌려지는 것은 아닙니다. 기관이 승인하면서 실물 1대를 배정합니다.
       지금 빌릴 수 있는 것은 <b><%=able%>개</b>입니다.
@@ -173,17 +185,17 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="row">
     <div class="field">
       <label>이름<span class="req">*</span></label>
-      <input type="text" name="delivery_user_name">
+      <input type="text" name="recv_name">
     </div>
 
     <div class="field">
       <label>연락처<span class="req">*</span></label>
-      <input type="text" name="delivery_user_phone">
+      <input type="text" name="recv_phone">
     </div>
   </div>
 
   <div class="field" style="margin-top:14px">
-    <label>받을 주소</label>
+    <label>받을 주소<span class="req">*</span></label>
     <div class="field">
     <label>배송 주소<span class="req">*</span></label>
 

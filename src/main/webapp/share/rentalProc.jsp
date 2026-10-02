@@ -3,6 +3,8 @@
 <%@ page import="careshare.common.*" %>
 <%@ page import="java.time.LocalDate" %>
 <%
+
+//(10월 2일 수정, 235~238줄 삭제)
 /* ═════════════════════════════════════════════════════════════
    대여 처리 — act 값으로 갈라진다
 
@@ -194,12 +196,25 @@ try {
 
 String startDate = request.getParameter("start_date");
 
-String getType = request.getParameter("get_type");
+// (10월 2일 수정)
+String getType = "DELIVERY".equals(request.getParameter("get_type"))
+		? "DELIVERY"
+		: "VISIT";
 
 //(10월 2일 추가 recv 써야함)
 String recvName = request.getParameter("recv_name");
 String recvPhone = request.getParameter("recv_phone");
 String recvAddr = request.getParameter("recv_addr");
+
+// (10월 2일 수정)
+String recvAddr2 = request.getParameter("recv_addr2");
+
+// (10월 2일 수정)
+String recvAddrBase = recvAddr == null ? "" : recvAddr.trim();
+String recvAddrDetail = recvAddr2 == null ? "" : recvAddr2.trim();
+recvAddr = recvAddrDetail.isEmpty()
+		? recvAddrBase
+		: recvAddrBase + " " + recvAddrDetail;
 
 String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
@@ -217,12 +232,6 @@ String requestMemo = request.getParameter("request_memo");
 if (gradeAgreeYn == null) {
 	gradeAgreeYn = "N";
 }
-
-/* 테스트용으로 잠시 넣음 */
-System.out.println("productNo = " + productNo);
-System.out.println("periodDays = " + periodDays);
-System.out.println("startDate = " + startDate);
-System.out.println("getType = " + getType);
 
 /* 3. 기본값 검증 */
 if (productNo <= 0 ||
@@ -288,13 +297,6 @@ if ("VISIT".equals(getType)) {
         return;
     }
 
-} else {
-
-	response.sendRedirect(
-		request.getContextPath()
-		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
-	);
-	return;
 }
 
 
@@ -391,6 +393,13 @@ bean.setGetType(getType);
 bean.setRecvName(recvName);
 bean.setRecvPhone(recvPhone);
 bean.setRecvAddr(recvAddr);
+
+// (10월 2일 수정)
+if ("VISIT".equals(getType)) {
+	bean.setRecvName(null);
+	bean.setRecvPhone(null);
+	bean.setRecvAddr(null);
+}
 
 
 /* 11. DB 저장 */
