@@ -81,8 +81,16 @@ for (RentalBean rbean : rlist) {
     } else if ("RETURNED".equals(rbean.getStatus())) {
         ItemBean item = imgr.getItem(rbean.getItemNo());
         
-        if(item != null && "CHECKING".equals(item.getStatus())) returnedCount++;
+        /* 점검 대기 건수
+        	- 반납은 완료되었지만 아직 점검 결과가 없는 대여 건
+        	- 현재 실물 상태가 CHECKING인 경우만 점검 대기로 계산
+        	- 과거에 점검이 완료된 동일 실물의 대여 건이 다시 집계되지 않도록 checkResult가 없는 경우만 포함*/
+        boolean checkPending = (rbean.getCheckResult() == null || rbean.getCheckResult().trim().isEmpty()
+        		&& item != null && "CHECKING".equals(item.getStatus()));
         
+        if(checkPending) returnedCount++;
+        
+        /* 점검 결과가 저장된 반납 건은 완료 건수로 계산 */
         if(rbean.getCheckResult() != null && !rbean.getCheckResult().trim().isEmpty()) doneCount++;
 
     } else if ("OVERDUE".equals(rbean.getStatus())) {

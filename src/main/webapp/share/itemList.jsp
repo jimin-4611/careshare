@@ -49,10 +49,20 @@ int[] sum = pmgr.getSummary(agencyNo);
 Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
 
 int selProductNo = 0;
-if(request.getParameter("product_no") != null){
-	selProductNo = Integer.parseInt(request.getParameter("product_no"));
-} else if(plist.size() > 0) {
-	selProductNo = plist.get(0).getProductNo();
+String productNoParam = request.getParameter("product_no");
+
+/* product_no가 실제 숫자값으로 전달된 경우에만 선택 제품 번호로 사용 */
+if (productNoParam != null && !productNoParam.trim().isEmpty()) {
+    try {
+        selProductNo = Integer.parseInt(productNoParam);
+    } catch (NumberFormatException e) {
+        selProductNo = 0;
+    }
+}
+
+/* 선택 제품이 없으면 현재 페이지의 첫 번째 제품을 기본 선택 */
+if (selProductNo == 0 && plist.size() > 0) {
+    selProductNo = plist.get(0).getProductNo();
 }
 
 String selProductName = "";
@@ -169,8 +179,9 @@ if(selProductNo != 0){
 	    		boolean sel = (pbean.getProductNo() == selProductNo);
 	    		int[] itemCount = imgr.getItemCount(pbean.getProductNo());
 		%>
+			<!-- 제품 행 클릭 시 해당 제품의 실물 목록을 표시하고 현재 페이지 유지 -->
 		    <tr class="<%=sel ? "on" : ""%>"
-		        onclick="location.href='?product_no=<%=pbean.getProductNo()%>&category=<%=category%>'">
+		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section'">
 		        <td>
 		            <div class="pname">
 		                <span>
@@ -196,8 +207,9 @@ if(selProductNo != 0){
     			</td>
 		        <td class="r">
 		            <div class="act">
+		            		<!-- 제품 행 클릭과 동일한 선택 상태를 사용 -->
 							<a class="btn btn-ghost btn-sm"
-								href="?product_no=<%=pbean.getProductNo()%>&category=<%=category%>"
+								href="<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section"
 								onclick="event.stopPropagation();"> 실물 관리 
 							</a> 
 							<a
@@ -239,12 +251,13 @@ if(selProductNo != 0){
 	<%if (plist.size() > 0) {%>
 	  <div class="sec">
 	    <div class="sec-head">
-	      <div>
+	      <div id="item-section">
 	        <h2>실물 목록 — <%=selProductName%></h2>
 	        <p>대여 가능 수량은 이 목록의 상태로 자동 계산됩니다. 사진은 필수입니다.</p>
 	      </div>
+	      	<!-- 실물 등록 후 현재 제품 목록 페이지로 돌아오기 위한 정보 전달 -->
 			<a class="btn btn-ghost btn-sm"
-				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>">
+				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>&nowPage=<%=nowPage%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>">
 				+ 실물 추가 (묶음 등록)
 			</a>
 		  </div>
