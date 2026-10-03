@@ -430,11 +430,12 @@ public class RentalMgr {
 	    String itemStatus = null;
 
 	    try {
+	        // 점검 결과 DISCARD를 실물 상태 DISCARDED로 연결 (10월2일21시수정)
 	        if ("NORMAL".equals(checkResult)) {
 	            itemStatus = "AVAILABLE";
 	        } else if ("REPAIR".equals(checkResult)) {
 	            itemStatus = "REPAIR";
-	        } else if ("DISCARDED".equals(checkResult)) {
+	        } else if ("DISCARD".equals(checkResult)) {
 	            itemStatus = "DISCARDED";
 	        } else {
 	            return;

@@ -3,12 +3,14 @@
 <%@ page import="careshare.share.*" %>
 <%
 /* 기관 가입 승인·반려 처리 (ADM-01) */
+// 관리자 권한 확인 (10월2일21시수정)
 if (session.getAttribute("idKey") == null
 	|| !"ADMIN".equals(session.getAttribute("typeKey"))) {
 	response.sendRedirect(request.getContextPath() + "/index.jsp");
 	return;
 }
 
+// 기관 승인 처리 요청값 확인 (10월2일21시수정)
 int agencyNo = 0;
 try { agencyNo = Integer.parseInt(request.getParameter("agency_no")); } catch (Exception e2) {}
 
@@ -22,6 +24,7 @@ if ("reject".equals(act)
 	valid = false;
 }
 
+// 승인 대기 기관의 승인·반려 처리 (10월2일21시수정)
 if (valid) {
 	AgencyMgr agencyMgr = new AgencyMgr();
 	AgencyBean agency = agencyMgr.getAgency(agencyNo);
@@ -53,5 +56,6 @@ if (valid) {
 	}
 }
 
+// 처리 후 기관 승인 탭으로 이동 (10월2일21시수정)
 response.sendRedirect(request.getContextPath() + "/admin/index.jsp?tab=agency");
 %>

@@ -664,11 +664,12 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		
 		        String checkText = "-";
 
+		        // 대여 점검 결과 DISCARD를 폐기로 표시 (10월2일21시수정)
 		        if ("NORMAL".equals(rbean.getCheckResult())) {
 		            checkText = "정상";
 		        } else if ("REPAIR".equals(rbean.getCheckResult())) {
 		            checkText = "수리 필요";
-		        } else if ("DISCARDED".equals(rbean.getCheckResult())) {
+		        } else if ("DISCARD".equals(rbean.getCheckResult())) {
 		            checkText = "폐기";
 		        }
 		%>
@@ -759,6 +760,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
             <div class="field">
+                <%-- 대여 점검 결과 입력 영역 (10월2일21시수정) --%>
                 <label>점검 결과</label>
                 <label>
                     <input type="radio" name="check_result" value="NORMAL" required>
@@ -769,7 +771,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                     <span>수리 필요</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="DISCARDED">
+                    <input type="radio" name="check_result" value="DISCARD">
                     <span>폐기</span>
                 </label>
             </div>

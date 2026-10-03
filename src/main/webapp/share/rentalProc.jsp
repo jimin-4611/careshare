@@ -138,7 +138,8 @@
 	        return;
 	    }
 
-	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARDED".equals(checkResult)) {
+	    // 대여 점검 결과 폐기 값은 DISCARD로 검증 (10월2일21시수정)
+	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARD".equals(checkResult)) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }

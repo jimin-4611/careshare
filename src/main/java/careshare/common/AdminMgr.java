@@ -12,6 +12,7 @@ import careshare.care.RequestMgr;
 import careshare.community.BoardBean;
 import careshare.community.ReportBean;
 import careshare.share.AgencyBean;
+import careshare.share.RentalMgr;
 
 /**
  * 관리자 기능 — 쉐어 ① 담당
@@ -239,6 +240,51 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 화면 24 KPI용 진행 중 매칭 수. 확정되고 아직 완료되지 않은 연결만 센다. */
+	public int countActiveMatch() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from care_link l join care_request r on r.request_no = l.request_no"
+				+ " where l.status = 'ACCEPTED' and r.status = 'MATCHED'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 화면 24 KPI용 대여 중 물품 수. 연체 건도 아직 반납 전이므로 함께 센다. */
+	public int countActiveRental() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from rental where status in ('RENTED', 'OVERDUE')";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
 	/** 회원 이용 상태를 정지 또는 해제로만 바꾼다 (ADM-04). */
 	public void updateMemberStatus(String memberId, String status) {
 		Connection con = null;
@@ -378,6 +424,7 @@ public class AdminMgr {
 		boolean oldAutoCommit = true;
 		String result = null;
 
+		// 신고 처리 행위를 내부 상태 코드로 변환 (10월2일21시수정)
 		if ("hide".equals(act))      result = "HIDE";
 		else if ("warn".equals(act)) result = "WARN";
 		else if ("pass".equals(act)) result = "PASS";
@@ -501,18 +548,22 @@ public class AdminMgr {
 	 * 각 SQL은 현재 상태를 조건으로 하므로 여러 번 실행해도 같은 결과를 유지한다.
 	 */
 	public void refreshStatus() {
+		// 대여 연체 상태 일괄 갱신 (10월2일21시수정)
 		updateOverdueRental();
 
+		// 요청서 만료와 진행 중 연결 종료 처리 (10월2일21시수정)
 		RequestMgr requestMgr = new RequestMgr();
 		requestMgr.expireOld();
 		closeExpiredCareLink();
 
+		// 만료 요청서의 기존 추천 삭제 (10월2일21시수정)
 		RecommendMgr recommendMgr = new RecommendMgr();
 		Vector<Integer> requestNos = listExpiredRequestNo();
 		for (int i = 0; i < requestNos.size(); i++) {
 			recommendMgr.deleteRecommend(requestNos.get(i).intValue());
 		}
 
+		// 기간이 지난 구직 공고 만료 처리 (10월2일21시수정)
 		JobMgr jobMgr = new JobMgr();
 		jobMgr.expireOld();
 	}
@@ -521,18 +572,41 @@ public class AdminMgr {
 	private void updateOverdueRental() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
+		Vector<String> memberIds = new Vector<String>();
+		boolean updated = false;
 
 		try {
 			con = pool.getConnection();
+			// 연체 대상 회원을 중복 없이 수집 (10월2일21시수정)
+			sql = "select distinct member_id from rental"
+				+ " where status = 'RENTED' and due_date < curdate() order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				memberIds.add(rs.getString(1));
+			}
+			rs.close();
+			pstmt.close();
+
+			// 기한이 지난 RENTED 대여를 OVERDUE로 변경 (10월2일21시수정)
 			sql = "update rental set status = 'OVERDUE'"
 				+ " where status = 'RENTED' and due_date < curdate()";
 			pstmt = con.prepareStatement(sql);
-			pstmt.executeUpdate();
+			updated = pstmt.executeUpdate() > 0;
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		if (updated) {
+			// 연체 상태 변경 후 회원별 대여 신뢰등급 재산정 연결 (10월2일21시수정)
+			RentalMgr rentalMgr = new RentalMgr();
+			for (int i = 0; i < memberIds.size(); i++) {
+				rentalMgr.updateRentGrade(memberIds.get(i));
+			}
 		}
 	}
 

@@ -27,14 +27,23 @@ if (tab == null) tab = "agency";
 %>
 
 <%
+// 관리자 페이지 기능에 필요한 Mgr 생성 (10월2일21시수정)
 AdminMgr mgr = new AdminMgr();
 
+// 승인 대기 기관 목록 조회 (10월2일21시수정)
 Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
+// 승인 대기 돌보미 목록 조회 (10월2일21시수정)
 Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING");
+// 회원 관리 목록 조회 (10월2일21시수정)
 Vector<MemberBean> members = mgr.listMember();
+// 처리 대기 신고 목록 조회 (10월2일21시수정)
 Vector<ReportBean> waitReport = mgr.listReport();
+// 태그 관리 목록 조회 (10월2일21시수정)
 Vector<TagBean> tags = new TagMgr().listAllTag();
 CaregiverMgr caregiverMgr = new CaregiverMgr();
+// 관리자 상단 KPI 현황 집계 (10월2일21시수정)
+int activeMatch = mgr.countActiveMatch();
+int activeRental = mgr.countActiveRental();
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -74,14 +83,16 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 </section>
 
 <main>
+  <%-- 관리자 상단 KPI 카드 출력 (10월2일21시수정) --%>
   <div class="kpi">
     <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=waitAgency.size()%><small>곳</small></div></div>
     <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=waitReport.size()%><small>건</small></div></div>
-    <div class="k"><div class="lb">전체 회원</div><div class="nm">1,248<small>명</small></div></div>
-    <div class="k"><div class="lb">진행 중 매칭</div><div class="nm">86<small>건</small></div></div>
-    <div class="k"><div class="lb">대여 중 물품</div><div class="nm">134<small>대</small></div></div>
+    <div class="k"><div class="lb">전체 회원</div><div class="nm"><%=members.size()%><small>명</small></div></div>
+    <div class="k"><div class="lb">진행 중 매칭</div><div class="nm"><%=activeMatch%><small>건</small></div></div>
+    <div class="k"><div class="lb">대여 중 물품</div><div class="nm"><%=activeRental%><small>대</small></div></div>
   </div>
 
+  <%-- 관리자 탭 메뉴 출력 (10월2일21시수정) --%>
   <div class="tabs" style="margin-bottom:16px">
     <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=waitAgency.size()%></b></a>
     <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=waitCaregiver.size()%></b></a>
@@ -91,6 +102,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
   </div>
 
+  <%-- 돌보미 승인·반려 영역 (10월2일21시수정) --%>
   <% if ("caregiver".equals(tab)) { %>
   <div class="tb">
     <table class="list">
@@ -145,6 +157,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </table>
   </div>
 
+  <%-- 신고 처리 영역 (10월2일21시수정) --%>
   <% } else if ("report".equals(tab)) { %>
   <div class="tb">
     <table class="list">
@@ -206,6 +219,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </table>
   </div>
 
+  <%-- 태그 관리 영역 (10월2일21시수정) --%>
   <% } else if ("tag".equals(tab)) { %>
   <div class="tagbox">
     <h2>태그 · 단어 사전</h2>
@@ -278,6 +292,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </form>
   </div>
 
+  <%-- 상태 일괄 갱신 영역 (10월2일21시수정) --%>
   <% } else if ("status".equals(tab)) { %>
   <div class="card">
     <div class="card-head"><h2>상태 일괄 갱신</h2></div>
@@ -288,6 +303,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </form>
   </div>
 
+  <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
   <% } else if ("member".equals(tab)) { %>
   <div class="tb">
     <table class="list">

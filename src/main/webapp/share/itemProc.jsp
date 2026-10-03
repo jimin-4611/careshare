@@ -10,6 +10,8 @@
 <%@ page import="careshare.share.ItemMgr" %>
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
+<%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.AgencyMgr" %>
 
 <%
 /* 로그인 및 기관 회원 확인 */
@@ -25,6 +27,23 @@ ItemMgr imgr = new ItemMgr();
 ProductMgr pmgr = new ProductMgr();
 
 int agencyNo = pmgr.getAgencyNo(memberId);
+
+if (agencyNo <= 0) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+// 승인된 기관만 실물 등록·수정 가능하도록 확인 (10월2일21시수정)
+AgencyBean agency = new AgencyMgr().getAgency(agencyNo);
+
+if (agency == null || !"APPROVED".equals(agency.getApproveStatus())) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
 
 /* 파일 업로드 폴더 */
 String itemDir = UploadPath.ITEM;
@@ -49,13 +68,6 @@ try {
 } catch (Exception e) {
     e.printStackTrace();
 
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
-if (agencyNo <= 0) {
     response.sendRedirect(
         request.getContextPath() + "/share/itemList.jsp"
     );
