@@ -549,8 +549,9 @@ public class RequestMgr {
 	}
 
 	/**
-	 * 열린 요청서 한 쪽. sort : new(최신 순) / pay(금액 높은 순) / near(내 활동 지역이 먼저)
-	 * myId 는 near 정렬에서 내 활동 지역을 찾는 데 쓰고, 내가 쓴 요청서를 목록에서 빼는 데도 쓴다. 금액을 적지 않은 요청서는 금액 순에서 뒤로 간다.
+	 * 열린 요청서 한 쪽. sort : new(최신 순, 기본) / pay(금액 높은 순). 최신 순은 작성 일시(reg_date) 기준이다.
+	 * myId 는 내가 쓴 요청서를 목록에서 빼는 데 쓴다. 금액을 적지 않은 요청서는 금액 순에서 뒤로 간다.
+	 * 같은 시각에 쓴 요청서가 쪽 사이에서 겹치거나 빠지지 않도록 마지막에 request_no 로 한 번 더 가른다.
 	 */
 	public Vector<CareRequestBean> listOpenSearch(String gu, String targetType, String careType, String tagCode,
 	                                              String fitId, String fitDay, String sort, String myId,
@@ -564,15 +565,11 @@ public class RequestMgr {
 		try {
 			con = pool.getConnection();
 			java.util.List<String> params = new java.util.ArrayList<String>();
-			params.add(myId == null ? "" : myId);                     // select 절의 near 가 먼저 물음표를 쓴다
-			sql = "select case when r.gu in (select o.code_value from caregiver_option o"
-			    + "                           where o.member_id = ? and o.kind = 'REGION') then 0 else 1 end as near,"
-			    + "       (r.pay is null or r.pay = 0) as no_pay, r.pay as pay_sort, r.*"
+			sql = "select (r.pay is null or r.pay = 0) as no_pay, r.*"
 			    + "  from care_request r"
 			    + whereOpen(gu, targetType, careType, tagCode, fitId, fitDay, myId, params);
-			if ("pay".equals(sort))       sql += " order by 2, 3 desc, 4 desc";
-			else if ("near".equals(sort)) sql += " order by 1, 4 desc";
-			else                          sql += " order by 4 desc";
+			if ("pay".equals(sort)) sql += " order by no_pay, r.pay desc, r.reg_date desc, r.request_no desc";
+			else                    sql += " order by r.reg_date desc, r.request_no desc";
 			sql += " limit ?, ?";
 
 			pstmt = con.prepareStatement(sql);
