@@ -9,6 +9,8 @@
    기능 : ADM-01 ~ ADM-08, TRS-01 ~ TRS-04 / 테이블 : member, agency, report, tag, board
    ── 관리자만 들어올 수 있다. 세션 검사를 화면 맨 위에서 한다.
    ── 관리자가 하는 일 : 기관/돌보미 승인 · 신고 처리 · 태그/회원 관리 · 상태 일괄 갱신 */
+   
+   /* 임시 주석  */
 request.setAttribute("menu",  "admin");
 request.setAttribute("title", "관리자");
 if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
