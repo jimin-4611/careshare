@@ -148,6 +148,47 @@ public class AgencyMgr {
 		}
 	}
 
+	/** 반려된 기관의 기존 정보를 수정하고 다시 승인 대기로 돌린다. */
+	public void updateRejectedAgency(int agencyNo, String memberId, AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+		int updateCount = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "update agency "
+					+ "set agency_type = ?, agency_name = ?, agency_code = ?, biz_no = ?, "
+					+ "zipcode = ?, addr1 = ?, addr2 = ?, gu = ?, phone = ?, "
+					+ "open_time = ?, intro = ?, approve_status = 'PENDING', reject_reason = null "
+					+ "where agency_no = ? and member_id = ? and approve_status = 'REJECTED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getAgencyType());
+			pstmt.setString(2, bean.getAgencyName());
+			pstmt.setString(3, bean.getAgencyCode());
+			pstmt.setString(4, bean.getBizNo());
+			pstmt.setString(5, bean.getZipcode());
+			pstmt.setString(6, bean.getAddr1());
+			pstmt.setString(7, bean.getAddr2());
+			pstmt.setString(8, bean.getGu());
+			pstmt.setString(9, bean.getPhone());
+			pstmt.setString(10, bean.getOpenTime());
+			pstmt.setString(11, bean.getIntro());
+			pstmt.setInt(12, agencyNo);
+			pstmt.setString(13, memberId);
+			updateCount = pstmt.executeUpdate();
+
+			if(updateCount == 0) {
+				throw new IllegalStateException("반려된 기관만 다시 신청할 수 있습니다.");
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("반려 기관 재신청 정보를 저장하지 못했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
 	/**
 	 * 화면에서 선택한 기관이 실제로 해당 유형이며 아직 다른 회원에게 배정되지 않았는지
 	 * 서버에서 다시 확인한다. option 값은 브라우저에서 바꿀 수 있으므로 화면 필터만 믿지 않는다.

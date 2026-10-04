@@ -42,7 +42,10 @@ public class AgencyJoinServlet extends HttpServlet {
 		}
 
 		try {
-			if(agencyMgr.getAgencyByMemberId(memberId) != null) {
+			AgencyBean agency = agencyMgr.getAgencyByMemberId(memberId);
+			if(agency != null && "REJECTED".equals(agency.getApproveStatus())) {
+				request.setAttribute("agency", agency);
+			} else if(agency != null) {
 				response.sendError(HttpServletResponse.SC_CONFLICT,
 						"이미 기관 가입 신청 이력이 있습니다.");
 				return;
