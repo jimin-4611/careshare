@@ -89,6 +89,82 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 승인 상태별 기관 수 조회 (ADM-01 페이징). */
+	public int countAgency(String status) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from agency where approve_status = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
+	}
+
+	/** 승인 상태별 기관 목록을 페이지 범위로 조회한다 (ADM-01 페이징). */
+	public Vector<AgencyBean> listAgency(String status, int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency"
+				+ " where approve_status = ?"
+				+ " order by 16 desc"
+				+ " limit ?, ?";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, count);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				AgencyBean bean = new AgencyBean();
+
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
+	}
+
 	/**
 	 * 승인 대기 기관을 승인 또는 반려한다 (ADM-01).
 	 * 이미 처리된 기관은 다시 바꾸지 않는다.
@@ -170,6 +246,83 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 승인 상태별 돌보미 수 조회 (ADM-02 페이징). */
+	public int countCaregiver(String status) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from caregiver where approve_status = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
+	}
+
+	/** 승인 상태별 돌보미 목록을 페이지 범위로 조회한다 (ADM-02 페이징). */
+	public Vector<CaregiverBean> listCaregiver(String status, int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<CaregiverBean> vlist = new Vector<CaregiverBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select member_id, gender, age_range, career_year, career_text, intro,"
+				+ " day_bit, start_time, end_time, pay, pay_nego, approve_status,"
+				+ " reject_reason, active_yn, avg_rating, review_count, match_done_count,"
+				+ " response_rate, answer_pick_count, reg_date"
+				+ " from caregiver where approve_status = ? order by 20 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, count);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				CaregiverBean bean = new CaregiverBean();
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setGender(rs.getString("gender"));
+				bean.setAgeRange(rs.getString("age_range"));
+				bean.setCareerYear(rs.getInt("career_year"));
+				bean.setCareerText(rs.getString("career_text"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setDayBit(rs.getString("day_bit"));
+				bean.setStartTime(rs.getString("start_time"));
+				bean.setEndTime(rs.getString("end_time"));
+				bean.setPay(rs.getInt("pay"));
+				bean.setPayNego(rs.getString("pay_nego"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setActiveYn(rs.getString("active_yn"));
+				bean.setAvgRating(rs.getDouble("avg_rating"));
+				bean.setReviewCount(rs.getInt("review_count"));
+				bean.setMatchDoneCount(rs.getInt("match_done_count"));
+				bean.setResponseRate(rs.getInt("response_rate"));
+				bean.setAnswerPickCount(rs.getInt("answer_pick_count"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
 	/** 승인 대기 돌보미를 승인 또는 반려한다 (ADM-02). */
 	public void updateCaregiverApprove(String memberId, String approveStatus, String rejectReason) {
 		Connection con = null;
@@ -211,6 +364,73 @@ public class AdminMgr {
 				+ " care_grade_yn, rent_grade, match_grade, status, profile_img, reg_date"
 				+ " from member order by 15 desc";
 			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				MemberBean bean = new MemberBean();
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setMemberType(rs.getString("member_type"));
+				bean.setName(rs.getString("name"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setEmail(rs.getString("email"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setCareGradeYn(rs.getString("care_grade_yn"));
+				bean.setRentGrade(rs.getString("rent_grade"));
+				bean.setMatchGrade(rs.getString("match_grade"));
+				bean.setStatus(rs.getString("status"));
+				bean.setProfileImg(rs.getString("profile_img"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 관리자용 전체 회원 수 조회 (ADM-04 페이징). */
+	public int countMember() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from member";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 관리자용 회원 목록을 페이지 범위로 조회한다 (ADM-04 페이징). */
+	public Vector<MemberBean> listMember(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<MemberBean> vlist = new Vector<MemberBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select member_id, member_type, name, phone, email, zipcode, addr1, addr2, gu,"
+				+ " care_grade_yn, rent_grade, match_grade, status, profile_img, reg_date"
+				+ " from member order by 15 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
 			rs = pstmt.executeQuery();
 
 			while (rs.next()) {

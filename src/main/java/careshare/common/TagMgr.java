@@ -301,6 +301,28 @@ public class TagMgr {
 		return bean;
 	}
 
+	/** 관리자 태그 전체 수 조회 (ADM-06 페이징). */
+	public int countAllTag() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from tag";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
 	/** 관리자가 사용·미사용 태그를 모두 확인할 때 쓰는 목록 (ADM-06). */
 	public Vector<TagBean> listAllTag() {
 		Connection con = null;
@@ -314,6 +336,41 @@ public class TagMgr {
 			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no"
 				+ " from tag order by 7, 1";
 			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				TagBean bean = new TagBean();
+				bean.setTagCode(rs.getString("tag_code"));
+				bean.setTagName(rs.getString("tag_name"));
+				bean.setTagKind(rs.getString("tag_kind"));
+				bean.setTargetType(rs.getString("target_type"));
+				bean.setKeywords(rs.getString("keywords"));
+				bean.setUseYn(rs.getString("use_yn"));
+				bean.setSortNo(rs.getInt("sort_no"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 관리자가 사용·미사용 태그를 페이지 범위로 확인할 때 쓰는 목록 (ADM-06 페이징). */
+	public Vector<TagBean> listAllTag(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<TagBean> vlist = new Vector<TagBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select tag_code, tag_name, tag_kind, target_type, keywords, use_yn, sort_no"
+				+ " from tag order by 7, 1 limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
 			rs = pstmt.executeQuery();
 			while (rs.next()) {
 				TagBean bean = new TagBean();
