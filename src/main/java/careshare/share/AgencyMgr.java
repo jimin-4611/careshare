@@ -614,6 +614,196 @@ public class AgencyMgr {
 		}
 		return vlist;
 	}
+
+	/**
+	 * 공공 데이터 업로드에서 같은 기관 후보를 찾는다 (ADM-03).
+	 * 공단 기관 코드, 사업자등록번호, 기관명·구 순서로 하나의 식별 조건만 사용한다.
+	 * 현재 DB에는 이 값들의 UNIQUE 제약이 없으므로 결과를 모두 돌려준다.
+	 */
+	public Vector<AgencyBean> findAgencyForImport(AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+
+		try {
+			con = pool.getConnection();
+			if(bean.getAgencyCode() != null && !"".equals(bean.getAgencyCode())) {
+				sql = "select * from agency where agency_code = ? order by 1";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, bean.getAgencyCode());
+			} else if(bean.getBizNo() != null && !"".equals(bean.getBizNo())) {
+				sql = "select * from agency where biz_no = ? order by 1";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, bean.getBizNo());
+			} else {
+				sql = "select * from agency where agency_name = ? and gu = ? order by 1";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, bean.getAgencyName());
+				pstmt.setString(2, bean.getGu());
+			}
+			rs = pstmt.executeQuery();
+
+			while(rs.next()) {
+				AgencyBean agency = new AgencyBean();
+				agency.setAgencyNo(rs.getInt("agency_no"));
+				agency.setMemberId(rs.getString("member_id"));
+				agency.setAgencyName(rs.getString("agency_name"));
+				agency.setAgencyType(rs.getString("agency_type"));
+				agency.setAgencyCode(rs.getString("agency_code"));
+				agency.setBizNo(rs.getString("biz_no"));
+				agency.setZipcode(rs.getString("zipcode"));
+				agency.setAddr1(rs.getString("addr1"));
+				agency.setAddr2(rs.getString("addr2"));
+				agency.setGu(rs.getString("gu"));
+				agency.setPhone(rs.getString("phone"));
+				agency.setOpenTime(rs.getString("open_time"));
+				agency.setIntro(rs.getString("intro"));
+				agency.setApproveStatus(rs.getString("approve_status"));
+				agency.setRejectReason(rs.getString("reject_reason"));
+				agency.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(agency);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 공공 데이터에만 있는 신규 기관을 가입 전 상태로 등록한다 (ADM-03). */
+	public void insertAgencyData(AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "insert into agency"
+					+ " (agency_name, agency_type, agency_code, biz_no, zipcode, addr1, addr2, gu, phone)"
+					+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getAgencyName());
+			pstmt.setString(2, bean.getAgencyType());
+			pstmt.setString(3, bean.getAgencyCode());
+			pstmt.setString(4, bean.getBizNo());
+			pstmt.setString(5, bean.getZipcode());
+			pstmt.setString(6, bean.getAddr1());
+			pstmt.setString(7, bean.getAddr2());
+			pstmt.setString(8, bean.getGu());
+			pstmt.setString(9, bean.getPhone());
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 가입 전 기관의 공공 데이터를 CSV 값으로 갱신한다 (ADM-03). */
+	public void updateUnjoinedAgencyData(int agencyNo, AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update agency"
+					+ " set agency_name = ?, agency_type = ?, agency_code = ?, biz_no = ?,"
+					+ " zipcode = ?, addr1 = ?, addr2 = ?, gu = ?, phone = ?"
+					+ " where agency_no = ? and member_id is null";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getAgencyName());
+			pstmt.setString(2, bean.getAgencyType());
+			pstmt.setString(3, bean.getAgencyCode());
+			pstmt.setString(4, bean.getBizNo());
+			pstmt.setString(5, bean.getZipcode());
+			pstmt.setString(6, bean.getAddr1());
+			pstmt.setString(7, bean.getAddr2());
+			pstmt.setString(8, bean.getGu());
+			pstmt.setString(9, bean.getPhone());
+			pstmt.setInt(10, agencyNo);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 가입된 기관의 비어 있는 선택 컬럼만 공공 데이터로 보충한다 (ADM-03). */
+	public void fillJoinedAgencyBlank(int agencyNo, AgencyBean bean) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update agency"
+					+ " set agency_code = case when agency_code is null or agency_code = '' then ? else agency_code end,"
+					+ " biz_no = case when biz_no is null or biz_no = '' then ? else biz_no end,"
+					+ " zipcode = case when zipcode is null or zipcode = '' then ? else zipcode end,"
+					+ " addr1 = case when addr1 is null or addr1 = '' then ? else addr1 end,"
+					+ " addr2 = case when addr2 is null or addr2 = '' then ? else addr2 end,"
+					+ " phone = case when phone is null or phone = '' then ? else phone end"
+					+ " where agency_no = ? and member_id is not null";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getAgencyCode());
+			pstmt.setString(2, bean.getBizNo());
+			pstmt.setString(3, bean.getZipcode());
+			pstmt.setString(4, bean.getAddr1());
+			pstmt.setString(5, bean.getAddr2());
+			pstmt.setString(6, bean.getPhone());
+			pstmt.setInt(7, agencyNo);
+			pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 업로드 시작 시점의 기존 기관 번호 목록을 읽는다 (ADM-03). */
+	public Vector<Integer> listAgencyNoForImport() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<Integer> vlist = new Vector<Integer>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select agency_no from agency order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while(rs.next()) {
+				vlist.addElement(Integer.valueOf(rs.getInt("agency_no")));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** ADM-03 CSV의 소재지가 부산 16개 구·군인지 확인한다. */
+	public boolean isBusanGu(String gu) {
+		String[] busanAreas = {"강서구","금정구","기장군","남구","동구","동래구","부산진구",
+				"북구","사상구","사하구","서구","수영구","연제구","영도구","중구","해운대구"};
+
+		if(gu == null || "".equals(gu)) {
+			return false;
+		}
+		for(int i = 0; i < busanAreas.length; i++) {
+			if(busanAreas[i].equals(gu)) {
+				return true;
+			}
+		}
+		return false;
+	}
 	
 	
 }

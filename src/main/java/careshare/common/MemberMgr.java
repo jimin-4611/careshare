@@ -58,7 +58,7 @@ public class MemberMgr {
 	 *   0 = 아이디가 없음
 	 *   1 = 비밀번호가 다름
 	 *   2 = 성공
-	 *   3 = 정지되었거나 탈퇴한 회원
+	 *   3 = 탈퇴한 회원
 	 * 화면에서 어느 쪽이 틀렸는지 알려 주려면 이렇게 나눠야 한다.
 	 */
 	public int loginMember(String memberId, String passwd) {
@@ -92,7 +92,7 @@ public class MemberMgr {
 				rs.next();
 
 				if (rs.getInt("ok") != 1)              result = 1;   // 비밀번호 다름
-				else if (!"ACTIVE".equals(status))     result = 3;   // 정지·탈퇴
+				else if ("WITHDRAWN".equals(status))   result = 3;   // 탈퇴
 				else                                   result = 2;   // 성공
 			}
 		} catch (Exception e2) {

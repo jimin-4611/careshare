@@ -3,6 +3,8 @@ package careshare.common;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 
 import careshare.care.CaregiverBean;
@@ -25,6 +27,8 @@ import careshare.share.RentalMgr;
 public class AdminMgr {
 
 	private DBConnectionMgr pool;
+	private static final String SUSPEND_ALARM_PREFIX = "이용이 정지되었습니다. 사유: ";
+	private static final int MAX_SUSPEND_REASON_LENGTH = 200 - SUSPEND_ALARM_PREFIX.length();
 
 	public AdminMgr() {
 		pool = DBConnectionMgr.getInstance();
@@ -460,6 +464,41 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 관리자 회원 목록에 표시할 회원별 경고 횟수 (ADM-04). 같은 신고 대상은 한 번만 센다. */
+	public Map<String, Integer> listMemberWarnCount() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Map<String, Integer> warnCount = new HashMap<String, Integer>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select w.member_id, count(*) as warn_count"
+				+ " from ("
+				+ " select distinct r.target_kind, r.target_no,"
+				+ "        coalesce(b.member_id, a.member_id, l.caregiver_id) as member_id"
+				+ " from report r"
+				+ " left join board b on r.target_kind = 'BOARD' and r.target_no = b.board_no"
+				+ " left join agency a on r.target_kind = 'AGENCY' and r.target_no = a.agency_no"
+				+ " left join care_link l on r.target_kind = 'LINK' and r.target_no = l.link_no"
+				+ " where r.process_result = 'WARN'"
+				+ " ) w"
+				+ " where w.member_id is not null"
+				+ " group by w.member_id";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				warnCount.put(rs.getString("member_id"), Integer.valueOf(rs.getInt("warn_count")));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return warnCount;
+	}
+
 	/** 화면 24 KPI용 진행 중 매칭 수. 확정되고 아직 완료되지 않은 연결만 센다. */
 	public int countActiveMatch() {
 		Connection con = null;
@@ -505,31 +544,58 @@ public class AdminMgr {
 		return count;
 	}
 
-	/** 회원 이용 상태를 정지 또는 해제로만 바꾼다 (ADM-04). */
-	public void updateMemberStatus(String memberId, String status) {
+	/** 회원 이용 상태를 정지 또는 해제로 바꾸고 대상 회원에게 알림을 남긴다 (ADM-04). */
+	public void updateMemberStatus(String memberId, String status, String reason) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		String sql = null;
+		boolean oldAutoCommit = true;
+		int changed = 0;
+		String trimmedReason = reason == null ? null : reason.trim();
 
 		if (!"ACTIVE".equals(status) && !"SUSPENDED".equals(status)) {
+			return;
+		}
+		if ("SUSPENDED".equals(status)
+			&& (trimmedReason == null || "".equals(trimmedReason)
+				|| trimmedReason.length() > MAX_SUSPEND_REASON_LENGTH)) {
 			return;
 		}
 
 		try {
 			con = pool.getConnection();
+			oldAutoCommit = con.getAutoCommit();
+			con.setAutoCommit(false);
 			if ("SUSPENDED".equals(status)) {
 				sql = "update member set status = 'SUSPENDED'"
-					+ " where member_id = ? and status = 'ACTIVE'";
+					+ " where member_id = ? and status = 'ACTIVE' and member_type != 'ADMIN'";
 			} else {
 				sql = "update member set status = 'ACTIVE'"
-					+ " where member_id = ? and status = 'SUSPENDED'";
+					+ " where member_id = ? and status = 'SUSPENDED' and member_type != 'ADMIN'";
 			}
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
-			pstmt.executeUpdate();
+			changed = pstmt.executeUpdate();
+			pstmt.close();
+			pstmt = null;
+
+			if (changed == 1) {
+				sql = "insert into alarm (member_id, alarm_kind, content, link_url)"
+					+ " values (?, 'ADMIN', ?, ?)";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, memberId);
+				pstmt.setString(2, "SUSPENDED".equals(status)
+					? SUSPEND_ALARM_PREFIX + trimmedReason
+					: "이용 정지가 해제되었습니다.");
+				pstmt.setString(3, null);
+				pstmt.executeUpdate();
+			}
+			con.commit();
 		} catch (Exception e) {
+			try { if (con != null) con.rollback(); } catch (Exception e2) {}
 			e.printStackTrace();
 		} finally {
+			try { if (con != null) con.setAutoCommit(oldAutoCommit); } catch (Exception e2) {}
 			pool.freeConnection(con, pstmt);
 		}
 	}
@@ -725,10 +791,11 @@ public class AdminMgr {
 
 				/* 5. 처리 결과를 적는다 */
 				sql = "update report set process_result = ?, process_date = now()"
-					+ " where report_no = ? and process_result = 'WAIT'";
+					+ " where target_kind = ? and target_no = ? and process_result = 'WAIT'";
 				pstmt = con.prepareStatement(sql);
 				pstmt.setString(1, result);
-				pstmt.setInt(2, reportNo);
+				pstmt.setString(2, targetKind);
+				pstmt.setInt(3, targetNo);
 				pstmt.executeUpdate();
 				con.commit();
 			} else {

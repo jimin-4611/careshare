@@ -18,6 +18,31 @@ if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
 String tab = request.getParameter("tab");
 if (tab == null) tab = "agency";
 
+Integer adm03NewCount = null;
+Integer adm03UpdateCount = null;
+Integer adm03SkipCount = null;
+Integer adm03MissingCount = null;
+Vector<String> adm03SkipRows = null;
+String adm03FileError = null;
+boolean adm03HasResult = false;
+if ("agencyData".equals(tab)) {
+  adm03NewCount = (Integer)session.getAttribute("adm03_newCount");
+  adm03UpdateCount = (Integer)session.getAttribute("adm03_updateCount");
+  adm03SkipCount = (Integer)session.getAttribute("adm03_skipCount");
+  adm03MissingCount = (Integer)session.getAttribute("adm03_missingCount");
+  adm03SkipRows = (Vector<String>)session.getAttribute("adm03_skipRows");
+  adm03FileError = (String)session.getAttribute("adm03_fileError");
+  adm03HasResult = adm03FileError != null || adm03NewCount != null || adm03UpdateCount != null
+      || adm03SkipCount != null || adm03MissingCount != null || adm03SkipRows != null;
+
+  session.removeAttribute("adm03_newCount");
+  session.removeAttribute("adm03_updateCount");
+  session.removeAttribute("adm03_skipCount");
+  session.removeAttribute("adm03_missingCount");
+  session.removeAttribute("adm03_skipRows");
+  session.removeAttribute("adm03_fileError");
+}
+
 /* TODO (쉐어 ①)
    AdminMgr mgr = new AdminMgr();
    Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
@@ -29,6 +54,7 @@ if (tab == null) tab = "agency";
 <%
 // 관리자 페이지 기능에 필요한 Mgr 생성 (10월2일21시수정)
 AdminMgr mgr = new AdminMgr();
+int maxSuspendReasonLength = 200 - "이용이 정지되었습니다. 사유: ".length();
 
 // 기관 승인 탭 페이징 (기관 탭에서만 사용)
 int nowPage = 1;
@@ -93,6 +119,10 @@ Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING", start, pageSize);
 Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING", caregiverStart, caregiverPageSize);
 // 회원 관리 목록 조회 (10월2일21시수정)
 Vector<MemberBean> members = mgr.listMember(memberStart, memberPageSize);
+Map<String, Integer> memberWarnCount = new HashMap<String, Integer>();
+if ("member".equals(tab)) {
+  memberWarnCount = mgr.listMemberWarnCount();
+}
 // 처리 대기 신고 목록 조회 (10월2일21시수정)
 Vector<ReportBean> waitReport = mgr.listReport();
 // 태그 관리 목록 조회 (10월2일21시수정)
@@ -152,6 +182,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <%-- 관리자 탭 메뉴 출력 (10월2일21시수정) --%>
   <div class="tabs" style="margin-bottom:16px">
     <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=totalCount%></b></a>
+    <a class="<%= "agencyData".equals(tab)?"on":"" %>" href="?tab=agencyData">기관 데이터</a>
     <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=caregiverTotalCount%></b></a>
     <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b><%=waitReport.size()%></b></a>
     <a class="<%= "tag".equals(tab)?"on":"" %>"    href="?tab=tag">상황 태그</a>
@@ -159,8 +190,65 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
   </div>
 
+  <%-- ADM-03 기관 데이터 영역 --%>
+  <% if ("agencyData".equals(tab)) { %>
+  <div class="form-sec">
+    <h2>기관 데이터 업로드</h2>
+    <p class="sh">UTF-8 CSV 파일만 올릴 수 있습니다. 첫 줄은 제목 줄이며, 케어쉐어 기관 데이터 양식을 사용해 주세요.</p>
+    <div class="notice-mini">
+      기존 가입 기관의 정보는 함부로 덮어쓰지 않으며, CSV에 없는 기존 기관도 삭제하지 않습니다.
+    </div>
+
+    <div class="field">
+      <label>CSV 열 순서</label>
+      <table class="list">
+        <thead><tr>
+          <th>기관명</th><th>기관유형</th><th>공단기관코드</th><th>사업자등록번호</th><th>우편번호</th>
+          <th>주소</th><th>상세주소</th><th>구</th><th>연락처</th>
+        </tr></thead>
+        <tbody><tr>
+          <td colspan="9">기관유형: PUBLIC / BRANCH / RENTAL</td>
+        </tr></tbody>
+      </table>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/admin/agencyDataProc.jsp">
+      <div class="file-box">
+        <input type="file" name="agencyCsv" accept=".csv" required>
+        <p>서버에서 파일 형식과 CSV 내용을 다시 확인합니다.</p>
+      </div>
+      <div class="submit-bar">
+        <button type="submit" class="btn btn-primary">기관 데이터 업로드</button>
+      </div>
+    </form>
+  </div>
+
+  <% if (adm03HasResult && adm03FileError != null) { %>
+  <div class="no-box"><%=adm03FileError%></div>
+  <% } else if (adm03HasResult) { %>
+  <div class="sum">
+    <div><span>신규</span><b><%=adm03NewCount == null ? 0 : adm03NewCount.intValue()%>건</b></div>
+    <div><span>갱신</span><b><%=adm03UpdateCount == null ? 0 : adm03UpdateCount.intValue()%>건</b></div>
+    <div><span>건너뜀</span><b><%=adm03SkipCount == null ? 0 : adm03SkipCount.intValue()%>건</b></div>
+    <div><span>이번 파일에 없는 기관</span><b><%=adm03MissingCount == null ? 0 : adm03MissingCount.intValue()%>곳</b></div>
+  </div>
+  <%   if (adm03SkipRows != null && adm03SkipRows.size() > 0) { %>
+  <div class="card">
+    <div class="card-head"><h2>건너뛴 행</h2></div>
+    <table class="list">
+      <thead><tr><th>행 번호 및 사유</th></tr></thead>
+      <tbody>
+      <%     for (int i = 0; i < adm03SkipRows.size(); i++) { %>
+        <tr><td><%=adm03SkipRows.get(i)%></td></tr>
+      <%     } %>
+      </tbody>
+    </table>
+  </div>
+  <%   } %>
+  <% } %>
+
   <%-- 돌보미 승인·반려 영역 (10월2일21시수정) --%>
-  <% if ("caregiver".equals(tab)) { %>
+  <% } else if ("caregiver".equals(tab)) { %>
   <div class="tb">
     <table class="list">
       <thead><tr>
@@ -408,16 +496,18 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <table class="list">
       <thead><tr>
         <th style="width:110px">아이디</th><th style="width:100px">이름</th><th style="width:90px">유형</th>
-        <th>지역</th><th style="width:100px">가입일</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
+        <th>지역</th><th style="width:100px">가입일</th><th style="width:80px">경고</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
       </tr></thead>
       <tbody>
       <% if (members.size() == 0) { %>
       <tr>
-        <td colspan="7" class="empty">등록된 회원이 없습니다.</td>
+        <td colspan="8" class="empty">등록된 회원이 없습니다.</td>
       </tr>
       <% } else {
            for (int i = 0; i < members.size(); i++) {
              MemberBean bean = members.get(i);
+             Integer warnCount = memberWarnCount.get(bean.getMemberId());
+             int warn = warnCount == null ? 0 : warnCount.intValue();
              String typeName = "USER".equals(bean.getMemberType()) ? "이용자"
                  : "CAREGIVER".equals(bean.getMemberType()) ? "돌보미"
                  : "AGENCY".equals(bean.getMemberType()) ? "기관"
@@ -427,6 +517,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td class="nm3"><%=bean.getMemberId()%></td>
         <td><%=bean.getName()%><span class="sm"><%=bean.getPhone()%></span></td>
         <td><%=typeName%></td><td><%=bean.getGu()%></td><td><%=bean.getRegDate()%></td>
+        <td>경고 <%=warn%>회</td>
         <td>
         <% if ("ACTIVE".equals(bean.getStatus())) { %>
           <span class="badge b-mint">정상</span>
@@ -439,12 +530,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <% } %>
         </td>
         <td><div class="act2">
-        <% if ("ACTIVE".equals(bean.getStatus())) { %>
-          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
+        <% if (!"ADMIN".equals(bean.getMemberType()) && "ACTIVE".equals(bean.getStatus())) { %>
+          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp" onsubmit="var reason = prompt('이용 정지 사유를 입력하세요.'); if (reason == null || reason.trim() === '') return false; reason = reason.trim(); if (reason.length > <%=maxSuspendReasonLength%>) { alert('정지 사유는 최대 <%=maxSuspendReasonLength%>자까지 입력할 수 있습니다.'); return false; } this.querySelector('input[name=reason]').value = reason;">
             <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <input type="hidden" name="reason" value="">
             <button type="submit" name="act" value="suspend" class="btn btn-ghost btn-sm" style="color:var(--danger)">정지</button>
           </form>
-        <% } else if ("SUSPENDED".equals(bean.getStatus())) { %>
+        <% } else if (!"ADMIN".equals(bean.getMemberType()) && "SUSPENDED".equals(bean.getStatus())) { %>
           <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
             <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
             <button type="submit" name="act" value="release" class="btn btn-primary btn-sm">정지 해제</button>
