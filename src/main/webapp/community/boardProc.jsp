@@ -21,8 +21,8 @@
 		return;
 	}
 	
-	/* 게시글 작성은 이용자만 가능 */
-	   if (!"USER".equals(typeKey)) {
+	/* 게시글 작성은 이용자와 관리자만 가능 (관리자는 공지를 올린다) */
+	   if (!"USER".equals(typeKey) && !"ADMIN".equals(typeKey)) {
 	      response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	      return;
 	   }
@@ -182,6 +182,11 @@
 		return;
 	}
 	
+	/* 공지 — 관리자만, 후기가 아닐 때만. 서버에서 한 번 더 본다 (화면의 체크는 건너뛸 수 있다).
+	   공지는 정보 분류로 올린다 (질문은 답변을 채택하면 해결됨으로 바뀌어 공지가 풀린다) */
+	boolean notice = "ADMIN".equals(typeKey) && !isReview && "Y".equals(multi.getParameter("notice"));
+	if (notice) category = "INFO";
+
 	/* 사용 가능한 게시판 분류인지 확인 */
 	boolean validCategory = false;
 	Vector<BoardCategoryBean> categoryList = mgr.getCategoryList();
@@ -232,7 +237,10 @@
 
 
 	        mgr.updateBoard(updateBean);
-	        
+
+	        /* 관리자는 공지 체크에 따라 공지로 올리거나 내린다 */
+	        if ("ADMIN".equals(typeKey)) mgr.setNotice(no, idKey, notice);
+
 	        /* 기존 태그 연결 삭제 */
 	        mgr.deleteBoardTags(no);
 
@@ -345,7 +353,10 @@
 	}
 	
 	mgr.insertBoard(bean);
-	
+
+	/* 공지로 올린다 — 목록 맨 위에 고정된다 */
+	if (notice && bean.getBoardNo() > 0) mgr.setNotice(bean.getBoardNo(), idKey, true);
+
 	if (bean.getBoardNo() > 0 && tagCodes != null) {
 		mgr.insertBoardTags(bean.getBoardNo(), tagCodes);
 	}

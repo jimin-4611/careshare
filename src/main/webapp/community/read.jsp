@@ -30,7 +30,7 @@ if (categoryName == null) categoryName = "";
 String statusName = "일반";
 if ("OPEN".equals(board.getStatus())) statusName = "답변 기다리는 중";
 else if ("SOLVED".equals(board.getStatus())) statusName = "해결됨";
-else if ("PINNED".equals(board.getStatus())) statusName = "고정글";
+else if ("PINNED".equals(board.getStatus())) statusName = "공지";
 else if ("HIDDEN".equals(board.getStatus())) statusName = "비공개";
 
 AgencyBean agency = null;
