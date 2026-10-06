@@ -18,7 +18,7 @@ int result = mgr.loginMember(request.getParameter("member_id"),
 
 /* loginMember 가 돌려주는 값
      0 = 아이디가 없음   1 = 비밀번호가 다름
-     2 = 성공            3 = 정지되었거나 탈퇴한 회원                */
+     2 = 성공            3 = 탈퇴한 회원                            */
 
 if (result == 2) {
 
@@ -30,6 +30,12 @@ if (result == 2) {
 	session.setAttribute("typeKey", bean.getMemberType());
 	session.setAttribute("nameKey", bean.getName());
 	session.setAttribute("guKey",   bean.getGu());
+
+	/* 정지 회원은 로그인은 허용하되, 작성·신청 제한 안내를 먼저 보여 준다. */
+	if ("SUSPENDED".equals(bean.getStatus())) {
+		response.sendRedirect(request.getContextPath() + "/index.jsp?suspended=1");
+		return;
+	}
 
 	/* 로그인 전에 보던 화면으로 돌려보낸다 (MEM-04 복귀 주소).
 	   우리 사이트 안의 주소(/로 시작)만 받는다. 바깥 주소를 받으면

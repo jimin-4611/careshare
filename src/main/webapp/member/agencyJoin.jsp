@@ -3,6 +3,16 @@
 <%@ page import="careshare.common.MemberBean" %>
 <%@ page import="careshare.common.MemberMgr" %>
 <%@ page import="careshare.share.AgencyBean" %>
+<%!
+private String escapeHtml(String value) {
+	if(value == null) return "";
+	return value.replace("&", "&amp;")
+			.replace("<", "&lt;")
+			.replace(">", "&gt;")
+			.replace("\"", "&quot;")
+			.replace("'", "&#39;");
+}
+%>
 <%
 /* 화면 13 · 기관 가입 신청   담당 : 쉐어 ①
    기능 : AGN-01, AGN-02 / 테이블 : member, agency, upload_file, zipcode
@@ -31,6 +41,22 @@ Vector<AgencyBean> publicList =
 Vector<AgencyBean> branchList =
 		(Vector<AgencyBean>)request.getAttribute("branchList");
 
+AgencyBean existingAgency = (AgencyBean)request.getAttribute("agency");
+boolean editMode = existingAgency != null
+		&& "REJECTED".equals(existingAgency.getApproveStatus());
+String existingType = editMode ? existingAgency.getAgencyType() : "";
+String existingDayText = "";
+String existingOpenTimeValue = "";
+String existingCloseTimeValue = "";
+if(editMode && existingAgency.getOpenTime() != null) {
+	String[] openTimeParts = existingAgency.getOpenTime().trim().split("\\s+");
+	if(openTimeParts.length >= 4 && "~".equals(openTimeParts[2])) {
+		existingDayText = openTimeParts[0];
+		existingOpenTimeValue = openTimeParts[1];
+		existingCloseTimeValue = openTimeParts[3];
+	}
+}
+
 if(publicList == null || branchList == null) {
 	response.sendRedirect(request.getContextPath() + "/share/agencyJoin");
 	return;
@@ -53,6 +79,9 @@ if(publicList == null || branchList == null) {
 
   <form id="agencyForm" method="post" enctype="multipart/form-data"
         action="<%=request.getContextPath()%>/share/agencyProc.jsp">
+<% if(editMode && "RENTAL".equals(existingType)) { %>
+    <input type="hidden" name="agency_no" value="<%=existingAgency.getAgencyNo()%>">
+<% } %>
     <div class="form-sec">
       <h2>기관 정보</h2>
 
@@ -60,9 +89,9 @@ if(publicList == null || branchList == null) {
         <label for="agency_type">기관 유형<span class="req">*</span></label>
         <select name="agency_type" id="agency_type" required>
           <option value="">기관 유형을 선택하세요</option>
-          <option value="PUBLIC">공공기관</option>
-          <option value="BRANCH">공단 지정 사업소</option>
-          <option value="RENTAL">일반 렌탈 업체</option>
+            <option value="PUBLIC"<%=editMode && "PUBLIC".equals(existingType) ? " selected" : ""%>>공공기관</option>
+            <option value="BRANCH"<%=editMode && "BRANCH".equals(existingType) ? " selected" : ""%>>공단 지정 사업소</option>
+            <option value="RENTAL"<%=editMode && "RENTAL".equals(existingType) ? " selected" : ""%>>일반 렌탈 업체</option>
         </select>
       </div>
 
@@ -70,6 +99,11 @@ if(publicList == null || branchList == null) {
         <label for="agency_no">사전 등록 기관<span class="req">*</span></label>
         <select name="agency_no" id="agency_no" disabled>
           <option value="">기관을 선택하세요</option>
+<% if(editMode && ("PUBLIC".equals(existingType) || "BRANCH".equals(existingType))) { %>
+          <option value="<%=existingAgency.getAgencyNo()%>" data-agency-type="<%=existingType%>" selected>
+            <%=escapeHtml(existingAgency.getAgencyName())%> / <%=escapeHtml(existingAgency.getGu())%>
+          </option>
+<% } %>
           <% for(int i = 0; i < publicList.size(); i++) {
                AgencyBean bean = publicList.get(i); %>
           <option value="<%=bean.getAgencyNo()%>" data-agency-type="PUBLIC">
@@ -83,19 +117,21 @@ if(publicList == null || branchList == null) {
           </option>
           <% } %>
         </select>
-        <p class="hint">가입하지 않은 사전 등록 기관만 표시됩니다.</p>
+      <p class="hint">가입하지 않은 사전 등록 기관만 표시됩니다.</p>
       </div>
 
       <div id="branchAgencyFields" hidden>
         <div class="rw">
           <div class="field">
             <label for="agency_code">기관 코드<span class="req">*</span></label>
-            <input type="text" name="agency_code" id="agency_code" maxlength="30" disabled>
+            <input type="text" name="agency_code" id="agency_code" maxlength="30" disabled
+                   value="<%=escapeHtml(editMode ? existingAgency.getAgencyCode() : "")%>">
           </div>
           <div class="field">
             <label for="branch_agency_name">기관명<span class="req">*</span></label>
             <input type="text" name="branch_agency_name" id="branch_agency_name"
-                   maxlength="100" disabled>
+                   maxlength="100" disabled
+                   value="<%=escapeHtml(editMode ? existingAgency.getAgencyName() : "")%>">
           </div>
         </div>
         <p class="hint">기관 코드·기관명·기본 주소가 사전 등록 정보와 모두 일치해야 합니다.</p>
@@ -106,13 +142,15 @@ if(publicList == null || branchList == null) {
           <div class="field">
             <label for="agency_name">업체명<span class="req">*</span></label>
             <input type="text" name="agency_name" id="agency_name" maxlength="100"
-                   placeholder="예: 해운대복지용구센터" disabled>
+                   placeholder="예: 해운대복지용구센터" disabled
+                   value="<%=escapeHtml(editMode ? existingAgency.getAgencyName() : "")%>">
           </div>
           <div class="field">
             <label for="biz_no">사업자등록번호<span class="req">*</span></label>
             <input type="text" name="biz_no" id="biz_no" maxlength="12"
                    placeholder="000-00-00000"
-                   pattern="[0-9]{3}-?[0-9]{2}-?[0-9]{5}" disabled>
+                   pattern="[0-9]{3}-?[0-9]{2}-?[0-9]{5}" disabled
+                   value="<%=escapeHtml(editMode ? existingAgency.getBizNo() : "")%>">
           </div>
         </div>
       </div>
@@ -123,7 +161,8 @@ if(publicList == null || branchList == null) {
       <div class="field">
         <label for="phone">대표 전화<span class="req">*</span></label>
         <input type="text" name="phone" id="phone" maxlength="20"
-               placeholder="051-000-0000" disabled>
+               placeholder="051-000-0000" disabled
+               value="<%=escapeHtml(editMode ? existingAgency.getPhone() : "")%>">
       </div>
     </div>
 
@@ -133,7 +172,8 @@ if(publicList == null || branchList == null) {
       <div class="rw">
         <div class="field">
           <label for="zip">우편번호<span class="req">*</span></label>
-          <input type="text" name="zipcode" id="zip" maxlength="5" readonly disabled>
+          <input type="text" name="zipcode" id="zip" maxlength="5" readonly disabled
+                 value="<%=escapeHtml(editMode ? existingAgency.getZipcode() : "")%>">
         </div>
         <div class="field">
           <label>주소 검색</label>
@@ -143,11 +183,13 @@ if(publicList == null || branchList == null) {
       </div>
       <div class="field">
         <label for="addr1">기본 주소<span class="req">*</span></label>
-        <input type="text" name="addr1" id="addr1" maxlength="100" readonly disabled>
+        <input type="text" name="addr1" id="addr1" maxlength="100" readonly disabled
+               value="<%=escapeHtml(editMode ? existingAgency.getAddr1() : "")%>">
       </div>
       <div class="field">
         <label for="addr2">상세 주소</label>
-        <input type="text" name="addr2" id="addr2" maxlength="100" disabled>
+        <input type="text" name="addr2" id="addr2" maxlength="100" disabled
+               value="<%=escapeHtml(editMode ? existingAgency.getAddr2() : "")%>">
       </div>
     </div>
 
@@ -157,13 +199,13 @@ if(publicList == null || branchList == null) {
       <div class="field">
         <label>운영 요일<span class="req">*</span></label>
         <div class="day-grid">
-          <label><input type="checkbox" name="day" value="0" checked disabled><span>월</span></label>
-          <label><input type="checkbox" name="day" value="1" checked disabled><span>화</span></label>
-          <label><input type="checkbox" name="day" value="2" checked disabled><span>수</span></label>
-          <label><input type="checkbox" name="day" value="3" checked disabled><span>목</span></label>
-          <label><input type="checkbox" name="day" value="4" checked disabled><span>금</span></label>
-          <label><input type="checkbox" name="day" value="5" disabled><span>토</span></label>
-          <label><input type="checkbox" name="day" value="6" disabled><span>일</span></label>
+          <label><input type="checkbox" name="day" value="0"<%=!editMode || existingDayText.contains("월") ? " checked" : ""%> disabled><span>월</span></label>
+          <label><input type="checkbox" name="day" value="1"<%=!editMode || existingDayText.contains("화") ? " checked" : ""%> disabled><span>화</span></label>
+          <label><input type="checkbox" name="day" value="2"<%=!editMode || existingDayText.contains("수") ? " checked" : ""%> disabled><span>수</span></label>
+          <label><input type="checkbox" name="day" value="3"<%=!editMode || existingDayText.contains("목") ? " checked" : ""%> disabled><span>목</span></label>
+          <label><input type="checkbox" name="day" value="4"<%=!editMode || existingDayText.contains("금") ? " checked" : ""%> disabled><span>금</span></label>
+          <label><input type="checkbox" name="day" value="5"<%=editMode && existingDayText.contains("토") ? " checked" : ""%> disabled><span>토</span></label>
+          <label><input type="checkbox" name="day" value="6"<%=editMode && existingDayText.contains("일") ? " checked" : ""%> disabled><span>일</span></label>
         </div>
       </div>
       <div class="rw">
@@ -196,7 +238,7 @@ if(publicList == null || branchList == null) {
       <div class="field">
         <label for="intro">소개</label>
         <textarea name="intro" id="intro" rows="5" maxlength="16000" disabled
-                  placeholder="취급 물품과 배송·설치 지원 여부 등을 적어 주세요."></textarea>
+                  placeholder="취급 물품과 배송·설치 지원 여부 등을 적어 주세요."><%=escapeHtml(editMode ? existingAgency.getIntro() : "")%></textarea>
       </div>
     </div>
 
@@ -301,6 +343,11 @@ function updateAgencyForm(agencyType){
   var ot=document.getElementById('ot');
   var ct=document.getElementById('ct');
   var days=document.querySelectorAll('input[name="day"]');
+  var agencyTypeControl=document.getElementById('agency_type');
+  var initialAgencyType='<%=editMode ? existingType : ""%>';
+  var initialAgencyNo=<%=editMode ? existingAgency.getAgencyNo() : 0%>;
+  var initialOpenTime='<%=existingOpenTimeValue%>';
+  var initialCloseTime='<%=existingCloseTimeValue%>';
 
   for(var m=0;m<1440;m+=30){
     var h=String(Math.floor(m/60)).padStart(2,'0');
@@ -313,11 +360,20 @@ function updateAgencyForm(agencyType){
 
   ot.value='09:00:00';
   ct.value='18:00:00';
-  document.getElementById('agency_type').addEventListener('change',function(){
+  if(initialAgencyType) agencyTypeControl.value=initialAgencyType;
+  agencyTypeControl.addEventListener('change',function(){
     updateAgencyForm(this.value);
   });
   for(var i=0;i<days.length;i++) days[i].addEventListener('change',updateDayRequired);
-  updateAgencyForm(document.getElementById('agency_type').value);
+  updateAgencyForm(agencyTypeControl.value);
+  if(initialAgencyType){
+    if(initialAgencyType==='PUBLIC'||initialAgencyType==='BRANCH'){
+      document.getElementById('agency_no').value=String(initialAgencyNo);
+    }
+    if(initialOpenTime) ot.value=initialOpenTime;
+    if(initialCloseTime) ct.value=initialCloseTime;
+    updateDayRequired();
+  }
 })();
 
 function findZip(){

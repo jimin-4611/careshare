@@ -48,5 +48,14 @@ if (!active.equals(me.getActiveYn())) {
 	for (int i = 0; i < nos.size(); i++) rec.makeRecommend(nos.get(i).intValue());
 }
 
+/* 열린 요청서 목록(requestList.jsp)에서 제안하기를 누르다 바꾼 경우는 그 목록으로 돌아간다 */
+String ret = request.getParameter("url");
+if (ret != null && ret.startsWith("/care/requestList.jsp")
+        && (ret.length() == 21 || ret.charAt(21) == '?')
+        && ret.indexOf('\r') < 0 && ret.indexOf('\n') < 0) {
+	response.sendRedirect(request.getContextPath() + ret);
+	return;
+}
+
 response.sendRedirect(back + "?msg=" + ("Y".equals(active) ? "active" : "rest"));
 %>

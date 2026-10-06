@@ -19,7 +19,7 @@ backUrl = backUrl.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&l
 String errMsg = null;
 if ("0".equals(err)) errMsg = "그런 아이디가 없습니다.";
 if ("1".equals(err)) errMsg = "비밀번호가 맞지 않습니다.";
-if ("3".equals(err)) errMsg = "이용이 정지되었거나 탈퇴한 계정입니다.";
+if ("3".equals(err)) errMsg = "탈퇴한 회원입니다.";
 %>
 <%@ include file="/inc/top.jsp" %>
 

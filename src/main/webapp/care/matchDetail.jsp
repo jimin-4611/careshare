@@ -351,6 +351,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <dt>확정일시</dt>
         <dd><%= req.getMatchedDate() != null ? ymd(req.getMatchedDate()) : "-" %></dd>
 <% } %>
+        <dt>상황 설명</dt>
+        <dd style="white-space:pre-wrap;line-height:1.6"><%= (req.getSituation() != null && !"".equals(req.getSituation().trim())) ? h(req.getSituation()) : "<span style=\"color:#9ba7a4\">없음</span>" %></dd>
       </dl>
     </div>
 

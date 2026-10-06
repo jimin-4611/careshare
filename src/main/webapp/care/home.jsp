@@ -337,7 +337,12 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 <% } %>
 
   <div class="sec">
-    <div class="sec-h"><h3>상황으로 찾아보기</h3></div>
+    <div class="sec-h">
+      <h3>상황으로 찾아보기</h3>
+      <% if (!"AGENCY".equals(loginType)) { %>
+      <a href="<%=request.getContextPath()%>/care/requestList.jsp">전체 보기</a>
+      <% } %>
+    </div>
     <div class="tagbar">
 <%
       if (sitTags.size() == 0) {
