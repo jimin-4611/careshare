@@ -1,3 +1,4 @@
+<%@page import="java.net.URLEncoder"%>
 <%@page import="java.io.FileOutputStream"%>
 <%@page import="java.io.FileInputStream"%>
 <%@page import="careshare.common.UploadFileBean"%>
@@ -82,6 +83,18 @@ String grade = multi.getParameter("grade");
 String status = multi.getParameter("status");
 String lastCleanDate = multi.getParameter("last_clean_date");
 
+/* 물품 관리 화면에서 사용자가 보고 있던 위치 */
+String nowPage = multi.getParameter("nowPage");
+String category = multi.getParameter("category");
+
+if (nowPage == null || nowPage.trim().isEmpty()) {
+    nowPage = "1";
+}
+
+if (category == null) {
+    category = "";
+}
+
 /* 업로드한 실물 사진 */
 String photoOrigin = multi.getOriginalFileName("photo");
 String photoSaved = multi.getFilesystemName("photo");
@@ -150,11 +163,13 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     try {
         itemNo = Integer.parseInt(itemNoStr);
     } catch (NumberFormatException e) {
-        response.sendRedirect(
-            request.getContextPath()
-            + "/share/itemList.jsp?sel="
-            + productNo
-        );
+    	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+    			+ productNo
+    			+"&nowPage="
+    			+ nowPage
+    			+ "&category="
+    			+ URLEncoder.encode(category, "UTF-8")
+    		);
         return;
     }
 
@@ -164,11 +179,13 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     if (oldItem == null
             || oldItem.getProductNo() != productNo) {
 
-        response.sendRedirect(
-            request.getContextPath()
-            + "/share/itemList.jsp?sel="
-            + productNo
-        );
+    	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+    			+ productNo
+    			+"&nowPage="
+    			+ nowPage
+    			+ "&category="
+    			+ URLEncoder.encode(category, "UTF-8")
+    		);
         return;
     }
 
@@ -345,9 +362,11 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
  }
 
 /* 처리 완료 후 해당 제품의 실물 목록으로 이동 */
-response.sendRedirect(
-    request.getContextPath()
-    + "/share/itemList.jsp?sel="
-    + productNo
+response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+	+ productNo
+    +"&nowPage="
+    + nowPage
+    + "&category="
+    + URLEncoder.encode(category, "UTF-8")
 );
 %>

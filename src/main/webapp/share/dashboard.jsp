@@ -1,3 +1,6 @@
+<%@page import="java.time.temporal.ChronoUnit"%>
+<%@page import="java.time.LocalDateTime"%>
+<%@page import="java.time.format.DateTimeFormatter"%>
 <%@page import="careshare.community.BoardMgr"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
@@ -120,6 +123,45 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
       				String statusName = "";
       				String statusClass = "badge";
       				
+      				/*
+      				 * 신청 일시(regDate)를 기준으로
+      				 * "방금 전", "10분 전", "2시간 전", "어제" 형태로 표시
+      				 */
+      				String relativeTime = "";
+
+      				try {
+      				    String regDate = rbean.getRegDate();
+
+      				    if (regDate != null && !regDate.trim().isEmpty()) {
+      				        DateTimeFormatter formatter =
+      				                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+      				        LocalDateTime regDateTime =
+      				                LocalDateTime.parse(regDate, formatter);
+
+      				        LocalDateTime now = LocalDateTime.now();
+
+      				        long minutes = ChronoUnit.MINUTES.between(regDateTime, now);
+      				        long hours = ChronoUnit.HOURS.between(regDateTime, now);
+      				        long days = ChronoUnit.DAYS.between(regDateTime, now);
+
+      				        if (minutes < 1) {
+      				            relativeTime = "방금 전";
+      				        } else if (minutes < 60) {
+      				            relativeTime = minutes + "분 전";
+      				        } else if (hours < 24) {
+      				            relativeTime = hours + "시간 전";
+      				        } else if (days == 1) {
+      				            relativeTime = "어제";
+      				        } else {
+      				            relativeTime = days + "일 전";
+      				        }
+      				    }
+      				} catch (Exception e) {
+      				    // 날짜 형식 문제가 있어도 대시보드 전체가 오류 나지 않도록 처리
+      				    relativeTime = "";
+      				}
+      				
       				if ("REQUESTED".equals(rbean.getStatus())) {
       			        statusName = "승인 대기";
       			     	statusClass = "badge b-yellow";
@@ -149,7 +191,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 						<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
             			<small>신청일 <%=rbean.getRegDate()%></small>
         			</span>
-        			<a class="d" href="<%=request.getContextPath()%>/share/rentalManage.jsp">처리하기</a>
+        			<!-- 경과시간 표시 -->
+        			<span class="d"><%=relativeTime%></span>
     			</div>	
       	<%
       			}

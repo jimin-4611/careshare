@@ -45,10 +45,9 @@ public class MyPageMgr {
 			    + "       r.status, r.reject_reason, r.rent_date, r.return_date, r.reg_date,"
 			    + "       p.item_name, p.rent_fee, a.agency_no, a.agency_name,"
 			    + "       (select count(*) from board b"
-			    + "         where b.rental_no = r.rental_no and b.category = 'REVIEW') as review_cnt"
+			    + "         where b.rental_no = r.rental_no and b.category = 'REVIEW' and b.status != 'DELETED') as review_cnt"
 			    + "  from rental r"
-			    + "  join item    i on r.item_no    = i.item_no"
-			    + "  join product p on i.product_no = p.product_no"
+			    + "  join product p on r.product_no = p.product_no"
 			    + "  join agency  a on p.agency_no  = a.agency_no"
 			    + " where r.member_id = ?"
 			    + " order by 10 desc, 1 desc";
