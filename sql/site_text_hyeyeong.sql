@@ -52,3 +52,21 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 ('share.agencydetail.qna.empty',     'share/agencydetail', '질문 없음 안내', '아직 등록된 질문이 없습니다.', 'N', 13),
 ('share.agencydetail.review.title',  'share/agencydetail', '이용 후기 제목', '이용 후기', 'N', 14),
 ('share.agencydetail.review.empty',  'share/agencydetail', '후기 없음 안내', '아직 등록된 후기가 없습니다.', 'N', 15);
+
+
+-- ==========================================
+-- share/search.jsp
+-- page_key: share/search
+-- ==========================================
+INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`) VALUES
+('share.search.head.title',          'share/search', '화면 제목',           '물품 검색 결과', 'N', 1),
+('share.search.head.desc.available', 'share/search', '대여 가능 검색 설명', '대여 가능한 실물을 보유한 기관만 표시됩니다.', 'N', 2),
+('share.search.head.desc.all',       'share/search', '전체 물품 검색 설명', '물품을 보유한 기관을 표시합니다.', 'N', 3),
+('share.search.head.region.note',   'share/search', '활동 지역 안내',     '활동 지역이 기본 조건으로 적용돼요.', 'N', 4),
+('share.search.filter.title',       'share/search', '검색 조건 제목',     '검색 조건', 'N', 5),
+('share.search.notice.grade',       'share/search', '등급 보유 안내',     '장기요양등급 보유로 등록되어 있어 [[급여 적용 기관]]을 먼저 보여드리고 있어요.', 'N', 6),
+('share.search.notice.benefit',     'share/search', '급여 적용 안내',     '장기요양 급여 적용 물품을 보유한 기관만 보여드리고 있어요.', 'N', 7),
+('share.search.notice.available',   'share/search', '대여 가능 안내',     '지금 대여 가능한 실물을 보유한 기관을 보여드리고 있어요.', 'N', 8),
+('share.search.notice.all',         'share/search', '전체 기관 안내',     '현재 선택한 조건에 맞는 전체 기관을 보여드리고 있어요.', 'N', 9),
+('share.search.empty',              'share/search', '검색 결과 없음 제목','조건에 맞는 기관이 없어요.', 'N', 10),
+('share.search.empty.desc',         'share/search', '검색 결과 없음 안내','지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.', 'N', 11);
