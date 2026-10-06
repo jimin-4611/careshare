@@ -142,9 +142,9 @@
 					alarm.setMemberId(rental.getMemberId());
 					alarm.setAlarmKind("RENTAL");
 					alarm.setContent(
-						"대여번호 #" + rentalNo
-						+ "의 " + rental.getExtDays()
-						+ "일 연장 신청이 승인되었습니다."
+						"'" + product.getItemName()
+						+ "' 대여 연장 신청이 승인되었습니다. "
+						+ "(연장 " + rental.getExtDays() + "일)"
 					);
 					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
 
@@ -196,9 +196,9 @@
 					alarm.setMemberId(rental.getMemberId());
 					alarm.setAlarmKind("RENTAL");
 					alarm.setContent(
-						"대여번호 #" + rentalNo
-						+ "의 연장 신청이 거절되었습니다. 사유: "
-						+ reason.trim()
+						"'" + product.getItemName()
+						+ "' 대여 연장 신청이 거절되었습니다. "
+						+ "(사유: " + reason.trim() + ")"
 					);
 					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
 
