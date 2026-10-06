@@ -125,39 +125,9 @@
 	        int rentalNo = Integer.parseInt(rentalNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-<<<<<<< HEAD
-	        ProductMgr pmgr = new ProductMgr();
-
-	        RentalBean rental = rmgr.getRental(rentalNo);
-
-	        /* 승인 대기 중인 신청인지 확인 */
-	        if (rental != null && "REQUESTED".equals(rental.getStatus())) {
-	            ProductBean product = pmgr.getProduct(rental.getProductNo());
-
-	            if (product != null) {
-	                /* 대여 신청 거절 */
-	                rmgr.rejectRental(rentalNo, reason.trim());
-
-	                /* 실제 거절 여부 다시 확인 */
-	                RentalBean rejectedRental = rmgr.getRental(rentalNo);
-
-	                if (rejectedRental != null && "REJECTED".equals(rejectedRental.getStatus())) {
-	                    /* 이용자에게 거절 알림 */
-	                    AlarmBean alarm = new AlarmBean();
-	                    alarm.setMemberId(rental.getMemberId());
-	                    alarm.setAlarmKind("RENTAL");
-	                    alarm.setContent(
-	                        "'" + product.getItemName()
-	                        + "' 대여 신청이 거절되었습니다. "
-	                        + "(사유: " + reason.trim() + ")"
-	                    );
-	                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
-
-	                    new AlarmMgr().insertAlarm(alarm);
-	                }
-	            }
-	        }
-=======
+	        /* 10월 6일 병합 충돌 정리 (팀장)
+	           쉐어① 쪽(로그인한 기관이 그 물품의 기관인지 확인 · 알림 200자 제한)을 기준으로 두고
+	           쉐어② 쪽의 "품목명이 들어간 거절 알림" 을 합쳤다. 바로 위 승인(approve)과 같은 방식이다. */
 	        RentalBean rental = rmgr.getRental(rentalNo);
             String agencyMemberId = (String)session.getAttribute("idKey");
             AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
@@ -177,17 +147,21 @@
                 RentalBean updated = rmgr.getRental(rentalNo);
                 if (updated != null && "REJECTED".equals(updated.getStatus())
                         && updated.getMemberId() != null && !"".equals(updated.getMemberId())) {
-                    String content = "물품 대여 신청이 거절되었습니다.";
+                    /* 알림에 품목명을 넣는다 (10월 6일 병합 — 주희 님 쪽 문구를 살렸다) */
+                    String content = "'" + product.getItemName() + "' 대여 신청이 거절되었습니다.";
                     String rejectReason = updated.getRejectReason();
                     if (rejectReason != null && !"".equals(rejectReason.trim())) {
                         String prefix = " 사유: ";
+                        /* alarm.content 는 200자까지다. 품목명이 길면 사유를 그만큼 줄인다 */
                         int length = 200 - content.length() - prefix.length();
-                        if (rejectReason.trim().length() > length) {
-                            rejectReason = rejectReason.trim().substring(0, length);
-                        } else {
-                            rejectReason = rejectReason.trim();
+                        if (length > 0) {
+                            if (rejectReason.trim().length() > length) {
+                                rejectReason = rejectReason.trim().substring(0, length);
+                            } else {
+                                rejectReason = rejectReason.trim();
+                            }
+                            content += prefix + rejectReason;
                         }
-                        content += prefix + rejectReason;
                     }
 
                     AlarmBean alarm = new AlarmBean();
@@ -198,7 +172,6 @@
                     new AlarmMgr().insertAlarm(alarm);
                 }
             }
->>>>>>> refs/remotes/origin/hyeyeong
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
