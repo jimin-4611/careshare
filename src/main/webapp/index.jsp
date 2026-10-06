@@ -4,6 +4,19 @@
 <%@ page import="careshare.care.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가) */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+	/* "22:00:00","06:00:00" → "22:00 ~ 06:00 (익일)". 끝이 시작보다 이르면 다음 날이다 (기능설계서 3.3) */
+	static String timeRange(String st, String et) {
+		if (st == null || et == null || st.length() < 5 || et.length() < 5) return "";
+		String s = st.substring(0, 5), e = et.substring(0, 5);
+		return s + " ~ " + e + (e.compareTo(s) < 0 ? " (익일)" : "");
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 1 · 메인        담당 : 케어 ① (팀장)
@@ -86,7 +99,7 @@ if ("1".equals(suspended) && session.getAttribute("idKey") != null) {
 	} else if ("REJECTED".equals(approve)) {
 		String[] ap = new MemberMgr().getApprove((String) session.getAttribute("idKey"), sessType);
 		noticeTx = who + " 등록이 반려되었습니다."
-		         + (ap[1] == null ? "" : " 사유 : " + ap[1])
+		         + (ap[1] == null ? "" : " 사유 : " + h(ap[1]))
 		         + " 내용을 고쳐 다시 내 주세요.";
 		noticeWarn = true;  noticeLink = joinPage;  noticeBtn = "등록 내용 고치기";
 	} else if ("NONE".equals(approve)) {
@@ -355,7 +368,7 @@ body.as-caregiver nav a.for-caregiver,
                TagBean tg = hotTags.get(i);
       %>
         <a class="tag"
-           href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= tg.getTagCode() %>">#<%= tg.getTagName() %></a>
+           href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= tg.getTagCode() %>">#<%= h(tg.getTagName()) %></a>
       <%   }
          } %>
     </div>
@@ -386,7 +399,7 @@ body.as-caregiver nav a.for-caregiver,
                  : "INFANT".equals(mq.getTargetType())   ? "영유아·아동" : "돌봄";
        String md = mq.getStartDate() == null || mq.getStartDate().length() < 10 ? ""
                  : " · " + mq.getStartDate().substring(5, 7) + "/" + mq.getStartDate().substring(8, 10) + " 부터"; %>
-            <option value="<%= mq.getRequestNo() %>" <%= mq.getRequestNo() == selReq.getRequestNo() ? "selected" : "" %>><%= mt %> · <%= mq.getGu() %><%= md %></option>
+            <option value="<%= mq.getRequestNo() %>" <%= mq.getRequestNo() == selReq.getRequestNo() ? "selected" : "" %>><%= mt %> · <%= h(mq.getGu()) %><%= md %></option>
 <%   } %>
           </select>
 <% } %>
@@ -398,7 +411,7 @@ body.as-caregiver nav a.for-caregiver,
                    : "INFANT".equals(q.getTargetType())   ? "영유아·아동" : "돌봄";
      String ctName = "ONEDAY".equals(q.getCareType())  ? "하루"
                    : "REGULAR".equals(q.getCareType()) ? "정기"
-                   : (q.getCareTypeEtc() == null || "".equals(q.getCareTypeEtc()) ? "기타" : q.getCareTypeEtc());
+                   : (q.getCareTypeEtc() == null || "".equals(q.getCareTypeEtc()) ? "기타" : h(q.getCareTypeEtc()));
      String[] DAYNM = { "월", "화", "수", "목", "금", "토", "일" };
      StringBuffer sbDay = new StringBuffer();
      if (q.getDayBit() != null) {
@@ -409,8 +422,7 @@ body.as-caregiver nav a.for-caregiver,
              }
          }
      }
-     String hhmm = (q.getStartTime() == null || q.getStartTime().length() < 5) ? ""
-                 : q.getStartTime().substring(0, 5) + " ~ " + q.getEndTime().substring(0, 5); %>
+     String hhmm = timeRange(q.getStartTime(), q.getEndTime()); %>
         <h3>나에게 맞는 요청서</h3>
         <%-- 위에서 "나에게 맞는 요청서" 라고 보여 줬으니, 눌렀을 때도 같은 조건(fit=Y)으로
              열려야 한다. 안 붙이면 전체 목록이 나와서 방금 본 요청서를 다시 찾아야 한다 --%>
@@ -418,7 +430,7 @@ body.as-caregiver nav a.for-caregiver,
         <div class="profile">
           <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg></div>
           <div class="profile-text">
-            <b><%= tgName %> 돌봄 · <%= q.getGu() %></b>
+            <b><%= tgName %> 돌봄 · <%= h(q.getGu()) %></b>
             <small><%= sbDay.length() == 0 ? "요일 협의" : sbDay.toString() %><%= hhmm.length() == 0 ? "" : " &nbsp;" + hhmm %></small>
           </div>
         </div>
@@ -449,8 +461,8 @@ body.as-caregiver nav a.for-caregiver,
           <div class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></div>
           <% } %>
           <div class="profile-text">
-            <b><%= cg.getMaskName() %> 돌보미<%= "EXCELLENT".equals(cg.getMatchGrade()) ? " · 우수" : "" %></b>
-            <small><%= cg.getGu() %><%= cg.getAgeRange() == null ? "" : " · " + cg.getAgeRange() %></small>
+            <b><%= h(cg.getMaskName()) %> 돌보미<%= "EXCELLENT".equals(cg.getMatchGrade()) ? " · 우수" : "" %></b>
+            <small><%= h(cg.getGu()) %><%= cg.getAgeRange() == null ? "" : " · " + h(cg.getAgeRange()) %></small>
           </div>
         </div>
         </a>
@@ -478,7 +490,7 @@ body.as-caregiver nav a.for-caregiver,
 <% } else {
      ProductBean hp = hotItem.get(0); %>
         <a href="<%=request.getContextPath()%>/totalSearch.jsp?q=<%= java.net.URLEncoder.encode(hp.getItemName(), "UTF-8") %>" style="color:inherit;text-decoration:none">
-          <div class="item-name"><%= hp.getItemName() %></div>
+          <div class="item-name"><%= h(hp.getItemName()) %></div>
         </a>
         <div class="item-meta">누적 대여 <%= hp.getRentalCount() %>회 · 지금 대여 가능 기관 <%= hp.getAgencyCount() %>곳</div>
 <% } %>
@@ -495,8 +507,8 @@ body.as-caregiver nav a.for-caregiver,
        BoardBean qb = openQna.get(i); %>
         <a class="question" style="display:block;color:inherit;text-decoration:none"
            href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= qb.getBoardNo() %>">
-          <b><%= qb.getTitle() %></b>
-          <span><%= qb.getGu() == null ? "" : qb.getGu() + " · " %>답변 <%= qb.getAnswerCount() %>개</span>
+          <b><%= h(qb.getTitle()) %></b>
+          <span><%= qb.getGu() == null ? "" : h(qb.getGu()) + " · " %>답변 <%= qb.getAnswerCount() %>개</span>
         </a>
 <% } %>
       </div>

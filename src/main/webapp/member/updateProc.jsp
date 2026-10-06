@@ -25,10 +25,33 @@ MemberMgr mgr = new MemberMgr();
    그래서 지금 값을 채워 두고 화면에서 온 것만 덮어쓴다. */
 MemberBean bean = mgr.getMember(loginId);
 
-bean.setName(request.getParameter("name"));
-bean.setPhone(request.getParameter("phone"));
-bean.setEmail(request.getParameter("email"));
-bean.setAddr2(request.getParameter("addr2"));
+/* ★ 저장 전에 값을 본다 (10월 6일 추가)
+     이름을 비운 채 저장되면 마이페이지가 이름 첫 글자를 꺼내다 오류(500)가 났다.
+     칸 길이를 넘으면 저장이 실패하는데 "저장했습니다" 가 뜨던 것도 같이 막는다.
+     막히면 마이페이지 회원 정보 탭의 안내 상자에 이유를 보여 준다 (msg=v1~v4).
+     화면(checkInfo)이 먼저 막으므로 여기까지 오는 일은 드물다. */
+String name  = request.getParameter("name")  == null ? "" : request.getParameter("name").trim();
+String phone = request.getParameter("phone") == null ? "" : request.getParameter("phone").trim();
+String email = request.getParameter("email") == null ? "" : request.getParameter("email").trim();
+String addr2 = request.getParameter("addr2") == null ? "" : request.getParameter("addr2").trim();
+String err = null;
+if (name.length() == 0 || name.length() > 30)  err = "v1";
+else if (!phone.matches("[0-9-]{9,20}"))       err = "v2";
+else if (email.length() > 50 || (email.length() > 0 && email.indexOf('@') < 1)) err = "v3";
+else if (addr2.length() > 100)                 err = "v4";
+if (bean == null) {
+	response.sendRedirect(request.getContextPath() + "/member/login.jsp?err=0");
+	return;
+}
+if (err != null) {
+	response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=info&msg=" + err);
+	return;
+}
+
+bean.setName(name);
+bean.setPhone(phone);
+bean.setEmail("".equals(email) ? null : email);
+bean.setAddr2(addr2);
 
 /* 등급 보유 여부 (MEM-05). 체크를 풀면 파라미터 자체가 안 넘어오므로
    값이 있는지로 Y/N 을 정한다. 체크를 푸는 것도 저장돼야 한다 */

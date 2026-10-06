@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Time;
+import java.sql.Date;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
@@ -64,7 +65,8 @@ public class RecommendMgr {
 			pstmt.close();
 
 			/* 1. 요청서를 읽는다 */
-			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender "
+			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender, "
+			    + "       care_type, start_date "
 			    + "from care_request where request_no=?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
@@ -78,12 +80,21 @@ public class RecommendMgr {
 			Time   rStart  = rs.getTime("start_time");
 			Time   rEnd    = rs.getTime("end_time");
 			String rPrefG  = rs.getString("pref_gender");   /* 선호 성별. 안 골랐으면 null */
+			String rType   = rs.getString("care_type");
+			Date   rSDate  = rs.getDate("start_date");
 			rs.close();
 			pstmt.close();
+
+			/* 하루 돌봄은 그날 하루뿐이다. 요일은 시작일의 요일로 본다 (10월 6일 수정).
+			   전에는 요일을 고르지 않으면 0000000 이 되어 요일 비율이 1.0 으로 계산됐고,
+			   그날 일할 수 없는 돌보미도 일정 기준을 통과했다 */
+			if ("ONEDAY".equals(rType) && rSDate != null) rDay = dayBitOf(rSDate);
 
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
 			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
+			/* 추천 이유 문장에는 태그 이름을 쓴다. 코드(S01)가 그대로 화면에 나가지 않게 (10월 6일 수정) */
+			Vector<String> rTagName = getTagName(con, rTag);
 
 			/* 2. 1단계 후보 필터링
 			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외 */
@@ -155,7 +166,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(cgvId);
 				bean.setScore(score);
-				bean.setReason(makeReason(sched, task, rTag, cExp, rs.getInt("review_count"), rating));
+				bean.setReason(makeReason(sched, task, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
 				list.add(bean);
 			}
 			rs.close();
@@ -207,8 +218,21 @@ public class RecommendMgr {
 	/* ─────────────────────────────────────────────────────────────
 	   요일 겹침 비율 — day_bit 는 월화수목금토일 순서의 7자리 문자열
 	   ───────────────────────────────────────────────────────────── */
+	/* 날짜 하루의 요일을 7자리 비트로 — 월요일이 맨 앞이다 (10월 6일 추가)
+	   예 : 2026-10-26(월) → 1000000 */
+	private String dayBitOf(Date d) {
+		int idx = d.toLocalDate().getDayOfWeek().getValue() - 1;     // 월=0 … 일=6
+		StringBuffer sb = new StringBuffer("0000000");
+		sb.setCharAt(idx, '1');
+		return sb.toString();
+	}
+
+	/* 요일 겹침 비율 — 요청 요일 중 돌보미가 되는 요일의 비율.
+	   요청 요일이 하나도 없으면(예전에 저장된 정기·기타 요청서) 요일 조건이 없는 것으로 보고 1.0.
+	   하루 돌봄은 위에서 시작일의 요일로 바꿔 두므로 여기에 0000000 으로 오지 않는다.
+	   일곱 자리가 아니면 계산할 수 없으므로 0 (전에는 여기서 오류가 나 추천이 통째로 비었다) */
 	private double dayOverlap(String rDay, String cDay) {
-		if (rDay == null || cDay == null) return 0;
+		if (rDay == null || cDay == null || rDay.length() < 7 || cDay.length() < 7) return 0;
 		int need = 0, both = 0;
 		for (int i = 0; i < 7; i++) {
 			if (rDay.charAt(i) == '1') {
@@ -272,7 +296,7 @@ public class RecommendMgr {
 
 	/* 추천 이유 문장 — 점수 기여가 큰 항목만 적는다 */
 	private String makeReason(double sched, double task,
-	                          Vector<String> rTag, Vector<String> cExp,
+	                          Vector<String> rTag, Vector<String> rTagName, Vector<String> cExp,
 	                          int reviewCount, double rating) {
 		StringBuffer sb = new StringBuffer();
 		if (sched >= 0.99) sb.append("요청 일정과 모두 일치");
@@ -285,7 +309,7 @@ public class RecommendMgr {
 		for (int i = 0; i < rTag.size(); i++) {
 			if (cExp.contains(rTag.get(i))) {
 				if (sb.length() > 0) sb.append(" · ");
-				sb.append(rTag.get(i)).append(" 돌봄 경험 있음");
+				sb.append(rTagName.get(i)).append(" 돌봄 경험 있음");
 				break;
 			}
 		}
@@ -294,6 +318,22 @@ public class RecommendMgr {
 			sb.append("평점 ").append(rating);
 		}
 		return sb.toString();
+	}
+
+	/* 태그 코드를 이름으로 바꾼다 (10월 6일 추가).
+	   rTag 와 같은 순서로 돌려준다. 이름을 못 찾으면(없는 태그) 코드를 그대로 둔다. */
+	private Vector<String> getTagName(Connection con, Vector<String> codes) throws Exception {
+		Vector<String> v = new Vector<String>();
+		String sql = "select tag_name from tag where tag_code=?";
+		PreparedStatement p = con.prepareStatement(sql);
+		for (int i = 0; i < codes.size(); i++) {
+			p.setString(1, codes.get(i));
+			ResultSet r = p.executeQuery();
+			v.add(r.next() ? r.getString(1) : codes.get(i));
+			r.close();
+		}
+		p.close();
+		return v;
 	}
 
 	/* 요청서 선택 항목 */
@@ -352,7 +392,8 @@ public class RecommendMgr {
 
 		/* 정해 둔 세 가지 말고는 전부 점수 순으로 본다 */
 		if ("star".equals(sort))     order = " order by c.avg_rating desc, r.score desc";
-		else if ("pay".equals(sort)) order = " order by c.pay asc, r.score desc";
+		/* 금액 낮은 순 — 금액을 안 적은(협의) 돌보미는 0원이라 맨 앞에 오므로 뒤로 보낸다 (10월 6일 수정) */
+		else if ("pay".equals(sort)) order = " order by (c.pay is null or c.pay = 0), c.pay asc, r.score desc";
 		else                         order = " order by r.score desc";
 
 		try {
@@ -371,6 +412,12 @@ public class RecommendMgr {
 			    + "   and r.caregiver_id = c.member_id"
 			    + "   and r.direction = 'TO_CAREGIVER'"
 			    + "   and r.request_no = ?"
+			    /* 저장된 추천이라도 지금 정지·탈퇴했거나 쉬는 중·제한 등급인 돌보미는 보이지 않는다 (10월 6일 추가).
+			       추천은 저장해 두고 읽기 때문에, 그 뒤에 상태가 바뀐 돌보미가 남아 있을 수 있다 */
+			    + "   and m.status = 'ACTIVE'"
+			    + "   and c.approve_status = 'APPROVED'"
+			    + "   and c.active_yn = 'Y'"
+			    + "   and m.match_grade != 'LIMITED'"
 			    + order;
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
@@ -424,7 +471,16 @@ public class RecommendMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select count(*) from recommend where request_no = ?";
+			/* listRecommend 와 같은 조건으로 센다. 숫자와 목록이 어긋나지 않게 (10월 6일 수정) */
+			sql = "select count(*) from recommend r, member m, caregiver c"
+			    + " where r.caregiver_id = m.member_id"
+			    + "   and r.caregiver_id = c.member_id"
+			    + "   and r.direction = 'TO_CAREGIVER'"
+			    + "   and r.request_no = ?"
+			    + "   and m.status = 'ACTIVE'"
+			    + "   and c.approve_status = 'APPROVED'"
+			    + "   and c.active_yn = 'Y'"
+			    + "   and m.match_grade != 'LIMITED'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();

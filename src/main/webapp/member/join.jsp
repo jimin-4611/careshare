@@ -46,7 +46,8 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 </section>
 
 <main>
-<form method="post" action="<%=request.getContextPath()%>/member/joinProc.jsp" id="jf">
+<%-- novalidate : 브라우저 기본 말풍선 대신 아래 스크립트가 공통 토스트로 알려 준다 (10월 6일 수정) --%>
+<form method="post" action="<%=request.getContextPath()%>/member/joinProc.jsp" id="jf" novalidate>
 
   <div class="card2">
     <h2>어떤 분이신가요?<span class="req">*</span></h2>
@@ -90,16 +91,16 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
     <div class="row">
       <div class="field">
         <label>이름<span class="req">*</span></label>
-        <input type="text" name="name" maxlength="20" required>
+        <input type="text" name="name" id="jname" maxlength="20" required>
       </div>
       <div class="field">
         <label>전화번호<span class="req">*</span></label>
-        <input type="text" name="phone" placeholder="010-0000-0000" required>
+        <input type="text" name="phone" id="jphone" placeholder="010-0000-0000" maxlength="20" required>
       </div>
     </div>
     <div class="field">
       <label>이메일</label>
-      <input type="email" name="email" placeholder="example@mail.com">
+      <input type="email" name="email" id="jemail" maxlength="50" placeholder="example@mail.com">
     </div>
     <div class="field">
       <label>주소<span class="req">*</span></label>
@@ -109,7 +110,7 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
       </div>
       <input type="text" name="address1" id="addr1" placeholder="기본 주소" readonly
              style="margin-top:8px;background:#f6f9f8">
-      <input type="text" name="address2" placeholder="상세 주소 (동·호수)" style="margin-top:8px">
+      <input type="text" name="address2" maxlength="100" placeholder="상세 주소 (동·호수)" style="margin-top:8px">
       <p class="chk-msg ok" style="color:#8a9694">부산광역시 안의 주소만 가입할 수 있습니다.</p>
     </div>
   </div>
@@ -153,7 +154,7 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 
   <div class="card2">
     <label class="agree">
-      <input type="checkbox" required>
+      <input type="checkbox" id="jagree" required>
       <span>이용약관과 개인정보 처리방침에 동의합니다.
         매칭이 확정되기 전에는 실명과 연락처가 상대방에게 보이지 않습니다.</span>
     </label>
@@ -185,7 +186,8 @@ document.getElementById('tgEtc').addEventListener('change', function(){
 function checkId(){
   var id = document.getElementById('mid').value.trim();
   var m  = document.getElementById('idmsg');
-  if (id.length < 4) { m.className='chk-msg no'; m.textContent='아이디는 4자 이상이어야 합니다.'; return; }
+  /* 서버(joinProc)와 같은 규칙 — 영문·숫자·밑줄 4~20자 (10월 6일 수정) */
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(id)) { m.className='chk-msg no'; m.textContent='아이디는 영문·숫자 4~20자로 적어 주세요.'; return; }
 
   /* idCheck.jsp 는 글자 하나만 돌려준다.  Y = 이미 있음 / N = 쓸 수 있음 */
   fetch('<%=request.getContextPath()%>/member/idCheck.jsp?member_id=' + encodeURIComponent(id))
@@ -205,11 +207,22 @@ document.getElementById('mid').addEventListener('input', function(){
   idOk = false;
   document.getElementById('idmsg').className = 'chk-msg';
 });
+/* 보내기 전에 차례대로 본다. 걸린 칸 하나만 알려 준다 (공통 토스트 + 칸 테두리, 10월 6일 수정)
+   서버(joinProc)도 같은 규칙으로 한 번 더 본다 */
 document.getElementById('jf').addEventListener('submit', function(e){
-  if (!idOk) { e.preventDefault(); alert('아이디 중복 확인을 눌러 주세요.'); return; }
-  if (document.getElementById('pw1').value !== document.getElementById('pw2').value) {
-    e.preventDefault(); alert('비밀번호가 서로 다릅니다.');
-  }
+  var g = function(id){ return document.getElementById(id); };
+  var msg = null, el = null;
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(g('mid').value.trim())) { el = g('mid');  msg = '아이디는 영문·숫자 4~20자로 적어 주세요.'; }
+  else if (!idOk)                                          { el = g('mid');  msg = '아이디 중복 확인을 눌러 주세요.'; }
+  else if (g('pw1').value.length < 4)                      { el = g('pw1');  msg = '비밀번호는 4자 이상 적어 주세요.'; }
+  else if (g('pw1').value !== g('pw2').value)              { el = g('pw2');  msg = '비밀번호가 서로 다릅니다.'; }
+  else if (!g('jname').value.trim())                       { el = g('jname'); msg = '이름을 적어 주세요.'; }
+  else if (!/^[0-9-]{9,20}$/.test(g('jphone').value.trim())) { el = g('jphone'); msg = '전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678'; }
+  else if (g('jemail').value.trim() && g('jemail').value.indexOf('@') < 1) { el = g('jemail'); msg = '이메일 주소를 다시 확인해 주세요.'; }
+  /* 주소 칸은 읽기 전용이라 브라우저 검사가 걸리지 않는다 */
+  else if (!g('addr1').value)                              { el = g('addr1'); msg = '주소 찾기로 주소를 넣어 주세요.'; }
+  else if (!g('jagree').checked)                           { el = g('jagree'); msg = '약관에 동의해 주세요.'; }
+  if (msg) { e.preventDefault(); warnField(el, msg); }
 });
 
 /* 비밀번호 확인 */

@@ -53,6 +53,12 @@ String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 		if (v == null) return "";
 		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
+	/* "22:00:00","06:00:00" → "22:00 ~ 06:00 (익일)". 끝이 시작보다 이르면 다음 날이다 (기능설계서 3.3, 10월 6일 추가) */
+	static String timeRange(String st, String et) {
+		if (st == null || et == null || st.length() < 5 || et.length() < 5) return "";
+		String s = st.substring(0, 5), e = et.substring(0, 5);
+		return s + " ~ " + e + (e.compareTo(s) < 0 ? " (익일)" : "");
+	}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -222,7 +228,10 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
                         : "DISABLED".equals(tg) ? "장애인"
                         : "INFANT".equals(tg)   ? "아이"
                         : (r.getTargetEtc() == null ? "기타" : r.getTargetEtc());
-          String ctName = "ONEDAY".equals(r.getCareType()) ? "하루 돌봄" : "정기 돌봄";
+          /* 돌봄 형태 — 기타는 적은 말을 그대로 보여 준다 (10월 6일 수정, 전에는 기타도 정기로 나왔다) */
+          String ctName = "ONEDAY".equals(r.getCareType())  ? "하루 돌봄"
+                        : "REGULAR".equals(r.getCareType()) ? "정기 돌봄"
+                        : (r.getCareTypeEtc() == null || "".equals(r.getCareTypeEtc().trim()) ? "기타 돌봄" : esc(r.getCareTypeEtc()));
           String where  = r.getGu()
                         + (r.getDong() == null || "".equals(r.getDong()) ? "" : " " + r.getDong());
 
@@ -238,8 +247,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
               }
           }
           String days  = sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString();
-          String time  = r.getStartTime() == null ? "시각 지정 없음"
-                       : r.getStartTime().substring(0, 5) + " ~ " + r.getEndTime().substring(0, 5);
+          String time  = r.getStartTime() == null ? "시각 지정 없음" : timeRange(r.getStartTime(), r.getEndTime());
           String money = r.getPay() == 0 ? "협의"
                        : "시간당 " + String.format("%,d", r.getPay()) + "원";
 %>
@@ -248,7 +256,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
               rec ? (linkCount > 0 ? "문의 중" : "모집 중") : "매칭됨" %></span>
 
         <span class="t">
-          <b><%= tgName %> <%= ctName %> · <%= where %></b>
+          <b><%= esc(tgName) %> <%= ctName %> · <%= esc(where) %></b>
           <small><%= days %> &nbsp;<%= time %> &nbsp;|&nbsp; <%= r.getStartDate() %> 부터 &nbsp;|&nbsp; <%= money %></small>
         </span>
 
@@ -320,8 +328,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
         <span class="badge <%= "EXCELLENT".equals(c.getMatchGrade()) ? "b-mint" : "b-gray" %>"><%=
               "EXCELLENT".equals(c.getMatchGrade()) ? "우수" : "구직 중" %></span>
         <span class="t">
-          <b><%= c.getMaskName() %> 돌보미 · <%= c.getGu() %></b>
-          <small><%= sex %><%= c.getAgeRange() == null ? "" : " " + c.getAgeRange() %>
+          <b><%= esc(c.getMaskName()) %> 돌보미 · <%= esc(c.getGu()) %></b>
+          <small><%= sex %><%= c.getAgeRange() == null ? "" : " " + esc(c.getAgeRange()) %>
             &nbsp;|&nbsp; 경력 <%= c.getCareerYear() %>년
             &nbsp;|&nbsp; <%= c.getReviewCount() > 0 ? "평점 " + c.getAvgRating() + " (" + c.getReviewCount() + ")" : "새 돌보미" %>
             &nbsp;|&nbsp; <%= c.getPay() > 0 ? "시간당 " + String.format("%,d", c.getPay()) + "원" : "금액 협의" %></small>
@@ -354,7 +362,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
               TagBean t2 = sitTags.get(i);
 %>
       <a href="<%=request.getContextPath()%>/care/requestList.jsp?tag=<%= t2.getTagCode() %>"><%=
-         t2.getTagName() %> <small><%= t2.getUseCount() %></small></a>
+         esc(t2.getTagName()) %> <small><%= t2.getUseCount() %></small></a>
 <%        }
       } %>
     </div>
