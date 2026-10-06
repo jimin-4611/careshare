@@ -8,6 +8,11 @@
 		if (v == null) return "";
 		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
+	/* 자바스크립트 문자열에 넣을 값 */
+	static String js(String v) {
+		if (v == null) return "";
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+	}
 %>
 <%
 /* ════════════════════════════════════════════════════════════════
@@ -125,14 +130,15 @@ if (err != null) {
 	else if ("target".equals(err))   errMsg = "돌볼 수 있는 대상을 하나 이상 골라 주세요.";
 	else if ("task".equals(err))     errMsg = "할 수 있는 일을 하나 이상 골라 주세요.";
 	else if ("day".equals(err))      errMsg = "가능한 요일을 하나 이상 골라 주세요.";
-	else if ("time".equals(err))     errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요.";
-	else if ("pay".equals(err))      errMsg = "시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요.";
+	else if ("time".equals(err))     errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요. 근무는 최대 23시간 30분까지입니다.";
+	else if ("pay".equals(err))      errMsg = "시간당 희망 금액은 0원부터 1,000,000원까지 10원 단위로 적어 주세요. 안 적으시면 '협의 가능'을 체크해 주세요.";
 	else if ("etc".equals(err))      errMsg = "'그 밖' 또는 '기타'를 골랐다면 내용을 50자 이내로 직접 적어 주세요.";
 	else if ("agree".equals(err))    errMsg = "동의 항목 두 가지를 모두 체크해 주세요.";
 	else if ("save".equals(err))     errMsg = "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 	else                             errMsg = "입력한 내용을 다시 확인해 주세요.";
 }
 %>
+<% PageText pageTxt = new PageText("member/caregiverjoin", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -152,31 +158,31 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b><%= edit ? "프로필 고치기" : "돌보미 등록" %></b></div>
-    <h1><%= edit ? "프로필 고치기" : "돌보미로 등록하기" %></h1>
-    <p><%= edit ? "가능한 조건과 활동 지역, 희망 금액, 소개를 고칠 수 있습니다. 고치면 추천 결과가 다시 계산됩니다."
-                : "등록하시면 보호자가 조건에 맞는 분을 찾을 때 프로필이 추천됩니다." %></p>
+    <h1><%= edit ? pageTxt.text("member.caregiverjoin.head.title.edit") : pageTxt.text("member.caregiverjoin.head.title") %></h1>
+    <p><%= edit ? pageTxt.text("member.caregiverjoin.head.desc.edit") : pageTxt.text("member.caregiverjoin.head.desc") %></p>
   </div>
 </section>
 
 <main>
 <% if (reapply) { %>
 <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)">
-  이전 신청이 반려되었습니다.<%= (rejectReason == null || "".equals(rejectReason)) ? "" : " 사유 : " + h(rejectReason) %>
-  내용을 고쳐 다시 내 주세요.
+  <%= pageTxt.text("member.caregiverjoin.reapply.title") %><%= (rejectReason == null || "".equals(rejectReason)) ? "" : " 사유 : " + h(rejectReason) %>
+  <%= pageTxt.text("member.caregiverjoin.reapply.fix") %>
 </div>
 <% } %>
 <% if (errMsg != null) { %>
 <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)"><%= errMsg %></div>
 <% } %>
-<form method="post" enctype="multipart/form-data" id="cgvForm"
+<%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (돌봄 요청서와 같은 방식) --%>
+<form method="post" enctype="multipart/form-data" id="cgvForm" novalidate
       action="<%=request.getContextPath()%>/care/caregiverProc.jsp">
 <% if (edit) { %>
   <input type="hidden" name="mode" value="edit">
 <% } %>
 
   <div class="form-sec">
-    <h2>기본 정보</h2>
-    <p class="sh">회원 정보에서 가져온 값입니다. 여기서 고칠 수 없습니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.basic.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.basic.desc") %></p>
     <div class="row">
       <div class="field">
         <label>이름</label>
@@ -207,8 +213,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>돌볼 수 있는 대상<span class="req">*</span></h2>
-    <p class="sh">여러 개를 고를 수 있습니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.target.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.target.desc") %></p>
     <div class="choice-grid">
 <% for (String[] t : targetOpt) { %>
       <label><input type="checkbox" name="target" value="<%=t[0]%>" <%= selTarget.contains(t[0]) ? "checked" : "" %>><span><%=t[1]%></span></label>
@@ -219,8 +225,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>할 수 있는 일<span class="req">*</span></h2>
-    <p class="sh">보호자가 필요하다고 적은 항목과 비교해서 추천 점수가 매겨집니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.task.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.task.desc") %></p>
     <div class="choice-grid">
 <% for (String t : taskOpt) { %>
       <label><input type="checkbox" name="task" value="<%=t%>" <%= selTask.contains(t) ? "checked" : "" %>><span><%=t%></span></label>
@@ -231,8 +237,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>가능한 요일과 시각<span class="req">*</span></h2>
-    <p class="sh">보호자 요청과 겹치는 만큼 점수가 올라갑니다. 30분 단위로 고릅니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.time.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.time.desc") %></p>
 
     <div class="field">
       <label>요일</label>
@@ -241,7 +247,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
         <label><input type="checkbox" name="day" value="<%=d%>" <%= dayBit.charAt(d) == '1' ? "checked" : "" %>><span><%=dayName[d]%></span></label>
 <% } %>
       </div>
-      <p class="hint">체크한 요일이 월화수목금토일 순서의 비트 문자열로 저장됩니다. 예 : 월·수·금 → 1010100</p>
+      <p class="hint"><%= pageTxt.text("member.caregiverjoin.time.dayhint") %></p>
     </div>
 
     <div class="field" style="margin-top:18px">
@@ -252,13 +258,13 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
         <select name="end_time" id="et"></select>
         <span>까지</span>
       </div>
-      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다. 예 : 22:00 부터 06:00 까지 = 야간 돌봄</p>
+      <p class="hint"><%= pageTxt.text("member.caregiverjoin.time.hint") %></p>
     </div>
   </div>
 
   <div class="form-sec">
-    <h2>활동 지역<span class="req">*</span></h2>
-    <p class="sh">부산광역시 안에서만 고를 수 있습니다. 최대 3개 구·군까지 고를 수 있습니다.<span class="region-count" id="regionCount">0 / 3</span></p>
+    <h2><%= pageTxt.text("member.caregiverjoin.region.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.region.desc") %><span class="region-count" id="regionCount">0 / 3</span></p>
     <div class="choice-grid" id="regionGrid">
 <% for (String r : regionOpt) { %>
       <label><input type="checkbox" name="region" value="<%=r%>" <%= selRegion.contains(r) ? "checked" : "" %>><span><%=r%></span></label>
@@ -268,9 +274,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <% if (!edit) { %>
   <div class="form-sec">
-    <h2>돌봄 경험</h2>
-    <p class="sh">겪어 보신 상황을 고르시면 같은 상황의 요청에서 15점까지 더 받습니다.
-       매칭이 끝날 때마다 자동으로도 쌓입니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.exp.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.exp.desc") %></p>
     <div class="choice-grid">
 <% for (TagBean t : sitTags) { %>
       <label><input type="checkbox" name="exp" value="<%=t.getTagCode()%>" <%= selExp.contains(t.getTagCode()) ? "checked" : "" %>><span><%=h(t.getTagName())%></span></label>
@@ -280,8 +285,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <% } %>
 
   <div class="form-sec">
-    <h2>자격과 경력</h2>
-    <p class="sh">자격증 사본은 관리자만 확인합니다. 다른 회원에게는 보이지 않습니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.cert.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.cert.desc") %></p>
     <div class="row">
       <div class="field">
         <label>돌봄 경력 (년)</label>
@@ -289,7 +294,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       </div>
       <div class="field">
         <label>시간당 희망 금액 (원)<span class="req">*</span></label>
-        <input type="number" name="pay" min="0" step="1000" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <input type="number" name="pay" min="0" max="1000000" step="10" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <p class="hint"><%= pageTxt.text("member.caregiverjoin.pay.hint") %></p>
         <label><input type="checkbox" name="pay_nego" value="Y" <%= "Y".equals(payNego) ? "checked" : "" %>>협의 가능</label>
       </div>
     </div>
@@ -307,7 +313,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       <label>자격증 사본<span class="req" id="certReq" style="display:none">자격을 골랐다면 필수</span></label>
       <div class="file-box">
         <input type="file" name="certFile" accept="image/*,.pdf">
-        <p>이미지 또는 PDF · 한 개당 5MB 까지<%= hasOldCert ? " · 지난번에 올린 사본이 있어 새로 올리지 않아도 됩니다" : "" %></p>
+        <p><%= pageTxt.text("member.caregiverjoin.cert.filehint") %><%= hasOldCert ? " · " + pageTxt.text("member.caregiverjoin.cert.fileold") : "" %></p>
       </div>
     </div>
     <div class="field" style="margin-top:14px">
@@ -317,8 +323,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>자기소개</h2>
-    <p class="sh">보호자가 프로필에서 가장 먼저 읽는 부분입니다.</p>
+    <h2><%= pageTxt.text("member.caregiverjoin.intro.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.caregiverjoin.intro.desc") %></p>
     <div class="field">
       <textarea name="intro" rows="6" placeholder="어떤 돌봄을 해 오셨는지, 어떤 점을 특히 신경 쓰시는지 적어 주세요."><%=h(intro)%></textarea>
     </div>
@@ -326,14 +332,14 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       <label>프로필 사진</label>
       <div class="file-box">
         <input type="file" name="photo" accept="image/*">
-        <p>넣지 않으시면 이름 첫 글자가 대신 표시됩니다 · 5MB 까지</p>
+        <p><%= pageTxt.text("member.caregiverjoin.photo.hint") %></p>
       </div>
     </div>
   </div>
 
 <% if (!edit) { %>
   <div class="form-sec">
-    <h2>동의<span class="req">*</span></h2>
+    <h2><%= pageTxt.text("member.caregiverjoin.agree.title") %><span class="req">*</span></h2>
     <label class="agree-line"><input type="checkbox" name="agree1" value="Y">입력한 내용이 사실임을 확인합니다.</label>
     <label class="agree-line"><input type="checkbox" name="agree2" value="Y">신뢰 등급 규칙(후기·매칭 이력에 따라 등급이 바뀌는 것)을 확인했습니다.</label>
   </div>
@@ -341,8 +347,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg"><%= edit ? "고친 내용은 바로 반영되고, 이 돌보미가 들어 있던 추천 결과가 다시 계산됩니다."
-                                 : "등록 후 관리자 승인이 완료되면 추천 대상이 됩니다. 언제든 쉬어가기로 바꿀 수 있습니다." %></span>
+      <span class="msg"><%= edit ? pageTxt.text("member.caregiverjoin.foot.edit") : pageTxt.text("member.caregiverjoin.foot") %></span>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/<%= edit ? "care/caregiverMypage.jsp" : "index.jsp" %>">취소</a>
       <button type="submit" class="btn btn-primary"><%= edit ? "고치기" : reapply ? "다시 신청하기" : "등록하기" %></button>
     </div>
@@ -407,38 +412,48 @@ bindEtc('cert', 'ETC', 'certEtc');
   sync();
 })();
 
-/* 보내기 전 검사 — 서버(caregiverProc.jsp)에서도 똑같이 한 번 더 본다 */
+/* 보내기 전 검사 — 서버(caregiverProc.jsp)에서도 똑같이 한 번 더 본다.
+   막히면 하단 토스트로 알리고 그 칸을 주황색으로 표시한다 (toast · warnField 는 bottom.jsp, 돌봄 요청서와 같다) */
 var HAS_OLD_CERT = <%= hasOldCert %>;
 document.getElementById('cgvForm').addEventListener('submit', function(e){
   var f = this;
   function checked(n){ return f.querySelectorAll('input[name=' + n + ']:checked').length; }
   function val(n){ return (f.elements[n] ? f.elements[n].value : '').trim(); }
-  function fail(msg){ e.preventDefault(); alert(msg); }
+  function fail(el, msg){ e.preventDefault(); warnField(el, msg); }      // el 이 null 이면 토스트만
 
-  if (checked('target') === 0)   return fail('돌볼 수 있는 대상을 하나 이상 골라 주세요.');
-  if (checked('task') === 0)     return fail('할 수 있는 일을 하나 이상 골라 주세요.');
-  if (checked('day') === 0)      return fail('가능한 요일을 하나 이상 골라 주세요.');
-  if (f.start_time.value === f.end_time.value) return fail('시작과 끝 시각을 다르게 해 주세요.');
+  if (checked('target') === 0)   return fail(null, '돌볼 수 있는 대상을 하나 이상 골라 주세요');
+  if (checked('task') === 0)     return fail(null, '할 수 있는 일을 하나 이상 골라 주세요');
+  if (checked('day') === 0)      return fail(null, '가능한 요일을 하나 이상 골라 주세요');
+  /* 24시간 근무는 받지 않는다. 시작과 끝이 같으면 24시간이므로 막는다 (최대 23시간 30분) */
+  if (f.start_time.value === f.end_time.value) return fail(f.end_time, '시작 시각과 종료 시각이 같아요. 근무는 최대 23시간 30분까지예요');
   var r = checked('region');
-  if (r === 0 || r > 3)          return fail('활동 지역은 1개 이상 3개 이하로 골라 주세요.');
+  if (r === 0 || r > 3)          return fail(null, '활동 지역은 1개 이상 3개 이하로 골라 주세요');
 
   var etcs = [['target','ETC','target_etc'], ['task','기타','task_etc'], ['cert','ETC','cert_etc']];
   for (var k = 0; k < etcs.length; k++) {
     var on = f.querySelector('input[name=' + etcs[k][0] + '][value="' + etcs[k][1] + '"]:checked');
-    if (on && val(etcs[k][2]) === '') return fail("'그 밖' 또는 '기타'를 골랐다면 내용을 직접 적어 주세요.");
+    if (on && val(etcs[k][2]) === '') return fail(f.elements[etcs[k][2]], "'그 밖' 또는 '기타'를 골랐다면 내용을 직접 적어 주세요");
   }
 
-  if (val('pay') === '' && !f.pay_nego.checked) return fail("시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요.");
+  /* 희망 금액 — 10원 단위, 0 ~ 1,000,000원 */
+  var raw = val('pay'), pay = raw === '' ? 0 : Number(raw);
+  if (raw === '' && !f.pay_nego.checked) return fail(f.pay, "시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요");
+  if (!Number.isInteger(pay) || pay < 0 || pay > 1000000) return fail(f.pay, '희망 금액은 0원부터 1,000,000원까지 적어 주세요');
+  if (pay % 10 !== 0)            return fail(f.pay, '희망 금액은 10원 단위로 적어 주세요');
 
   var limit = 5 * 1024 * 1024;
   var photo = f.photo.files[0], cert = f.certFile.files[0];
-  if (photo && (photo.size > limit || photo.type.indexOf('image/') !== 0)) return fail('프로필 사진은 5MB 이하의 이미지만 올릴 수 있습니다.');
+  if (photo && (photo.size > limit || photo.type.indexOf('image/') !== 0)) return fail(f.photo, '프로필 사진은 5MB 이하의 이미지만 올릴 수 있습니다');
   if (cert && (cert.size > limit || !(cert.type.indexOf('image/') === 0 || cert.type === 'application/pdf')))
-    return fail('자격증 사본은 5MB 이하의 이미지 또는 PDF 만 올릴 수 있습니다.');
-  if (checked('cert') > 0 && !cert && !HAS_OLD_CERT) return fail('보유 자격이 있으면 자격증 사본을 올려 주세요.');
+    return fail(f.certFile, '자격증 사본은 5MB 이하의 이미지 또는 PDF 만 올릴 수 있습니다');
+  if (checked('cert') > 0 && !cert && !HAS_OLD_CERT) return fail(f.certFile, '보유 자격이 있으면 자격증 사본을 올려 주세요');
 
-  if (f.agree1 && (!f.agree1.checked || !f.agree2.checked)) return fail('동의 항목 두 가지를 모두 체크해 주세요.');
+  if (f.agree1 && (!f.agree1.checked || !f.agree2.checked)) return fail(null, '동의 항목 두 가지를 모두 체크해 주세요');
 });
+<% if (errMsg != null) { %>
+/* 서버에서 막혀 돌아온 경우에도 같은 하단 토스트로 한 번 더 알린다 (toast 는 페이지 맨 아래에서 정의된다) */
+window.addEventListener('load', function(){ toast('<%=js(errMsg)%>', true); });
+<% } %>
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

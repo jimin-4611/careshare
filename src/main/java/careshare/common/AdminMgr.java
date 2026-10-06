@@ -14,6 +14,7 @@ import careshare.care.RequestMgr;
 import careshare.community.BoardBean;
 import careshare.community.ReportBean;
 import careshare.share.AgencyBean;
+import careshare.share.ProductMgr;
 import careshare.share.RentalMgr;
 
 /**
@@ -707,6 +708,7 @@ public class AdminMgr {
 		String targetKind = null;
 		String ownerId = null;
 		int targetNo = 0;
+		int reviewProductNo = 0;
 		boolean oldAutoCommit = true;
 		String result = null;
 
@@ -746,6 +748,19 @@ public class AdminMgr {
 				/* 2. 숨기기 — 대상에 따라 뜻이 다르다 */
 				if ("HIDE".equals(result)) {
 					if ("BOARD".equals(targetKind)) {
+						sql = "select r.product_no from board b "
+							+ "join rental r on b.rental_no = r.rental_no "
+							+ "where b.board_no = ? and b.category = 'REVIEW' "
+							+ "and b.status not in ('HIDDEN', 'DELETED')";
+						pstmt = con.prepareStatement(sql);
+						pstmt.setInt(1, targetNo);
+						rs = pstmt.executeQuery();
+						if (rs.next()) reviewProductNo = rs.getInt(1);
+						rs.close();
+						rs = null;
+						pstmt.close();
+						pstmt = null;
+
 						sql = "update board set status = 'HIDDEN' where board_no = ? and status != 'DELETED'";
 					} else {
 						sql = "update agency set approve_status = 'PENDING' where agency_no = ?";
@@ -798,6 +813,10 @@ public class AdminMgr {
 				pstmt.setInt(3, targetNo);
 				pstmt.executeUpdate();
 				con.commit();
+				if (reviewProductNo > 0) {
+					ProductMgr productMgr = new ProductMgr();
+					productMgr.updateAvgSatisfaction(reviewProductNo);
+				}
 			} else {
 				con.rollback();
 			}

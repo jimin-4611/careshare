@@ -185,21 +185,64 @@ public class JobMgr {
 		}
 	}
 
-	/** 가능 종료일이 지난 모집 중 공고를 EXPIRED 로 바꾼다 */
+	/**
+	 * 가능 종료일이 지난 모집 중 공고를 EXPIRED 로 바꾼다.
+	 * 공고가 사라지면 추천 점수의 일정 기준이 프로필로 돌아가므로, 만료된 공고의 돌보미는 추천을 다시 계산한다.
+	 * 만료된 공고가 없으면 아무것도 쓰지 않는다 (이 메서드는 공고를 읽을 때마다 불린다).
+	 */
 	public void expireOld() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
+		Vector<String> owners = new Vector<String>();       // 이번에 만료되는 공고의 돌보미
 
 		try {
 			con = pool.getConnection();
-			sql = "update job_post set status = 'EXPIRED' where status = 'OPEN' and end_date < curdate()";
+			sql = "select distinct member_id from job_post where status = 'OPEN' and end_date < curdate()";
 			pstmt = con.prepareStatement(sql);
-			pstmt.executeUpdate();
+			rs = pstmt.executeQuery();
+			while (rs.next()) owners.addElement(rs.getString(1));
+			rs.close();
+			pstmt.close();
+
+			if (owners.size() > 0) {
+				sql = "update job_post set status = 'EXPIRED' where status = 'OPEN' and end_date < curdate()";
+				pstmt = con.prepareStatement(sql);
+				pstmt.executeUpdate();
+			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		recalcRecommend(owners);                             // 연결을 돌려준 뒤에 계산한다 (계산이 연결을 따로 연다)
+	}
+
+	/**
+	 * 공고를 올리거나 고치거나 마감한 돌보미의 추천을 다시 계산한다.
+	 * RecommendMgr 는 구직 공고가 있으면 공고의 요일·시각으로 일정 점수를 매기므로,
+	 * 공고가 바뀌면 이 돌보미가 들어 있던 요청서와 활동 지역의 모집 중 요청서의 추천을 다시 만들어야 한다.
+	 * 돌보미 프로필 수정(caregiverProc.jsp)·활동 상태 변경(statusProc.jsp)과 같은 방식이다.
+	 */
+	public void recalcRecommend(String memberId) {
+		Vector<String> one = new Vector<String>();
+		one.addElement(memberId);
+		recalcRecommend(one);
+	}
+
+	/** 돌보미 여럿의 추천을 다시 계산한다. 같은 요청서는 한 번만 계산한다 */
+	public void recalcRecommend(Vector<String> memberIds) {
+		if (memberIds == null || memberIds.size() == 0) return;
+		CaregiverMgr cMgr = new CaregiverMgr();
+		RecommendMgr rec = new RecommendMgr();
+		java.util.HashSet<Integer> done = new java.util.HashSet<Integer>();
+		for (int i = 0; i < memberIds.size(); i++) {
+			Vector<Integer> nos = cMgr.listRecalcRequestNo(memberIds.get(i));
+			for (int k = 0; k < nos.size(); k++) {
+				if (done.add(nos.get(k))) rec.makeRecommend(nos.get(k).intValue());
+			}
 		}
 	}
 

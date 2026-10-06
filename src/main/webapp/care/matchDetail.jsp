@@ -119,7 +119,7 @@
    String termStart = offered ? ymd(link.getOfferStart()) : ymd(req.getStartDate());
    String termEnd = offered ? ymd(link.getOfferEnd()) : ymd(req.getEndDate());
    int termPay = offered ? link.getOfferPay() : req.getPay();
-   String termTitle = isAcc && !isCanceled ? "확정된 조건" : isCanceled ? "취소된 매칭의 조건" : offerOpen ? "제안된 조건" : offered ? "제안했던 조건" : "요청서 조건";
+   String termTitle = isAcc && !isCanceled ? "care.matchdetail.terms.acc" : isCanceled ? "care.matchdetail.terms.canceled" : offerOpen ? "care.matchdetail.terms.offer" : offered ? "care.matchdetail.terms.offered" : "care.matchdetail.terms.request";   // 문구 이름
 
    String contractEnd = isAcc ? termEnd : "";
    String today = java.time.LocalDate.now().toString();
@@ -132,6 +132,7 @@
    %>
 
 
+<% PageText pageTxt = new PageText("care/matchdetail", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -180,9 +181,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">매칭 대화방 &nbsp;›&nbsp; <b>매칭 상세</b></div>
-    <h1>매칭 상세</h1>
-    <p><%= disclosed ? "매칭이 확정되어 서로의 실명과 연락처가 공개되었습니다."
-                     : "매칭이 확정되기 전에는 실명과 연락처, 상세 주소가 공개되지 않습니다." %></p>
+    <h1><%= pageTxt.text("care.matchdetail.head.title") %></h1>
+    <p><%= disclosed ? pageTxt.text("care.matchdetail.head.desc.open") : pageTxt.text("care.matchdetail.head.desc.closed") %></p>
   </div>
 </section>
 
@@ -224,7 +224,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <div style="width:1200px;margin:20px auto 0">
 <%   if (closeAsk != null) { %>
   <div class="notice-line" style="margin-bottom:0;justify-content:space-between">
-    <span>매칭이 확정되었습니다. 모집 중인 구직 공고도 마감할까요?</span>
+    <span><%= pageTxt.text("care.matchdetail.askclose") %></span>
     <span style="display:flex;gap:8px;align-items:center">
       <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp" style="margin:0">
         <input type="hidden" name="act" value="close">
@@ -267,29 +267,29 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
 <% if (isCanceled) { %>
     <div class="blk" style="border-color:#fca5a5; background:#fff5f5;">
-      <h2 style="color:var(--danger)">매칭 취소됨</h2>
+      <h2 style="color:var(--danger)"><%= pageTxt.text("care.matchdetail.canceled.title") %></h2>
       <p style="font-size:14px; margin:0 0 6px;"><b>취소 사유:</b> <%= h(req.getCancelReason()) %></p>
-      <small style="color:var(--sub)">확정된 매칭이 취소되면 신뢰 등급에 반영되며, 재모집은 새 요청서를 작성하셔야 합니다. 상대 정보는 다시 가려집니다.</small>
+      <small style="color:var(--sub)"><%= pageTxt.text("care.matchdetail.canceled.desc") %></small>
     </div>
 <% } else if ("REJECTED".equals(ls)) { %>
     <div class="blk" style="border-color:#fca5a5; background:#fff5f5;">
-      <h2 style="color:var(--danger)">거절된 제안</h2>
-      <small style="color:var(--sub)">제안이 거절되어 대화가 종료되었습니다.</small>
+      <h2 style="color:var(--danger)"><%= pageTxt.text("care.matchdetail.rejected.title") %></h2>
+      <small style="color:var(--sub)"><%= pageTxt.text("care.matchdetail.rejected.desc") %></small>
     </div>
 <% } else if (stopWord != null) { %>
     <div class="blk" style="background:var(--bg);">
-      <h2>종료된 대화</h2>
-      <small style="color:var(--sub)">다른 돌보미와 매칭이 확정되었거나 요청서가 마감되어 대화가 종료되었습니다.</small>
+      <h2><%= pageTxt.text("care.matchdetail.stopped.title") %></h2>
+      <small style="color:var(--sub)"><%= pageTxt.text("care.matchdetail.stopped.desc") %></small>
     </div>
 <% } %>
 
 <% if (offerOpen) { %>
     <div class="blk" style="border-color:#bfe4dc; background:var(--mint-soft);">
-      <h2 style="color:var(--mint-dark)"><%= caregiverSent ? "제안 상태 · 보호자의 수락을 기다리는 중" : "요청 상태 · 돌보미의 수락을 기다리는 중" %></h2>
+      <h2 style="color:var(--mint-dark)"><%= caregiverSent ? pageTxt.text("care.matchdetail.offer.title.offer") : pageTxt.text("care.matchdetail.offer.title.request") %></h2>
       <p style="font-size:14px; margin:0 0 6px; line-height:1.7">
 <%   boolean iAmReceiver = mgr.isOfferReceiver(linkNo, myId); %>
-        <%= iAmReceiver ? "상대가 보낸 " + (caregiverSent ? "제안" : "돌봄 요청") + "입니다. 아래 조건을 확인한 뒤 대화방에서 수락하거나 거절해 주세요."
-                        : "내가 보낸 " + (caregiverSent ? "제안" : "돌봄 요청") + "입니다. 상대가 수락하면 매칭이 확정됩니다." %>
+        <%= iAmReceiver ? (caregiverSent ? pageTxt.text("care.matchdetail.offer.recv.offer") : pageTxt.text("care.matchdetail.offer.recv.request"))
+                        : (caregiverSent ? pageTxt.text("care.matchdetail.offer.send.offer") : pageTxt.text("care.matchdetail.offer.send.request")) %>
       </p>
 <%   if (link.getOfferMsg() != null && !"".equals(link.getOfferMsg())) { %>
       <p style="font-size:13px; margin:8px 0 0; color:#555; white-space:pre-wrap"><%= h(link.getOfferMsg()) %></p>
@@ -298,14 +298,14 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <% } %>
 
     <div class="blk">
-      <h2><%= isClient ? "돌보미 정보" : "보호자 정보" %></h2>
+      <h2><%= isClient ? pageTxt.text("care.matchdetail.partner.title.care") : pageTxt.text("care.matchdetail.partner.title.guard") %></h2>
 <% if (disclosed) { %>
       <div class="open-box">
-        매칭이 확정되어 실명과 연락처가 공개되었습니다. 이 정보는 이 매칭에만 쓰시고 다른 곳에 옮기지 말아 주세요.
+        <%= pageTxt.text("care.matchdetail.partner.open") %>
       </div>
 <% } else { %>
       <div class="open-box" style="background:var(--bg);color:var(--sub)">
-        매칭이 확정되기 전에는 실명과 연락처, 상세 주소가 공개되지 않습니다. 확정되면 이 화면에서 확인할 수 있습니다.
+        <%= pageTxt.text("care.matchdetail.partner.closed") %>
       </div>
 <% } %>
       <div class="who">
@@ -328,7 +328,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="blk">
-      <h2><%=termTitle%></h2>
+      <h2><%= pageTxt.text(termTitle) %></h2>
       <dl class="dl">
         <dt>대상</dt>
         <dd><%= getTargetTypeLabel(req.getTargetType()) %><%
@@ -358,14 +358,14 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
 <% if (isAcc) { %>
     <div class="blk">
-      <h2>후기 남기기</h2>
+      <h2><%= pageTxt.text("care.matchdetail.review.title") %></h2>
       <% if (hasReview) { %>
         <p style="font-size:14px; margin:0 0 10px;"><b><%= isClient ? "작성한 평점" : "받은 평점" %>:</b> ⭐ <%= req.getRating() %> / 5점</p>
         <p style="font-size:14px; color:#444; line-height:1.6; background:var(--bg); padding:14px 16px; border-radius:var(--r-sm); margin:0 0 8px; white-space:pre-wrap"><%= h(req.getReview()) %></p>
         <small style="color:var(--sub)">작성일시: <%= req.getReviewDate() %></small>
       <% } else if (isDone && isClient) { %>
         <p style="font-size:13px;color:var(--sub);margin:0 0 14px">
-          돌봄이 완료되었습니다. 상대방의 평점에 반영되는 솔직한 후기를 남겨주세요.</p>
+          <%= pageTxt.text("care.matchdetail.review.done") %></p>
         <form method="post" action="<%=request.getContextPath()%>/care/reviewProc.jsp">
           <input type="hidden" name="link_no" value="<%=linkNo%>">
           <div class="field" style="margin-bottom:14px;">
@@ -385,9 +385,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <% } else { %>
         <%-- 후기는 요청서를 쓴 보호자만 쓴다. 돌보미 쪽에서는 별점을 고를 수 없고 버튼도 눌리지 않는다 --%>
         <p style="font-size:13px;color:var(--sub);margin:0 0 14px">
-          <%= isCanceled ? "취소된 매칭에는 후기를 남길 수 없습니다."
-              : isClient ? "돌봄 기간이 끝나고 돌봄 완료를 확인한 뒤에 쓰실 수 있습니다. 후기는 상대방의 평점에 반영됩니다."
-                         : "후기는 돌봄을 요청한 보호자만 작성할 수 있습니다. 보호자가 쓴 후기는 내 평점에 반영됩니다." %></p>
+          <%= isCanceled ? pageTxt.text("care.matchdetail.review.canceled")
+              : isClient ? pageTxt.text("care.matchdetail.review.wait")
+                         : pageTxt.text("care.matchdetail.review.careonly") %></p>
         <div class="field">
           <div class="stars" style="opacity:0.5; cursor:default;">
             <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
@@ -401,7 +401,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
   <div class="side-col">
     <div class="act">
-      <h3>이 매칭 관리 <span class="badge <%= ended ? "b-gray" : isAcc ? "b-mint" : "b-yellow" %>" style="margin-left:6px"><%=statusLabel%></span></h3>
+      <h3><%= pageTxt.text("care.matchdetail.act.title") %> <span class="badge <%= ended ? "b-gray" : isAcc ? "b-mint" : "b-yellow" %>" style="margin-left:6px"><%=statusLabel%></span></h3>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/chat.jsp?link_no=<%=linkNo%>"><%= ended ? "대화 내용 보기" : "대화방 열기" %></a>
 
       <% if (isMatched && isClient) { %>
@@ -423,12 +423,11 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <% if (isMatched) { %>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
 <%   if (contractOver) { %>
-        <b style="color:var(--mint-dark)">돌봄 기간(<%=contractEnd%>)이 끝났습니다.</b>
-        <%= isClient ? "돌봄 완료로 바꾸면 후기를 쓸 수 있고, 돌보미의 상황 경험 횟수가 1 올라갑니다." : "보호자가 돌봄 완료를 확인하면 후기가 남겨집니다." %>
-        이제 매칭은 취소할 수 없습니다.
+        <b style="color:var(--mint-dark)"><%= pageTxt.text("care.matchdetail.act.over.head", "{d}", h(contractEnd)) %></b>
+        <%= isClient ? pageTxt.text("care.matchdetail.act.over.guard") : pageTxt.text("care.matchdetail.act.over.care") %>
+        <%= pageTxt.text("care.matchdetail.act.over.tail") %>
 <%   } else { %>
-        돌봄 완료는 돌봄 기간(<%= contractEnd.length() > 0 ? contractEnd + "까지" : "종료일 없음" %>)이 끝난 뒤에 보호자가 확인합니다.
-        그 전에는 매칭 취소만 할 수 있고, 취소하면 신뢰 등급에 반영됩니다.
+        <%= pageTxt.text("care.matchdetail.act.ing", "{d}", h(contractEnd.length() > 0 ? contractEnd + "까지" : "종료일 없음")) %>
 <%   } %>
       </p>
 <% } %>
@@ -437,10 +436,10 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <%-- 신고는 보호자만 할 수 있다. 돌보미가 신고하면 관리자의 경고 알림이 자기 자신에게 간다 --%>
     <% if (isClient) { %>
     <div class="act">
-      <h3>문제가 있나요</h3>
+      <h3><%= pageTxt.text("care.matchdetail.report.title") %></h3>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/report.jsp?type=LINK&no=<%=linkNo%>">신고하기</a>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:10px 0 0">
-        신고는 관리자만 확인하며, 상대방에게 알려지지 않습니다.
+        <%= pageTxt.text("care.matchdetail.report.note") %>
       </p>
     </div>
     <% } %>
@@ -451,9 +450,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <!-- 취소 사유 모달 (MAT-11 필수) -->
 <div class="modal-dim" id="cancelModal">
   <div class="modal-box">
-    <h3 style="margin:0 0 10px; color:var(--danger); font-size:16px;">매칭 취소</h3>
+    <h3 style="margin:0 0 10px; color:var(--danger); font-size:16px;"><%= pageTxt.text("care.matchdetail.modal.title") %></h3>
     <p style="font-size:13px; color:var(--sub); margin:0 0 14px; line-height:1.5;">
-      확정 후 취소 시 매칭 신뢰 등급이 하향 조정될 수 있습니다. 취소 사유를 반드시 입력해 주세요.
+      <%= pageTxt.text("care.matchdetail.modal.desc") %>
     </p>
     <form method="post" action="<%=request.getContextPath()%>/care/matchProc.jsp">
       <input type="hidden" name="link_no" value="<%=linkNo%>">

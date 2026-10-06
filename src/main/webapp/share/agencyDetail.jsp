@@ -18,7 +18,12 @@ request.setAttribute("title", "기관 상세");
 
 String agencyNoValue = request.getParameter("agency_no");
 if (agencyNoValue == null || agencyNoValue.trim().isEmpty()) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	%>
+	<script>
+		alert('승인되지 않은 기관입니다.');
+		location.replace('<%=request.getContextPath()%>/share/search.jsp');
+	</script>
+	<%
 	return;
 }
 
@@ -26,7 +31,12 @@ int agencyNo = 0;
 try {
 	agencyNo = Integer.parseInt(agencyNoValue);
 } catch (NumberFormatException e2) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	%>
+	<script>
+		alert('승인되지 않은 기관입니다.');
+		location.replace('<%=request.getContextPath()%>/share/search.jsp');
+	</script>
+	<%
 	return;
 }
 
@@ -38,7 +48,26 @@ AgencyBean agency = agencyMgr.getAgency(agencyNo);
 ReturnAlertMgr returnAlertMgr = new ReturnAlertMgr();
 
 if (agency == null) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	%>
+	<script>
+		alert('승인되지 않은 기관입니다.');
+		location.replace('<%=request.getContextPath()%>/share/search.jsp');
+	</script>
+	<%
+	return;
+}
+
+boolean approvedAgency = "APPROVED".equals(agency.getApproveStatus());
+boolean adminAccess = "ADMIN".equals(loginType);
+boolean agencyOwnerAccess = loginId != null && loginId.equals(agency.getMemberId());
+
+if (!approvedAgency && !adminAccess && !agencyOwnerAccess) {
+	%>
+	<script>
+		alert('승인되지 않은 기관입니다.');
+		location.replace('<%=request.getContextPath()%>/share/search.jsp');
+	</script>
+	<%
 	return;
 }
 
@@ -96,6 +125,10 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 .pcard-line b{color:var(--text);font-weight:800}
 .pcard-line .available-count{color:var(--mint-dark)}
 .pcard-fee{margin-top:2px;font-size:15px;font-weight:800;color:var(--text)}
+.pcard-actions{display:flex;align-items:center;gap:8px;margin-top:12px;min-height:40px}
+.pcard-actions > a,.pcard-actions > form,.pcard-actions > .btn{flex:1;min-width:0;margin:0}
+.pcard-actions .btn{width:100%;padding-left:10px;padding-right:10px;white-space:nowrap}
+.pcard-actions .btn-none{background:#eef2f1;border-color:#d7e0dd;color:#9ba7a4;cursor:default}
 .qa{border-top:1px solid #eef3f1;padding:16px 0}
 .qa:first-of-type{border-top:0;padding-top:0}
 .qa .q{display:flex;gap:9px;font-size:14px;margin-bottom:9px}
@@ -127,7 +160,21 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
       <div class="tx">
        <h1>
 			<%=agency.getAgencyName()%>
-			<span class="badge b-mint">승인</span>
+			<%
+			if ("APPROVED".equals(agency.getApproveStatus())) {
+			%>
+				<span class="badge b-mint">승인</span>
+			<%
+			} else if ("PENDING".equals(agency.getApproveStatus())) {
+			%>
+				<span class="badge b-yellow">승인 대기</span>
+			<%
+			} else if ("REJECTED".equals(agency.getApproveStatus())) {
+			%>
+				<span class="badge b-danger">반려</span>
+			<%
+			}
+			%>
 		</h1>
        <div class="sub2">
 			<%=agency.getAddr1()%>
@@ -196,22 +243,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			}
 		%>
 		
-		<%
-if (itemCount[1] > 0) {
-%>
-
-	<a class="card pcard"
-	   href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>">
-
-<%
-} else {
-%>
-
 	<div class="card pcard">
-
-<%
-}
-%>
 
 	<div class="im">물품 사진</div>
 
@@ -250,11 +282,27 @@ if (itemCount[1] > 0) {
 
 	</div>
 
+	<div class="pcard-actions">
+	<%
+	if (itemCount[1] > 0) {
+	%>
+			<a href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>"
+			   class="btn btn-primary btn-sm">
+				대여 신청
+			</a>
+	<%
+	} else {
+	%>
+			<button type="button" class="btn btn-ghost btn-sm btn-none" disabled>
+				수량 없음
+			</button>
+	<%
+	}
+	%>
+
 	<%
 	if ("USER".equals(loginType) && hasRentedItem) {
 	%>
-
-		<div style="margin-top:12px;">
 
 			<%
 			if (hasReturnAlert) {
@@ -292,27 +340,12 @@ if (itemCount[1] > 0) {
 			}
 			%>
 
-		</div>
-
 	<%
 	}
 	%>
-
-<%
-if (itemCount[1] > 0) {
-%>
-
-	</a>
-
-<%
-} else {
-%>
-
 	</div>
 
-<%
-}
-%>
+	</div>
 			
 		<%
 			}
@@ -390,7 +423,7 @@ if (itemCount[1] > 0) {
 	%>
 	
 	<%
-	if ("USER".equals(loginType)) {
+	if ("USER".equals(loginType) || "CAREGIVER".equals(loginType)) {
 	%>
 		<a class="btn btn-ghost btn-sm" style="margin-top:12px"
 		   href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">
@@ -494,7 +527,7 @@ if (itemCount[1] > 0) {
     <div class="act">
       <h3>바로 가기</h3>
       <%
-		if ("USER".equals(loginType)) {
+		if ("USER".equals(loginType) || "CAREGIVER".equals(loginType)) {
 		%>
 			<a class="btn btn-ghost"
 			   href="<%=request.getContextPath()%>/share/qna.jsp?agency_no=<%=agencyNo%>">

@@ -10,6 +10,8 @@
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.BoardMgr" %>
 <%@ page import="careshare.common.UploadPath" %>
+<%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.AgencyMgr" %>
 
 <%
 	String idKey = (String)session.getAttribute("idKey");
@@ -21,8 +23,9 @@
 		return;
 	}
 	
-	/* 게시글 작성은 이용자만 가능 */
-	   if (!"USER".equals(typeKey)) {
+	/* 게시글 작성은 이용자·돌보미·관리자만 가능 (관리자는 공지를 올린다)
+	   10월 6일 병합 충돌 정리 (팀장) — 돌보미 허용(HEAD)과 관리자 공지(지민)를 함께 살림 */
+	   if (!"USER".equals(typeKey) && !"CAREGIVER".equals(typeKey) && !"ADMIN".equals(typeKey)) {
 	      response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	      return;
 	   }
@@ -182,6 +185,11 @@
 		return;
 	}
 	
+	/* 공지 — 관리자만, 후기가 아닐 때만. 서버에서 한 번 더 본다 (화면의 체크는 건너뛸 수 있다).
+	   공지는 정보 분류로 올린다 (질문은 답변을 채택하면 해결됨으로 바뀌어 공지가 풀린다) */
+	boolean notice = "ADMIN".equals(typeKey) && !isReview && "Y".equals(multi.getParameter("notice"));
+	if (notice) category = "INFO";
+
 	/* 사용 가능한 게시판 분류인지 확인 */
 	boolean validCategory = false;
 	Vector<BoardCategoryBean> categoryList = mgr.getCategoryList();
@@ -232,7 +240,10 @@
 
 
 	        mgr.updateBoard(updateBean);
-	        
+
+	        /* 관리자는 공지 체크에 따라 공지로 올리거나 내린다 */
+	        if ("ADMIN".equals(typeKey)) mgr.setNotice(no, idKey, notice);
+
 	        /* 기존 태그 연결 삭제 */
 	        mgr.deleteBoardTags(no);
 
@@ -340,12 +351,35 @@
 		bean.setSatisfaction(satisfaction);
 	}
 	
-	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr)) {
-		bean.setAgencyNo(Integer.parseInt(agencyNoStr));
+	if ("QNA".equals(category)) {
+		if (agencyNoStr == null || "".equals(agencyNoStr.trim())) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		int agencyNo = 0;
+		try {
+			agencyNo = Integer.parseInt(agencyNoStr);
+		} catch (NumberFormatException e) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		AgencyMgr agencyMgr = new AgencyMgr();
+		AgencyBean agency = agencyMgr.getAgency(agencyNo);
+		if (agency == null) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		bean.setAgencyNo(agencyNo);
 	}
 	
 	mgr.insertBoard(bean);
-	
+
+	/* 공지로 올린다 — 목록 맨 위에 고정된다 */
+	if (notice && bean.getBoardNo() > 0) mgr.setNotice(bean.getBoardNo(), idKey, true);
+
 	if (bean.getBoardNo() > 0 && tagCodes != null) {
 		mgr.insertBoardTags(bean.getBoardNo(), tagCodes);
 	}

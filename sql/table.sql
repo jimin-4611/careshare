@@ -336,6 +336,8 @@ CREATE TABLE `rental` (
   `user_name` VARCHAR(30) NULL  COMMENT '실제 사용자 성명',
   `user_relation` VARCHAR(20) NULL  COMMENT '신청자와의 관계',
   `user_phone` VARCHAR(20) NULL  COMMENT '실제 사용자 연락처',
+  `user_age` INT NULL  COMMENT '실제 사용자 연세. 안 적으면 비어 있다 (10월 6일 추가 — 기관이 물품 크기·하중을 고를 때 본다)',
+  `user_weight` INT NULL  COMMENT '실제 사용자 몸무게(kg). 안 적으면 비어 있다 (10월 6일 추가)',
   `grade_agree_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '장기요양등급 정보 전달 동의 Y/N',
   `request_memo` VARCHAR(300) NULL  COMMENT '요청사항',
   `status` VARCHAR(10) NOT NULL DEFAULT 'REQUESTED'  COMMENT 'REQUESTED / APPROVED / REJECTED / CANCELED / RENTED / RETURNED / OVERDUE',

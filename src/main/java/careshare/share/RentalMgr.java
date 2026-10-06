@@ -48,7 +48,7 @@ public class RentalMgr {
 	            bean.setPeriodDays(rs.getInt("period_days"));
 	            bean.setDueDate(rs.getString("due_date"));
 	            bean.setVisitDatetime(rs.getString("visit_datetime"));
-	            bean.setUserName(rs.getString("user_name"));
+	            bean.setUserName(rs.getString("user_name")); 
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
 	            
@@ -382,13 +382,14 @@ public class RentalMgr {
 	
 	/**
 	 * 승인된 대여 건의 수령을 처리
-	 * 대여 상태와 배정된 실물 상태를 대여 중으로 변경
-	 * 두 작업은 하나의 트랜잭션으로 처리
+	 * 대여 상태와 배정된 실물 상태를 대여 중으로 변경하고 누적 대여 횟수를 증가
+	 * 세 작업은 하나의 트랜잭션으로 처리
 	 */
 	public void receiveRental(int rentalNo, int itemNo) {
 		Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
+	    PreparedStatement pstmt3 = null;
 	    String sql = null;
 
 	    try {
@@ -415,7 +416,20 @@ public class RentalMgr {
 
 	        int itemResult = pstmt2.executeUpdate();
 
-	        if (itemResult == 1) {
+	        if (itemResult != 1) {
+	            con.rollback();
+	            return;
+	        }
+
+	        /* 실제 수령된 제품의 누적 대여 횟수 증가 */
+	        sql = "update product set rental_count = rental_count + 1 "
+	            + "where product_no = (select product_no from rental where rental_no = ?)";
+	        pstmt3 = con.prepareStatement(sql);
+	        pstmt3.setInt(1, rentalNo);
+
+	        int productResult = pstmt3.executeUpdate();
+
+	        if (productResult == 1) {
 	            con.commit();
 	        } else {
 	            con.rollback();
@@ -431,6 +445,9 @@ public class RentalMgr {
 	        e.printStackTrace();
 	    } finally {
 	        try {
+	            if (pstmt3 != null) {
+	                pstmt3.close();
+	            }
 	            if (pstmt2 != null) {
 	                pstmt2.close();
 	            }
@@ -453,6 +470,10 @@ public class RentalMgr {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
+	    PreparedStatement pstmt3 = null;
+	    PreparedStatement pstmt4 = null;
+	    PreparedStatement pstmt5 = null;
+	    ResultSet rs = null;
 	    String sql = null;
 	    String itemStatus = null;
 
@@ -497,11 +518,55 @@ public class RentalMgr {
 	        pstmt2.setInt(2, itemNo);
 	        int itemResult = pstmt2.executeUpdate();
 
-	        if (itemResult == 1) {
-	            con.commit();
-	        } else {
+	        if (itemResult != 1) {
 	            con.rollback();
+	            return;
 	        }
+
+	        /* 정상 점검으로 대여 가능 상태가 된 제품의 미처리 반납 알림 처리 */
+	        if ("NORMAL".equals(checkResult)) {
+	            sql = "select ra.alert_no, ra.member_id, p.agency_no "
+	                    + "from return_alert ra "
+	                    + "join product p on ra.product_no = p.product_no "
+	                    + "join item i on p.product_no = i.product_no "
+	                    + "where i.item_no = ? and ra.done_yn = 'N'";
+
+	            pstmt3 = con.prepareStatement(sql);
+	            pstmt3.setInt(1, itemNo);
+	            rs = pstmt3.executeQuery();
+
+	            sql = "insert into alarm (member_id, alarm_kind, content, link_url) "
+	                    + "values (?, 'RENTAL', ?, ?)";
+	            pstmt4 = con.prepareStatement(sql);
+
+	            sql = "update return_alert set done_yn = 'Y' "
+	                    + "where alert_no = ? and done_yn = 'N'";
+	            pstmt5 = con.prepareStatement(sql);
+
+	            while (rs.next()) {
+	                pstmt4.setString(1, rs.getString("member_id"));
+	                pstmt4.setString(2, "신청하신 물품의 대여가 가능합니다. 선착순으로 대여를 신청해 주세요.");
+	                pstmt4.setString(3, "/share/agencyDetail.jsp?agency_no=" + rs.getInt("agency_no"));
+
+	                int alarmResult = pstmt4.executeUpdate();
+
+	                if (alarmResult != 1) {
+	                    con.rollback();
+	                    return;
+	                }
+
+	                pstmt5.setInt(1, rs.getInt("alert_no"));
+
+	                int alertResult = pstmt5.executeUpdate();
+
+	                if (alertResult != 1) {
+	                    con.rollback();
+	                    return;
+	                }
+	            }
+	        }
+
+	        con.commit();
 	    } catch (Exception e) {
 	        try {
 	            if (con != null) {
@@ -513,6 +578,22 @@ public class RentalMgr {
 	        e.printStackTrace();
 	    } finally {
 	        try {
+	            if (rs != null) {
+	                rs.close();
+	            }
+
+	            if (pstmt5 != null) {
+	                pstmt5.close();
+	            }
+
+	            if (pstmt4 != null) {
+	                pstmt4.close();
+	            }
+
+	            if (pstmt3 != null) {
+	                pstmt3.close();
+	            }
+
 	            if (pstmt2 != null) {
 	                pstmt2.close();
 	            }

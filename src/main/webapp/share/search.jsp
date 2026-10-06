@@ -1,8 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
+<%@ page import="java.util.HashMap" %>
 <%@ page import="java.util.Vector" %>
 <%@ page import="careshare.common.MemberBean" %>
 <%@ page import="careshare.common.MemberMgr" %>
 <%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.AgencyMgr" %>
 <%@ page import="careshare.share.SearchMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
@@ -17,11 +19,15 @@ String gu = request.getParameter("gu");
 String[] agencyType = request.getParameterValues("agency_type");
 String availableOnlyParam = request.getParameter("available_only");
 String benefitOnlyParam = request.getParameter("benefit_only");
+String sort = request.getParameter("sort");
 String rentalResult = request.getParameter("rental"); /* 10월 2일 추가 */
 
 // 검색 조건 파라미터가 없을 때 사용할 기본값을 설정한다.
 if (keyword == null) keyword = "";
 if (category == null) category = "";
+if (!"대여 가능 수량순".equals(sort) && !"최저 대여료순".equals(sort)) {
+	sort = "대여 가능 수량순";
+}
 // 지역이 전달되지 않으면 로그인 세션에 저장된 기본 활동 지역을 사용한다.
 if (gu == null) gu = (String)session.getAttribute("guKey");
 if (gu == null) gu = "";
@@ -69,6 +75,7 @@ if (agencyType != null) {
 int pageSize = 5;
 // 검색 조건을 전달해 DB 조회를 수행할 SearchMgr 객체를 생성한다.
 SearchMgr mgr = new SearchMgr();
+AgencyMgr agencyMgr = new AgencyMgr();
 
 // 전체 검색 결과 수를 먼저 조회해 화면에 표시할 개수와 페이지 수를 계산한다.
 int totalCount = mgr.getSearchCount(
@@ -93,6 +100,7 @@ Vector<AgencyBean> vlist = mgr.searchAgency(
 		availableOnly,
 		benefitOnly,
 		prioritizeBenefit,
+		sort,
 		nowPage,
 		pageSize);
 
@@ -179,6 +187,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       %>
       <input type="hidden" name="available_only" value="<%=availableOnly ? "Y" : "N"%>">
       <input type="hidden" name="benefit_only" value="<%=benefitOnly ? "Y" : "N"%>">
+      <input type="hidden" name="sort" value="<%=sort%>">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
       </svg>
@@ -323,9 +332,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <h2><%="".equals(gu) ? "부산 전체" : gu%><%="".equals(keyword) ? "" : " · " + keyword%>
         <b><%=totalCount%>곳</b>
       </h2>
-      <select class="sort" disabled>
-        <option>대여 가능 수량순</option>
-        <option>최저 대여료순</option>
+      <select class="sort" name="sort" form="filterForm" onchange="this.form.submit()">
+        <option <%="대여 가능 수량순".equals(sort) ? "selected" : ""%>>대여 가능 수량순</option>
+        <option <%="최저 대여료순".equals(sort) ? "selected" : ""%>>최저 대여료순</option>
       </select>
     </div>
 
@@ -360,12 +369,17 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     // 조회된 기관 목록을 하나씩 출력하고, 기관별 물품 집계 정보를 함께 표시한다.
     for (int i = 0; i < vlist.size(); i++) {
       AgencyBean agency = vlist.get(i);
-      // 기관의 물품 수량, 만족도, 누적 대여 횟수, 최저 월 대여료를 각각 조회한다.
-      int availableCount = mgr.getAvailableCount(agency.getAgencyNo());
-      int totalItemCount = mgr.getTotalItemCount(agency.getAgencyNo());
-      double avgSatisfaction = mgr.getAvgSatisfaction(agency.getAgencyNo());
+      // 검색 결과를 만든 물품 조건과 같은 범위로 카드의 수량과 최저 월 대여료를 조회한다.
+      int availableCount = mgr.getSearchAvailableCount(
+          agency.getAgencyNo(), keyword, category, availableOnly, benefitOnly);
+      int totalItemCount = mgr.getSearchTotalItemCount(
+          agency.getAgencyNo(), keyword, category, benefitOnly);
+      HashMap<String, Number> reviewSummary = agencyMgr.getReviewSummary(agency.getAgencyNo());
+      double avgSatisfaction = reviewSummary.get("avgSatisfaction").doubleValue();
+      int reviewCount = reviewSummary.get("reviewCount").intValue();
       int rentalCount = mgr.getRentalCount(agency.getAgencyNo());
-      int minRentFee = mgr.getMinRentFee(agency.getAgencyNo());
+      int minRentFee = mgr.getSearchMinRentFee(
+          agency.getAgencyNo(), keyword, category, availableOnly, benefitOnly);
       boolean hasBenefitProduct = mgr.hasBenefitProduct(
           agency.getAgencyNo(), keyword, category, availableOnly);
     %>
@@ -374,7 +388,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <a class="agency"
        href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%=agency.getAgencyNo()%>">
       <div class="body">
-
         <div class="line1">
           <h3><%=agency.getAgencyName()%></h3>
           <%
@@ -408,16 +421,14 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
             전체 <b><%=totalItemCount%>개</b> · 대여 가능 <b><%=availableCount%>개</b>
           </span>
           <span>평균 만족도 <b><%=String.format("%.1f", avgSatisfaction)%></b></span>
+          <span>후기 <b><%=reviewCount%>건</b></span>
           <span>누적 대여 <b><%=rentalCount%>회</b></span>
         </div>
-
       </div>
-
       <div class="right">
         <div class="fee">
           월 <%=String.format("%,d", minRentFee)%>원
         </div>
-
         <span class="go">상세 보기 ›</span>
       </div>
     </a>
@@ -433,7 +444,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           + "&category=" + java.net.URLEncoder.encode(category, "UTF-8")
           + "&gu=" + java.net.URLEncoder.encode(gu, "UTF-8")
           + "&available_only=" + (availableOnly ? "Y" : "N")
-          + "&benefit_only=" + (benefitOnly ? "Y" : "N");
+          + "&benefit_only=" + (benefitOnly ? "Y" : "N")
+          + "&sort=" + java.net.URLEncoder.encode(sort, "UTF-8");
 
       if (agencyType != null) {
         for (int i = 0; i < agencyType.length; i++) {
@@ -445,32 +457,17 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <div class="pager">
       <%
-      int from = Math.max(1, nowPage - 4);
+      /* 페이지 번호는 1~10, 11~20 처럼 10개씩 묶어서 보여 준다. 이전·다음은 묶음 단위로 옮기고,
+         맨처음·맨끝은 첫·끝 페이지로 간다 (돌보미 찾기 caregiverList.jsp 와 같은 방식) */
+      int from = ((nowPage - 1) / 10) * 10 + 1;
       int to = Math.min(totalPage, from + 9);
-      if (nowPage > 1) {
+      String pg = request.getContextPath() + "/share/search.jsp?nowPage=";
       %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>"> 이전</a>
-      <%
-      }
-
-      for (int i = from; i <= to; i++) {
-        if (i == nowPage) {
-      %>
-          <a class="on" href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
-        <%
-        } else {
-        %>
-          <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
-        <%
-        }
-      }
-
-      if (nowPage < totalPage) {
-      %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage + 1%><%=pageParam%>">다음 </a>
-      <%
-      }
-      %>
+      <% if (nowPage > 1) { %><a href="<%=pg%>1<%=pageParam%>">맨처음</a><% } %>
+      <% if (from > 1) { %><a href="<%=pg%><%=from - 1%><%=pageParam%>">이전</a><% } %>
+      <% for (int i = from; i <= to; i++) { %><a class="<%= i == nowPage ? "on" : "" %>" href="<%=pg%><%=i%><%=pageParam%>"><%=i%></a><% } %>
+      <% if (to < totalPage) { %><a href="<%=pg%><%=to + 1%><%=pageParam%>">다음</a><% } %>
+      <% if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%><%=pageParam%>">맨끝</a><% } %>
     </div>
 
     <%

@@ -130,6 +130,7 @@ String[] regionOpt = { "해운대구","수영구","남구","동래구","연제�
 String[] dayName = { "월","화","수","목","금","토","일" };
 RecommendMgr recMgr = new RecommendMgr();
 %>
+<% PageText pageTxt = new PageText("care/requestlist", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -171,8 +172,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>열린 요청서</b></div>
-    <h1>지금 돌보미를 찾는 요청</h1>
-    <p>마음에 드는 요청에 먼저 제안하실 수 있습니다. 보호자의 실명과 상세 주소는 매칭 확정 뒤에 공개됩니다.</p>
+    <h1><%= pageTxt.text("care.requestlist.head.title") %></h1>
+    <p><%= pageTxt.text("care.requestlist.head.desc") %></p>
   </div>
 </section>
 
@@ -227,7 +228,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
   </div>
 
   <div class="ch">
-    <span class="cnt">열린 요청 <b><%=total%></b>건</span>
+    <span class="cnt"><%= pageTxt.text("care.requestlist.count", total) %></span>
     <div class="tabs">
       <a class="<%= "match".equals(sort) ? "on" : "" %>" href="?sort=match<%=cond%><%=tagQ%>">나에게 맞는 순</a>
       <a class="<%= "new".equals(sort) ? "on" : "" %>"  href="?sort=new<%=cond%><%=tagQ%>">최신 순</a>
@@ -237,8 +238,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
 
 <% if (list.size() == 0) { %>
   <div class="empty">
-    <p>지금 열린 요청서가 없습니다</p>
-    <span>조건을 줄여 보시거나, 구직 공고를 올려 두시면 보호자가 먼저 찾아옵니다.</span>
+    <p><%= pageTxt.text("care.requestlist.empty.title") %></p>
+    <span><%= pageTxt.text("care.requestlist.empty.desc") %></span>
   </div>
 <% } %>
 <%
@@ -289,10 +290,15 @@ for (CareRequestBean r : list) {
 
 <% if (list.size() > 0) { %>
   <div class="pager">
-<%   int from = Math.max(1, nowPage - 4), to = Math.min(totalPage, from + 9);
-     if (nowPage > 1) { %><a href="?sort=<%=sort%><%=cond%><%=tagQ%>&nowPage=<%=nowPage - 1%>">이전</a><% }
-     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="?sort=<%=sort%><%=cond%><%=tagQ%>&nowPage=<%=p%>"><%=p%></a><% }
-     if (nowPage < totalPage) { %><a href="?sort=<%=sort%><%=cond%><%=tagQ%>&nowPage=<%=nowPage + 1%>">다음</a><% } %>
+<%   /* 페이지 번호는 1~10, 11~20 처럼 10개씩 묶어서 보여 준다. 이전·다음은 묶음 단위로 옮기고, 맨처음·맨끝은 첫·끝 페이지로 간다
+        (돌보미 찾기 caregiverList.jsp 와 같은 방식) */
+     int from = ((nowPage - 1) / 10) * 10 + 1, to = Math.min(totalPage, from + 9);
+     String pg = "?sort=" + sort + cond + tagQ + "&nowPage=";
+     if (nowPage > 1) { %><a href="<%=pg%>1">맨처음</a><% }
+     if (from > 1) { %><a href="<%=pg%><%=from - 1%>">이전</a><% }
+     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="<%=pg%><%=p%>"><%=p%></a><% }
+     if (to < totalPage) { %><a href="<%=pg%><%=to + 1%>">다음</a><% }
+     if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%>">맨끝</a><% } %>
   </div>
 <% } %>
 </main>

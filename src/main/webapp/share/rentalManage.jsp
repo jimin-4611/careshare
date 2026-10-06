@@ -602,11 +602,12 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      			<%=rbean.getUserName()%>
 	      			<span class="sm"><%=rbean.getUserPhone()%></span>
 	      			
+	      			<%-- 요청사항에 큰따옴표가 있으면 onclick 이 끊기므로 &quot; 로 바꾼다 (10월 6일 팀장 수정) --%>
 	      			<button type="button" class="btn btn-ghost btn-sm" onclick="openApplicant(
                 		'<%=rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-"%>',
                 		'<%=rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-"%>',
                 		'<%=rbean.getRequestMemo() != null && !rbean.getRequestMemo().trim().isEmpty()
-                    	? rbean.getRequestMemo().replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ")
+                    	? rbean.getRequestMemo().replace("&", "&amp;").replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ").replace("\"", "&quot;").replace("<", "&lt;")
                     	: "-"%>'
             			)">
         				상세보기
