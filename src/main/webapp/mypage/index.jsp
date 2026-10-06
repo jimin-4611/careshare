@@ -96,6 +96,11 @@ if (msg != null) {
 	else if ("c0".equals(msg)) { msgText = "취소하지 못했습니다. 모집 중인 요청서만 취소할 수 있습니다."; msgOk = false; }
 	else if ("e0".equals(msg)) { msgText = "모집 중인 본인의 요청서만 고칠 수 있습니다."; msgOk = false; }
 	else if ("e1".equals(msg)) { msgText = "본인이 쓰신 요청서의 추천 결과만 보실 수 있습니다."; msgOk = false; }
+	/* 회원 정보 저장이 서버 검사에서 막힌 경우 (updateProc, 10월 6일 추가) */
+	else if ("v1".equals(msg)) { msgText = "이름을 적어 주세요. (30자까지)"; msgOk = false; }
+	else if ("v2".equals(msg)) { msgText = "전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678"; msgOk = false; }
+	else if ("v3".equals(msg)) { msgText = "이메일 주소를 다시 확인해 주세요."; msgOk = false; }
+	else if ("v4".equals(msg)) { msgText = "상세 주소는 100자까지 적을 수 있습니다."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
@@ -154,7 +159,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <main>
   <div class="side">
     <div class="me">
-      <div class="av"><%= h(me.getName().substring(0, 1)) %></div>
+      <%-- 이름이 비어 있는 옛 자료가 있어도 화면이 멈추지 않게 (10월 6일 수정) --%>
+      <div class="av"><%= me.getName() == null || me.getName().length() == 0 ? "?" : h(me.getName().substring(0, 1)) %></div>
       <h3><%= h(me.getName()) %>
 <% if ("EXCELLENT".equals(me.getMatchGrade()) || "EXCELLENT".equals(me.getRentGrade())) { %>
         <span class="badge b-mint" style="font-size:11px;vertical-align:middle">우수</span>
@@ -198,7 +204,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="form-sec">
       <h2>회원 정보</h2>
       <p class="sh">아이디와 회원 유형은 바꿀 수 없습니다.</p>
-      <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp">
+      <%-- novalidate : 브라우저 기본 말풍선 대신 공통 토스트로 알려 준다 (아래 checkInfo, 10월 6일 수정) --%>
+      <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp" novalidate onsubmit="return checkInfo(this)">
         <div class="rw">
           <div class="field"><label>아이디</label>
             <input type="text" value="<%= h(me.getMemberId()) %>" readonly style="background:#f6f9f8"></div>
@@ -243,7 +250,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
     <div class="form-sec">
       <h2>비밀번호 바꾸기</h2>
-      <form method="post" action="<%=request.getContextPath()%>/member/passwdProc.jsp">
+      <form method="post" action="<%=request.getContextPath()%>/member/passwdProc.jsp" novalidate onsubmit="return checkPw(this)">
         <div class="field"><label>지금 비밀번호</label><input type="password" name="oldpw"></div>
         <div class="rw" style="margin-top:14px">
           <div class="field"><label>새 비밀번호</label><input type="password" name="newpw"></div>
@@ -252,6 +259,23 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <button type="submit" class="btn btn-primary" style="margin-top:18px">바꾸기</button>
       </form>
     </div>
+
+    <script>
+    /* 보내기 전에 본다. 걸린 칸 하나만 공통 토스트와 칸 테두리로 알려 준다 (10월 6일 추가)
+       서버(updateProc · passwdProc)도 같은 규칙으로 한 번 더 본다 */
+    function checkInfo(f){
+      if (!f.elements['name'].value.trim())                          return warnField(f.elements['name'], '이름을 적어 주세요.');
+      if (!/^[0-9-]{9,20}$/.test(f.elements['phone'].value.trim()))  return warnField(f.elements['phone'], '전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678');
+      if (f.elements['email'].value.trim() && f.elements['email'].value.indexOf('@') < 1) return warnField(f.elements['email'], '이메일 주소를 다시 확인해 주세요.');
+      return true;
+    }
+    function checkPw(f){
+      if (!f.oldpw.value)                 return warnField(f.oldpw,  '지금 비밀번호를 적어 주세요.');
+      if (f.newpw.value.length < 4)       return warnField(f.newpw,  '새 비밀번호는 네 자 이상이어야 합니다.');
+      if (f.newpw.value !== f.newpw2.value) return warnField(f.newpw2, '새 비밀번호 두 칸이 서로 다릅니다.');
+      return true;
+    }
+    </script>
 
     <div class="form-sec">
       <h2>회원 탈퇴</h2>

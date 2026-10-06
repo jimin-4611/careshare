@@ -76,6 +76,7 @@ int maxLink = (me != null && "CAUTION".equals(me.getMatchGrade())) ? 3 : 5;
      requestProc.jsp 120줄이 SITUATION 으로 넣으므로 여기서도 그 이름으로 읽는다.
      TAG 로 읽으면 늘 빈 목록이 되어 상황 칸이 "지정 없음" 으로 나온다. */
 Vector<String> helpList = rMgr.getOption(reqNo, "HELP");
+String helpEtc = rMgr.getHelpEtc(reqNo);      // 필요한 도움 "기타" 에 적은 말 (10월 6일 추가)
 Vector<String> tagList  = rMgr.getOption(reqNo, "SITUATION");
 
 /* 상황 태그는 요청서에 코드(S01 …)로만 들어 있다. 화면에는 이름으로 보여야 하므로
@@ -325,7 +326,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
              if (helpList.size() == 0) out.print("지정 없음");
              for (int hi = 0; hi < helpList.size(); hi++) {
                  if (hi > 0) out.print(", ");
-                 out.print(h(helpList.get(hi)));
+                 String hv = helpList.get(hi);
+                 if ("기타".equals(hv) && helpEtc.length() > 0) hv = "기타(" + helpEtc + ")";
+                 out.print(h(hv));
              }
            %></dd>
 

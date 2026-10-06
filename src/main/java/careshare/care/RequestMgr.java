@@ -128,6 +128,55 @@ public class RequestMgr {
 		}
 	}
 
+	/**
+	 * 필요한 도움 "기타" 에 직접 적은 말을 넣는다 (10월 6일 추가).
+	 * insertOption 으로 "기타" 줄을 넣은 다음에 부른다. 그 줄의 etc_text 칸에 들어간다.
+	 * 비어 있으면 null 로 둔다.
+	 */
+	public void updateHelpEtc(int requestNo, String etcText) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update request_option set etc_text = ?"
+			    + " where request_no = ? and kind = 'HELP' and code_value = '기타'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, (etcText == null || "".equals(etcText.trim())) ? null : etcText.trim());
+			pstmt.setInt(   2, requestNo);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 필요한 도움 "기타" 에 적은 말. 없으면 빈 문자열 (10월 6일 추가) */
+	public String getHelpEtc(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String etc = "";
+
+		try {
+			con = pool.getConnection();
+			sql = "select etc_text from request_option"
+			    + " where request_no = ? and kind = 'HELP' and code_value = '기타'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (rs.next() && rs.getString(1) != null) etc = rs.getString(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return etc;
+	}
+
 	/** 요청서 한 건을 읽는다. 없으면 null */
 	public CareRequestBean getRequest(int requestNo) {
 		Connection con = null;
