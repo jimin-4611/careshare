@@ -46,6 +46,13 @@ CaregiverMgr cgMgr = new CaregiverMgr();
 Vector<CaregiverBean> topCg = cgMgr.listSearch(null, null, null, null, null, "rating", 0, 3);
 
 String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
+
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 6일 수정).
+     강사님 지시 : 바뀔 수 있는 글자는 JSP 에 박아 두지 않고, 관리자가 화면에서 직접 고친다.
+     여기에는 문구 이름만 적는다. 문구 자체와 처음 값은 sql/table.sql 의 site_text 에 있다.
+     관리자로 들어오면 문구 옆에 연필이 붙는다 (inc/bottom.jsp).
+     계산해서 나오는 숫자(열린 요청서 수)와 버튼 글자·주소는 화면 동작이라 코드에 남긴다. */
+PageText pageTxt = new PageText("care/home", "ADMIN".equals(loginType));
 %>
 <%!
 	/* 화면에 찍는 값에서 HTML 을 막는다 */
@@ -109,21 +116,17 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1>돌봄 찾기</h1>
-    <p>돌봄이 필요한 분과 돌봄을 하실 분이 서로 찾습니다. 부산광역시 안에서만 연결됩니다.</p>
+    <h1><%= pageTxt.text("care.home.head.title") %></h1>
+    <p><%= pageTxt.text("care.home.head.desc") %></p>
   </div>
 </section>
 
 <main>
   <div class="two">
     <div class="path<%= isCgv ? "" : " hi" %>">
-      <h2>돌봄이 필요합니다</h2>
-      <p>어떤 도움이 필요한지 적어 두시면, 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.</p>
-      <ol>
-        <li>요청서에 대상, 필요한 도움, 요일과 시각, 지역을 적습니다</li>
-        <li>맞는 돌보미가 점수와 이유와 함께 나옵니다</li>
-        <li>최대 5명까지 문의해 보고, 한 명과 확정합니다</li>
-      </ol>
+      <h2><%= pageTxt.text("care.home.need.title") %></h2>
+      <p><%= pageTxt.text("care.home.need.desc") %></p>
+      <%= pageTxt.list("care.home.need.steps") %>
       <div class="go">
 <%-- 비회원은 로그인부터. 계정이 있는데 실수로 들어왔을 수 있으니 회원가입이 아니라
      로그인으로 보낸다. 로그인하면 url 을 따라 요청서 작성으로 바로 이어진다 (MEM-04) --%>
@@ -138,15 +141,11 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
     </div>
 
     <div class="path<%= isCgv ? " hi" : "" %>">
-      <h2>돌봄 일을 찾습니다</h2>
-      <p>가능한 조건을 공고로 올려 두시면, 보호자가 먼저 찾아옵니다. 열려 있는 요청서를 직접 보실 수도 있습니다.</p>
-      <ol>
-        <li>돌보미 등록으로 가능한 조건을 적습니다</li>
-        <li>구직 공고를 올리면 검색에 나옵니다</li>
-        <li>열려 있는 요청서를 보고 먼저 제안할 수 있습니다</li>
-      </ol>
+      <h2><%= pageTxt.text("care.home.job.title") %></h2>
+      <p><%= pageTxt.text("care.home.job.desc") %></p>
+      <%= pageTxt.list("care.home.job.steps") %>
       <% if (openCount > 0) { %>
-      <p class="open">지금 먼저 제안할 수 있는 요청서가 <b><%= openCount %></b>건 열려 있습니다.</p>
+      <p class="open"><%= pageTxt.text("care.home.job.open", openCount) %></p>
       <% } %>
       <div class="go">
 <%-- 공고는 승인받은 돌보미만 올릴 수 있다. 세 경우로 갈라 각자 갈 수 있는 곳으로 보낸다.
@@ -161,7 +160,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
            href="<%=request.getContextPath()%>/member/login.jsp?url=/care/jobPost.jsp">로그인하고 구직 공고 올리기</a>
 <% } else { %>
         <p style="font-size:13px;color:#8a9694;margin:0">
-          돌보미 활동은 돌보미 회원만 하실 수 있습니다.</p>
+          <%= pageTxt.text("care.home.job.onlycgv") %></p>
 <% } %>
       </div>
     </div>
@@ -170,7 +169,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
   <div class="split">
   <div class="sec">
     <div class="sec-h">
-      <h3>내 요청서</h3>
+      <h3><%= pageTxt.text("care.home.mine.title") %></h3>
       <% if (loginId != null) { %>
       <a href="<%=request.getContextPath()%>/mypage/index.jsp">전체 보기</a>
       <% } %>
@@ -183,8 +182,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
     if (loginId == null) {
 %>
     <div class="empty">
-      <p>로그인하시면 내 요청서를 여기에서 보실 수 있습니다</p>
-      <span>요청서를 쓰시면 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.</span>
+      <p><%= pageTxt.text("care.home.mine.guest.title") %></p>
+      <span><%= pageTxt.text("care.home.mine.guest.desc") %></span>
       <div style="margin-top:18px">
         <%-- 로그인하면 이 화면으로 돌아온다 (MEM-04). 위 두 버튼과 모양을 맞춘다 --%>
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/member/login.jsp?url=/care/home.jsp">로그인</a>
@@ -193,9 +192,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 
 <%  } else if (isCgv && myReq.size() == 0) { %>
     <div class="empty">
-      <p>아직 쓰신 요청서가 없습니다</p>
-      <span>지금 열려 있는 요청서가 <%= openCount %>건 있습니다. 직접 보시고 먼저 제안하실 수 있습니다.<br>
-        돌봄이 필요하시면 돌보미 회원도 요청서를 쓰실 수 있습니다.</span>
+      <p><%= pageTxt.text("care.home.mine.cgv.title") %></p>
+      <span><%= pageTxt.text("care.home.mine.cgv.desc", openCount) %></span>
       <div style="margin-top:18px">
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp">요청서 보러 가기</a>
         <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 작성하기</a>
@@ -204,8 +202,8 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 
 <%  } else if (myReq.size() == 0) { %>
     <div class="empty">
-      <p>아직 진행 중인 요청서가 없습니다</p>
-      <span>요청서를 쓰시면 조건이 맞는 돌보미를 점수와 이유와 함께 찾아 드립니다.</span>
+      <p><%= pageTxt.text("care.home.mine.empty.title") %></p>
+      <span><%= pageTxt.text("care.home.mine.empty.desc") %></span>
       <div style="margin-top:18px">
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 작성하기</a>
       </div>
@@ -278,12 +276,12 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
   <%-- 돌보미 둘러보기 — 요청서 없이도 돌보미 찾기(SCH-05)로 들어가는 길. 평점 높은 순 3명 --%>
   <div class="sec">
     <div class="sec-h">
-      <h3>돌보미 찾아보기</h3>
+      <h3><%= pageTxt.text("care.home.cg.title") %></h3>
       <a href="<%=request.getContextPath()%>/care/caregiverList.jsp">전체 보기</a>
     </div>
 <% if (topCg.size() == 0) { %>
     <div class="empty">
-      <p>아직 활동 중인 돌보미가 없습니다</p>
+      <p><%= pageTxt.text("care.home.cg.none") %></p>
     </div>
 <% } else { %>
     <div class="mine cglist">
@@ -311,13 +309,13 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 <% if (showFit) { %>
   <div class="sec">
     <div class="sec-h">
-      <h3>내 돌봄 프로필에 맞는 돌보미</h3>
+      <h3><%= pageTxt.text("care.home.fit.title") %></h3>
       <a href="<%=request.getContextPath()%>/mypage/index.jsp?tab=profile">돌봄 프로필 고치기</a>
     </div>
 <%   if (fitCgv.size() == 0) { %>
     <div class="empty">
-      <p>지금 조건에 맞게 구직 중인 돌보미가 없습니다</p>
-      <span>마이페이지에서 돌봄 대상과 활동 지역을 정하시거나, 요청서를 쓰시면 일정까지 맞춰 찾아 드립니다.</span>
+      <p><%= pageTxt.text("care.home.fit.none.title") %></p>
+      <span><%= pageTxt.text("care.home.fit.none.desc") %></span>
     </div>
 <%   } else { %>
     <div class="mine">
@@ -346,7 +344,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 
   <div class="sec">
     <div class="sec-h">
-      <h3>상황으로 찾아보기</h3>
+      <h3><%= pageTxt.text("care.home.tag.title") %></h3>
       <% if (!"AGENCY".equals(loginType)) { %>
       <a href="<%=request.getContextPath()%>/care/requestList.jsp">전체 보기</a>
       <% } %>
@@ -355,7 +353,7 @@ main{width:1200px;margin:0 auto;padding:34px 0 80px}
 <%
       if (sitTags.size() == 0) {
 %>
-      <span class="none">지금은 모집 중인 요청서가 없습니다.</span>
+      <span class="none"><%= pageTxt.text("care.home.tag.none") %></span>
 <%
       } else {
           for (int i = 0; i < sitTags.size(); i++) {
