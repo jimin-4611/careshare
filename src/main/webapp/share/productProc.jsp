@@ -30,10 +30,11 @@
 	}
 	
 	/* 기관 유형 조회 */
+	// 승인된 기관만 제품 등록·수정 가능하도록 확인 (10월2일21시수정)
 	AgencyMgr agencyMgr = new AgencyMgr();
 	AgencyBean agency = agencyMgr.getAgency(agencyNo);
 
-	if (agency == null) {
+	if (agency == null || !"APPROVED".equals(agency.getApproveStatus())) {
 	    response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 	    return;
 	}

@@ -2,12 +2,14 @@
 <%@ page import="careshare.common.*" %>
 <%
 /* 태그·단어 사전 등록·수정·사용 여부 처리 (ADM-06) */
+// 관리자 권한 확인 (10월2일21시수정)
 if (session.getAttribute("idKey") == null
 	|| !"ADMIN".equals(session.getAttribute("typeKey"))) {
 	response.sendRedirect(request.getContextPath() + "/index.jsp");
 	return;
 }
 
+// 태그 처리 요청값 확인 (10월2일21시수정)
 String act = request.getParameter("act");
 String tagCode = request.getParameter("tag_code");
 if (tagCode != null) tagCode = tagCode.trim();
@@ -15,10 +17,12 @@ boolean validCode = tagCode != null && tagCode.length() > 0 && tagCode.length() 
 
 TagMgr tagMgr = new TagMgr();
 
+// 태그 사용 여부 변경 처리 (10월2일21시수정)
 if (("enable".equals(act) || "disable".equals(act)) && validCode) {
 	TagBean old = tagMgr.getTag(tagCode);
 	if (old != null) tagMgr.updateTagUseYn(tagCode, "enable".equals(act) ? "Y" : "N");
 
+// 태그 등록·수정 값 검증 및 저장 처리 (10월2일21시수정)
 } else if (("insert".equals(act) || "update".equals(act)) && validCode) {
 	String tagName = request.getParameter("tag_name");
 	if (tagName != null) tagName = tagName.trim();
@@ -65,5 +69,6 @@ if (("enable".equals(act) || "disable".equals(act)) && validCode) {
 	}
 }
 
+// 처리 후 태그 관리 탭으로 이동 (10월2일21시수정)
 response.sendRedirect(request.getContextPath() + "/admin/index.jsp?tab=tag");
 %>

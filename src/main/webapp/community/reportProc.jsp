@@ -44,18 +44,17 @@ if (reason.length() > 200) {
 
 ReportMgr mgr = new ReportMgr();
 int ck = mgr.check(type, no, memberId);
+// 신고 검증 실패 후 기존 화면으로 redirect (10월2일21시수정)
 if (ck != ReportMgr.OK) {
-	String msg = ck == ReportMgr.DUPLICATE   ? "이미 신고하셨습니다."
-	           : ck == ReportMgr.NOT_ALLOWED ? ("BOARD".equals(type) ? "본인이 쓴 글은 신고할 수 없습니다." : "이 매칭의 보호자만 신고할 수 있습니다.")
-	           :                               "신고할 수 없는 대상입니다.";
-	out.println("<script>alert('" + msg + "'); location.replace('" + back + "');</script>");
+	response.sendRedirect(back);
 	return;
 }
 
+// 신고 저장 실패 후 신고 폼으로 redirect (10월2일21시수정)
 if (!mgr.insertReport(type, no, memberId, reason)) {
 	response.sendRedirect(form + "&err=save");
 	return;
 }
-
-out.println("<script>alert('신고가 접수되었습니다. 관리자가 확인합니다.'); location.replace('" + back + "');</script>");
+// 신고 처리 후 기존 화면으로 redirect (10월2일21시수정)
+response.sendRedirect(back);
 %>

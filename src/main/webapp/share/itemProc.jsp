@@ -1,3 +1,4 @@
+<%@page import="java.net.URLEncoder"%>
 <%@page import="java.io.FileOutputStream"%>
 <%@page import="java.io.FileInputStream"%>
 <%@page import="careshare.common.UploadFileBean"%>
@@ -10,6 +11,8 @@
 <%@ page import="careshare.share.ItemMgr" %>
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
+<%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.AgencyMgr" %>
 
 <%
 /* 로그인 및 기관 회원 확인 */
@@ -25,6 +28,23 @@ ItemMgr imgr = new ItemMgr();
 ProductMgr pmgr = new ProductMgr();
 
 int agencyNo = pmgr.getAgencyNo(memberId);
+
+if (agencyNo <= 0) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
+
+// 승인된 기관만 실물 등록·수정 가능하도록 확인 (10월2일21시수정)
+AgencyBean agency = new AgencyMgr().getAgency(agencyNo);
+
+if (agency == null || !"APPROVED".equals(agency.getApproveStatus())) {
+    response.sendRedirect(
+        request.getContextPath() + "/share/itemList.jsp"
+    );
+    return;
+}
 
 /* 파일 업로드 폴더 */
 String itemDir = UploadPath.ITEM;
@@ -55,13 +75,6 @@ try {
     return;
 }
 
-if (agencyNo <= 0) {
-    response.sendRedirect(
-        request.getContextPath() + "/share/itemList.jsp"
-    );
-    return;
-}
-
 /* 전달값 */
 String itemNoStr = multi.getParameter("item_no");
 String productNoStr = multi.getParameter("product_no");
@@ -69,6 +82,18 @@ String quantityStr = multi.getParameter("quantity");
 String grade = multi.getParameter("grade");
 String status = multi.getParameter("status");
 String lastCleanDate = multi.getParameter("last_clean_date");
+
+/* 물품 관리 화면에서 사용자가 보고 있던 위치 */
+String nowPage = multi.getParameter("nowPage");
+String category = multi.getParameter("category");
+
+if (nowPage == null || nowPage.trim().isEmpty()) {
+    nowPage = "1";
+}
+
+if (category == null) {
+    category = "";
+}
 
 /* 업로드한 실물 사진 */
 String photoOrigin = multi.getOriginalFileName("photo");
@@ -138,11 +163,13 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     try {
         itemNo = Integer.parseInt(itemNoStr);
     } catch (NumberFormatException e) {
-        response.sendRedirect(
-            request.getContextPath()
-            + "/share/itemList.jsp?sel="
-            + productNo
-        );
+    	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+    			+ productNo
+    			+"&nowPage="
+    			+ nowPage
+    			+ "&category="
+    			+ URLEncoder.encode(category, "UTF-8")
+    		);
         return;
     }
 
@@ -152,11 +179,13 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     if (oldItem == null
             || oldItem.getProductNo() != productNo) {
 
-        response.sendRedirect(
-            request.getContextPath()
-            + "/share/itemList.jsp?sel="
-            + productNo
-        );
+    	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+    			+ productNo
+    			+"&nowPage="
+    			+ nowPage
+    			+ "&category="
+    			+ URLEncoder.encode(category, "UTF-8")
+    		);
         return;
     }
 
@@ -333,9 +362,11 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
  }
 
 /* 처리 완료 후 해당 제품의 실물 목록으로 이동 */
-response.sendRedirect(
-    request.getContextPath()
-    + "/share/itemList.jsp?sel="
-    + productNo
+response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no="
+	+ productNo
+    +"&nowPage="
+    + nowPage
+    + "&category="
+    + URLEncoder.encode(category, "UTF-8")
 );
 %>

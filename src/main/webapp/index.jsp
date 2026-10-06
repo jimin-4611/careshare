@@ -69,14 +69,18 @@ Vector<BoardBean>   openQna = new BoardMgr().listNoAnswer(3);
 
 /* ── 위쪽 안내 띠 ──
    approve : 돌보미·기관이 로그인했는데 아직 승인 전이거나 반려된 경우 (loginProc 가 보낸다, MEM-04)
+   suspended : 정지 회원이 로그인한 경우 (loginProc 가 보낸다, ADM-04)
    leave   : 탈퇴를 마친 경우 (leaveProc 가 보낸다, MEM-07) */
 String approve  = request.getParameter("approve");
+String suspended = request.getParameter("suspended");
 String noticeTx = null, noticeLink = null, noticeBtn = null;
 boolean noticeWarn = false;
 String sessType = (String) session.getAttribute("typeKey");
 String who      = "AGENCY".equals(sessType) ? "기관" : "돌보미";
 String joinPage = "AGENCY".equals(sessType) ? "/member/agencyJoin.jsp" : "/member/caregiverJoin.jsp";
-if (approve != null && session.getAttribute("idKey") != null) {
+if ("1".equals(suspended) && session.getAttribute("idKey") != null) {
+	noticeTx = "이용이 정지된 계정입니다. 글쓰기·신청이 제한됩니다.";
+} else if (approve != null && session.getAttribute("idKey") != null) {
 	if ("PENDING".equals(approve)) {
 		noticeTx = who + " 등록을 관리자가 확인하고 있습니다. 승인되면 알림으로 알려 드리며, 그 전에는 추천과 검색에 나오지 않습니다.";
 	} else if ("REJECTED".equals(approve)) {

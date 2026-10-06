@@ -9,6 +9,8 @@
    기능 : ADM-01 ~ ADM-08, TRS-01 ~ TRS-04 / 테이블 : member, agency, report, tag, board
    ── 관리자만 들어올 수 있다. 세션 검사를 화면 맨 위에서 한다.
    ── 관리자가 하는 일 : 기관/돌보미 승인 · 신고 처리 · 태그/회원 관리 · 상태 일괄 갱신 */
+   
+   /* . */
 request.setAttribute("menu",  "admin");
 request.setAttribute("title", "관리자");
 if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
@@ -17,6 +19,31 @@ if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
 }
 String tab = request.getParameter("tab");
 if (tab == null) tab = "agency";
+
+Integer adm03NewCount = null;
+Integer adm03UpdateCount = null;
+Integer adm03SkipCount = null;
+Integer adm03MissingCount = null;
+Vector<String> adm03SkipRows = null;
+String adm03FileError = null;
+boolean adm03HasResult = false;
+if ("agencyData".equals(tab)) {
+  adm03NewCount = (Integer)session.getAttribute("adm03_newCount");
+  adm03UpdateCount = (Integer)session.getAttribute("adm03_updateCount");
+  adm03SkipCount = (Integer)session.getAttribute("adm03_skipCount");
+  adm03MissingCount = (Integer)session.getAttribute("adm03_missingCount");
+  adm03SkipRows = (Vector<String>)session.getAttribute("adm03_skipRows");
+  adm03FileError = (String)session.getAttribute("adm03_fileError");
+  adm03HasResult = adm03FileError != null || adm03NewCount != null || adm03UpdateCount != null
+      || adm03SkipCount != null || adm03MissingCount != null || adm03SkipRows != null;
+
+  session.removeAttribute("adm03_newCount");
+  session.removeAttribute("adm03_updateCount");
+  session.removeAttribute("adm03_skipCount");
+  session.removeAttribute("adm03_missingCount");
+  session.removeAttribute("adm03_skipRows");
+  session.removeAttribute("adm03_fileError");
+}
 
 /* TODO (쉐어 ①)
    AdminMgr mgr = new AdminMgr();
@@ -27,14 +54,85 @@ if (tab == null) tab = "agency";
 %>
 
 <%
+// 관리자 페이지 기능에 필요한 Mgr 생성 (10월2일21시수정)
 AdminMgr mgr = new AdminMgr();
+int maxSuspendReasonLength = 200 - "이용이 정지되었습니다. 사유: ".length();
 
-Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
-Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING");
-Vector<MemberBean> members = mgr.listMember();
+// 기관 승인 탭 페이징 (기관 탭에서만 사용)
+int nowPage = 1;
+String nowPageParam = request.getParameter("nowPage");
+if (nowPageParam != null) {
+  try { nowPage = Integer.parseInt(nowPageParam); } catch (NumberFormatException e2) { nowPage = 1; }
+}
+if (nowPage < 1) nowPage = 1;
+int pageSize = 20;
+int totalCount = mgr.countAgency("PENDING");
+int totalPage = (int)Math.ceil((double)totalCount / pageSize);
+if (totalPage == 0) nowPage = 1;
+if (totalPage > 0 && nowPage > totalPage) nowPage = totalPage;
+int start = (nowPage - 1) * pageSize;
+
+// 돌보미 승인 탭 페이징
+int caregiverNowPage = 1;
+String caregiverNowPageParam = request.getParameter("nowPage");
+if (caregiverNowPageParam != null) {
+  try { caregiverNowPage = Integer.parseInt(caregiverNowPageParam); } catch (NumberFormatException e3) { caregiverNowPage = 1; }
+}
+if (caregiverNowPage < 1) caregiverNowPage = 1;
+int caregiverPageSize = 20;
+int caregiverTotalCount = mgr.countCaregiver("PENDING");
+int caregiverTotalPage = (int)Math.ceil((double)caregiverTotalCount / caregiverPageSize);
+if (caregiverTotalPage == 0) caregiverNowPage = 1;
+if (caregiverTotalPage > 0 && caregiverNowPage > caregiverTotalPage) caregiverNowPage = caregiverTotalPage;
+int caregiverStart = (caregiverNowPage - 1) * caregiverPageSize;
+
+// 상황 태그 탭 페이징
+int tagNowPage = 1;
+String tagNowPageParam = request.getParameter("nowPage");
+if (tagNowPageParam != null) {
+  try { tagNowPage = Integer.parseInt(tagNowPageParam); } catch (NumberFormatException e4) { tagNowPage = 1; }
+}
+if (tagNowPage < 1) tagNowPage = 1;
+int tagPageSize = 20;
+TagMgr tagMgr = new TagMgr();
+int tagTotalCount = tagMgr.countAllTag();
+int tagTotalPage = (int)Math.ceil((double)tagTotalCount / tagPageSize);
+if (tagTotalPage == 0) tagNowPage = 1;
+if (tagTotalPage > 0 && tagNowPage > tagTotalPage) tagNowPage = tagTotalPage;
+int tagStart = (tagNowPage - 1) * tagPageSize;
+
+// 회원 관리 탭 페이징
+int memberNowPage = 1;
+String memberNowPageParam = request.getParameter("nowPage");
+if (memberNowPageParam != null) {
+  try { memberNowPage = Integer.parseInt(memberNowPageParam); } catch (NumberFormatException e5) { memberNowPage = 1; }
+}
+if (memberNowPage < 1) memberNowPage = 1;
+int memberPageSize = 20;
+int memberTotalCount = mgr.countMember();
+int memberTotalPage = (int)Math.ceil((double)memberTotalCount / memberPageSize);
+if (memberTotalPage == 0) memberNowPage = 1;
+if (memberTotalPage > 0 && memberNowPage > memberTotalPage) memberNowPage = memberTotalPage;
+int memberStart = (memberNowPage - 1) * memberPageSize;
+
+// 승인 대기 기관 목록 조회 (10월2일21시수정)
+Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING", start, pageSize);
+// 승인 대기 돌보미 목록 조회 (10월2일21시수정)
+Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING", caregiverStart, caregiverPageSize);
+// 회원 관리 목록 조회 (10월2일21시수정)
+Vector<MemberBean> members = mgr.listMember(memberStart, memberPageSize);
+Map<String, Integer> memberWarnCount = new HashMap<String, Integer>();
+if ("member".equals(tab)) {
+  memberWarnCount = mgr.listMemberWarnCount();
+}
+// 처리 대기 신고 목록 조회 (10월2일21시수정)
 Vector<ReportBean> waitReport = mgr.listReport();
-Vector<TagBean> tags = new TagMgr().listAllTag();
+// 태그 관리 목록 조회 (10월2일21시수정)
+Vector<TagBean> tags = tagMgr.listAllTag(tagStart, tagPageSize);
 CaregiverMgr caregiverMgr = new CaregiverMgr();
+// 관리자 상단 KPI 현황 집계 (10월2일21시수정)
+int activeMatch = mgr.countActiveMatch();
+int activeRental = mgr.countActiveRental();
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -74,24 +172,85 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 </section>
 
 <main>
+  <%-- 관리자 상단 KPI 카드 출력 (10월2일21시수정) --%>
   <div class="kpi">
-    <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=waitAgency.size()%><small>곳</small></div></div>
+    <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=totalCount%><small>곳</small></div></div>
     <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=waitReport.size()%><small>건</small></div></div>
-    <div class="k"><div class="lb">전체 회원</div><div class="nm">1,248<small>명</small></div></div>
-    <div class="k"><div class="lb">진행 중 매칭</div><div class="nm">86<small>건</small></div></div>
-    <div class="k"><div class="lb">대여 중 물품</div><div class="nm">134<small>대</small></div></div>
+    <div class="k"><div class="lb">전체 회원</div><div class="nm"><%=members.size()%><small>명</small></div></div>
+    <div class="k"><div class="lb">진행 중 매칭</div><div class="nm"><%=activeMatch%><small>건</small></div></div>
+    <div class="k"><div class="lb">대여 중 물품</div><div class="nm"><%=activeRental%><small>대</small></div></div>
   </div>
 
+  <%-- 관리자 탭 메뉴 출력 (10월2일21시수정) --%>
   <div class="tabs" style="margin-bottom:16px">
-    <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=waitAgency.size()%></b></a>
-    <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=waitCaregiver.size()%></b></a>
+    <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=totalCount%></b></a>
+    <a class="<%= "agencyData".equals(tab)?"on":"" %>" href="?tab=agencyData">기관 데이터</a>
+    <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=caregiverTotalCount%></b></a>
     <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b><%=waitReport.size()%></b></a>
     <a class="<%= "tag".equals(tab)?"on":"" %>"    href="?tab=tag">상황 태그</a>
     <a class="<%= "member".equals(tab)?"on":"" %>" href="?tab=member">회원 관리</a>
     <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
   </div>
 
-  <% if ("caregiver".equals(tab)) { %>
+  <%-- ADM-03 기관 데이터 영역 --%>
+  <% if ("agencyData".equals(tab)) { %>
+  <div class="form-sec">
+    <h2>기관 데이터 업로드</h2>
+    <p class="sh">UTF-8 CSV 파일만 올릴 수 있습니다. 첫 줄은 제목 줄이며, 케어쉐어 기관 데이터 양식을 사용해 주세요.</p>
+    <div class="notice-mini">
+      기존 가입 기관의 정보는 함부로 덮어쓰지 않으며, CSV에 없는 기존 기관도 삭제하지 않습니다.
+    </div>
+
+    <div class="field">
+      <label>CSV 열 순서</label>
+      <table class="list">
+        <thead><tr>
+          <th>기관명</th><th>기관유형</th><th>공단기관코드</th><th>사업자등록번호</th><th>우편번호</th>
+          <th>주소</th><th>상세주소</th><th>구</th><th>연락처</th>
+        </tr></thead>
+        <tbody><tr>
+          <td colspan="9">기관유형: PUBLIC / BRANCH / RENTAL</td>
+        </tr></tbody>
+      </table>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/admin/agencyDataProc.jsp">
+      <div class="file-box">
+        <input type="file" name="agencyCsv" accept=".csv" required>
+        <p>서버에서 파일 형식과 CSV 내용을 다시 확인합니다.</p>
+      </div>
+      <div class="submit-bar">
+        <button type="submit" class="btn btn-primary">기관 데이터 업로드</button>
+      </div>
+    </form>
+  </div>
+
+  <% if (adm03HasResult && adm03FileError != null) { %>
+  <div class="no-box"><%=adm03FileError%></div>
+  <% } else if (adm03HasResult) { %>
+  <div class="sum">
+    <div><span>신규</span><b><%=adm03NewCount == null ? 0 : adm03NewCount.intValue()%>건</b></div>
+    <div><span>갱신</span><b><%=adm03UpdateCount == null ? 0 : adm03UpdateCount.intValue()%>건</b></div>
+    <div><span>건너뜀</span><b><%=adm03SkipCount == null ? 0 : adm03SkipCount.intValue()%>건</b></div>
+    <div><span>이번 파일에 없는 기관</span><b><%=adm03MissingCount == null ? 0 : adm03MissingCount.intValue()%>곳</b></div>
+  </div>
+  <%   if (adm03SkipRows != null && adm03SkipRows.size() > 0) { %>
+  <div class="card">
+    <div class="card-head"><h2>건너뛴 행</h2></div>
+    <table class="list">
+      <thead><tr><th>행 번호 및 사유</th></tr></thead>
+      <tbody>
+      <%     for (int i = 0; i < adm03SkipRows.size(); i++) { %>
+        <tr><td><%=adm03SkipRows.get(i)%></td></tr>
+      <%     } %>
+      </tbody>
+    </table>
+  </div>
+  <%   } %>
+  <% } %>
+
+  <%-- 돌보미 승인·반려 영역 (10월2일21시수정) --%>
+  <% } else if ("caregiver".equals(tab)) { %>
   <div class="tb">
     <table class="list">
       <thead><tr>
@@ -131,10 +290,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td>
           <form method="post" action="<%=request.getContextPath()%>/admin/caregiverProc.jsp" class="act2">
             <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
-            <span class="badge b-yellow">승인 대기</span>
+            <span class="btn btn-sm"><span class="badge b-yellow">승인 대기</span></span>
             <button type="submit" name="act" value="approve" class="btn btn-primary btn-sm">승인</button>
-            <input type="text" name="reject_reason" placeholder="반려 사유">
-            <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm">반려</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-caregiver-reject-open data-member-id="<%=bean.getMemberId()%>">반려</button>
           </form>
         </td>
       </tr>
@@ -145,6 +303,34 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </table>
   </div>
 
+  <% if (caregiverTotalPage > 1) { %>
+  <div class="pager">
+  <%   int caregiverFrom = Math.max(1, caregiverNowPage - 4);
+       int caregiverTo = Math.min(caregiverTotalPage, caregiverFrom + 9);
+       if (caregiverNowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=caregiver&nowPage=<%=caregiverNowPage - 1%>">이전</a>
+  <%   }
+       for (int i = caregiverFrom; i <= caregiverTo; i++) { %>
+    <a class="<%=i == caregiverNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=caregiver&nowPage=<%=i%>"><%=i%></a>
+  <%   }
+       if (caregiverNowPage < caregiverTotalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=caregiver&nowPage=<%=caregiverNowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
+  <dialog id="caregiverRejectDialog">
+    <form method="post" action="<%=request.getContextPath()%>/admin/caregiverProc.jsp">
+      <p>반려 사유를 입력하세요.</p>
+      <input type="hidden" name="member_id" id="caregiverRejectMemberId">
+      <textarea name="reject_reason" id="caregiverRejectReason" maxlength="200" rows="4"></textarea>
+      <div>
+        <button type="button" class="btn btn-ghost btn-sm" id="caregiverRejectCancel">취소</button>
+        <button type="submit" name="act" value="reject" class="btn btn-primary btn-sm" id="caregiverRejectConfirm" disabled>반려 확정</button>
+      </div>
+    </form>
+  </dialog>
+
+  <%-- 신고 처리 영역 (10월2일21시수정) --%>
   <% } else if ("report".equals(tab)) { %>
   <div class="tb">
     <table class="list">
@@ -206,6 +392,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </table>
   </div>
 
+  <%-- 태그 관리 영역 (10월2일21시수정) --%>
   <% } else if ("tag".equals(tab)) { %>
   <div class="tagbox">
     <h2>태그 · 단어 사전</h2>
@@ -260,6 +447,22 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       </table>
     </div>
 
+    <% if (tagTotalPage > 1) { %>
+    <div class="pager">
+    <%   int tagFrom = Math.max(1, tagNowPage - 4);
+         int tagTo = Math.min(tagTotalPage, tagFrom + 9);
+         if (tagNowPage > 1) { %>
+      <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=tag&nowPage=<%=tagNowPage - 1%>">이전</a>
+    <%   }
+         for (int i = tagFrom; i <= tagTo; i++) { %>
+      <a class="<%=i == tagNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=tag&nowPage=<%=i%>"><%=i%></a>
+    <%   }
+         if (tagNowPage < tagTotalPage) { %>
+      <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=tag&nowPage=<%=tagNowPage + 1%>">다음</a>
+    <%   } %>
+    </div>
+    <% } %>
+
     <form class="addtag" method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
       <input type="hidden" name="act" value="insert">
       <input type="text" name="tag_code" maxlength="10" placeholder="코드 (예: S01)">
@@ -278,6 +481,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </form>
   </div>
 
+  <%-- 상태 일괄 갱신 영역 (10월2일21시수정) --%>
   <% } else if ("status".equals(tab)) { %>
   <div class="card">
     <div class="card-head"><h2>상태 일괄 갱신</h2></div>
@@ -288,21 +492,24 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </form>
   </div>
 
+  <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
   <% } else if ("member".equals(tab)) { %>
   <div class="tb">
     <table class="list">
       <thead><tr>
         <th style="width:110px">아이디</th><th style="width:100px">이름</th><th style="width:90px">유형</th>
-        <th>지역</th><th style="width:100px">가입일</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
+        <th>지역</th><th style="width:100px">가입일</th><th style="width:80px">경고</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
       </tr></thead>
       <tbody>
       <% if (members.size() == 0) { %>
       <tr>
-        <td colspan="7" class="empty">등록된 회원이 없습니다.</td>
+        <td colspan="8" class="empty">등록된 회원이 없습니다.</td>
       </tr>
       <% } else {
            for (int i = 0; i < members.size(); i++) {
              MemberBean bean = members.get(i);
+             Integer warnCount = memberWarnCount.get(bean.getMemberId());
+             int warn = warnCount == null ? 0 : warnCount.intValue();
              String typeName = "USER".equals(bean.getMemberType()) ? "이용자"
                  : "CAREGIVER".equals(bean.getMemberType()) ? "돌보미"
                  : "AGENCY".equals(bean.getMemberType()) ? "기관"
@@ -312,6 +519,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td class="nm3"><%=bean.getMemberId()%></td>
         <td><%=bean.getName()%><span class="sm"><%=bean.getPhone()%></span></td>
         <td><%=typeName%></td><td><%=bean.getGu()%></td><td><%=bean.getRegDate()%></td>
+        <td>경고 <%=warn%>회</td>
         <td>
         <% if ("ACTIVE".equals(bean.getStatus())) { %>
           <span class="badge b-mint">정상</span>
@@ -324,12 +532,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <% } %>
         </td>
         <td><div class="act2">
-        <% if ("ACTIVE".equals(bean.getStatus())) { %>
-          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
+        <% if (!"ADMIN".equals(bean.getMemberType()) && "ACTIVE".equals(bean.getStatus())) { %>
+          <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp" onsubmit="var reason = prompt('이용 정지 사유를 입력하세요.'); if (reason == null || reason.trim() === '') return false; reason = reason.trim(); if (reason.length > <%=maxSuspendReasonLength%>) { alert('정지 사유는 최대 <%=maxSuspendReasonLength%>자까지 입력할 수 있습니다.'); return false; } this.querySelector('input[name=reason]').value = reason;">
             <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <input type="hidden" name="reason" value="">
             <button type="submit" name="act" value="suspend" class="btn btn-ghost btn-sm" style="color:var(--danger)">정지</button>
           </form>
-        <% } else if ("SUSPENDED".equals(bean.getStatus())) { %>
+        <% } else if (!"ADMIN".equals(bean.getMemberType()) && "SUSPENDED".equals(bean.getStatus())) { %>
           <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
             <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
             <button type="submit" name="act" value="release" class="btn btn-primary btn-sm">정지 해제</button>
@@ -345,6 +554,22 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       </tbody>
     </table>
   </div>
+
+  <% if (memberTotalPage > 1) { %>
+  <div class="pager">
+  <%   int memberFrom = Math.max(1, memberNowPage - 4);
+       int memberTo = Math.min(memberTotalPage, memberFrom + 9);
+       if (memberNowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=member&nowPage=<%=memberNowPage - 1%>">이전</a>
+  <%   }
+       for (int i = memberFrom; i <= memberTo; i++) { %>
+    <a class="<%=i == memberNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=member&nowPage=<%=i%>"><%=i%></a>
+  <%   }
+       if (memberNowPage < memberTotalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=member&nowPage=<%=memberNowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
 
   <% } else { %>
   <%-- 기본 : 기관 승인 --%>
@@ -373,10 +598,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td>
           <form method="post" action="<%=request.getContextPath()%>/admin/agencyProc.jsp" class="act2">
             <input type="hidden" name="agency_no" value="<%=bean.getAgencyNo()%>">
-            <span class="badge b-yellow">승인 대기</span>
+            <span class="btn btn-sm"><span class="badge b-yellow">승인 대기</span></span>
             <button type="submit" name="act" value="approve" class="btn btn-primary btn-sm">승인</button>
-            <input type="text" name="reject_reason" placeholder="반려 사유">
-            <button type="submit" name="act" value="reject" class="btn btn-ghost btn-sm">반려</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-reject-open data-agency-no="<%=bean.getAgencyNo()%>">반려</button>
           </form>
         </td>
       </tr>
@@ -386,11 +610,115 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       </tbody>
     </table>
   </div>
+  <% if (totalPage > 1) { %>
+  <div class="pager">
+  <%   int from = Math.max(1, nowPage - 4);
+       int to = Math.min(totalPage, from + 9);
+       if (nowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=agency&nowPage=<%=nowPage - 1%>">이전</a>
+  <%   }
+       for (int i = from; i <= to; i++) { %>
+    <a class="<%=i == nowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=agency&nowPage=<%=i%>"><%=i%></a>
+  <%   }
+       if (nowPage < totalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=agency&nowPage=<%=nowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
   <p style="font-size:13px;color:var(--sub);margin-top:16px;line-height:1.8">
     승인하시면 기관에 알림이 가고, 바로 물품을 올릴 수 있게 됩니다.
     반려하실 때는 이유를 적어 주셔야 기관이 다시 신청할 수 있습니다.
   </p>
+  <dialog id="agencyRejectDialog">
+    <form method="post" action="<%=request.getContextPath()%>/admin/agencyProc.jsp">
+      <p>반려 사유를 입력하세요.</p>
+      <input type="hidden" name="agency_no" id="agencyRejectAgencyNo">
+      <textarea name="reject_reason" id="agencyRejectReason" maxlength="200" rows="4"></textarea>
+      <div>
+        <button type="button" class="btn btn-ghost btn-sm" id="agencyRejectCancel">취소</button>
+        <button type="submit" name="act" value="reject" class="btn btn-primary btn-sm" id="agencyRejectConfirm" disabled>반려 확정</button>
+      </div>
+    </form>
+  </dialog>
   <% } %>
 </main>
+
+<script>
+(function() {
+  var dialog = document.getElementById("agencyRejectDialog");
+  if (!dialog) return;
+
+  var agencyNo = document.getElementById("agencyRejectAgencyNo");
+  var reason = document.getElementById("agencyRejectReason");
+  var cancel = document.getElementById("agencyRejectCancel");
+  var confirm = document.getElementById("agencyRejectConfirm");
+  var buttons = document.querySelectorAll("button[data-reject-open]");
+
+  function resetReject() {
+    agencyNo.value = "";
+    reason.value = "";
+    confirm.disabled = true;
+  }
+
+  reason.addEventListener("input", function() {
+    confirm.disabled = reason.value.trim().length === 0;
+  });
+
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("click", function() {
+      agencyNo.value = this.getAttribute("data-agency-no");
+      reason.value = "";
+      confirm.disabled = true;
+      dialog.showModal();
+      reason.focus();
+    });
+  }
+
+  cancel.addEventListener("click", function() {
+    resetReject();
+    dialog.close();
+  });
+
+  dialog.addEventListener("close", resetReject);
+})();
+
+(function() {
+  var dialog = document.getElementById("caregiverRejectDialog");
+  if (!dialog) return;
+
+  var memberId = document.getElementById("caregiverRejectMemberId");
+  var reason = document.getElementById("caregiverRejectReason");
+  var cancel = document.getElementById("caregiverRejectCancel");
+  var confirm = document.getElementById("caregiverRejectConfirm");
+  var buttons = document.querySelectorAll("button[data-caregiver-reject-open]");
+
+  function resetReject() {
+    memberId.value = "";
+    reason.value = "";
+    confirm.disabled = true;
+  }
+
+  reason.addEventListener("input", function() {
+    confirm.disabled = reason.value.trim().length === 0;
+  });
+
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("click", function() {
+      memberId.value = this.getAttribute("data-member-id");
+      reason.value = "";
+      confirm.disabled = true;
+      dialog.showModal();
+      reason.focus();
+    });
+  }
+
+  cancel.addEventListener("click", function() {
+    resetReject();
+    dialog.close();
+  });
+
+  dialog.addEventListener("close", resetReject);
+})();
+</script>
 
 <%@ include file="/inc/bottom.jsp" %>

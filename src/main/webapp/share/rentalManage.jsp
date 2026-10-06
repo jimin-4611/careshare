@@ -39,6 +39,24 @@ if(keyword == null) keyword = "";
 
 keyword = keyword.trim();
 
+/* 목록 페이지 번호 */
+int nowPage = 1;
+
+try {
+    String nowPageParam = request.getParameter("nowPage");
+
+    if (nowPageParam != null && !nowPageParam.trim().isEmpty()) {
+        nowPage = Integer.parseInt(nowPageParam);
+    }
+} catch (NumberFormatException e) {
+    nowPage = 1;
+}
+
+/* 잘못된 페이지 번호가 들어온 경우 1페이지로 처리 */
+if (nowPage < 1) {
+    nowPage = 1;
+}
+
 RentalMgr rmgr = new RentalMgr();
 ProductMgr pmgr = new ProductMgr();
 ItemMgr imgr = new ItemMgr();
@@ -58,6 +76,93 @@ for(String memberId : overdueMembers){
 /* 대여 목록 조회 */
 Vector<RentalBean> rlist = rmgr.getRentalList(agencyNo);
 
+/*
+ * 신청·반납 처리 공통 페이지네이션
+ * - 현재 선택된 탭(st)에 해당하는 대여 건만 pageList에 저장
+ * - 검색어가 있는 경우 기존 검색 조건도 동일하게 적용
+ */
+Vector<RentalBean> pageList = new Vector<RentalBean>();
+
+for (RentalBean pageRental : rlist) {
+
+    ProductBean pageProduct = pmgr.getProduct(pageRental.getProductNo());
+
+    /* 검색 조건 적용 */
+    if (!matchesKeyword(pageRental, pageProduct, keyword)) {
+        continue;
+    }
+
+    boolean includePage = false;
+
+    if ("REQUESTED".equals(st)) {
+
+        includePage = "REQUESTED".equals(pageRental.getStatus());
+
+    } else if ("APPROVED".equals(st)) {
+
+        includePage = "APPROVED".equals(pageRental.getStatus());
+
+    } else if ("RENTED".equals(st)) {
+
+        includePage = "RENTED".equals(pageRental.getStatus());
+
+    } else if ("RETURNED".equals(st)) {
+
+        /*
+         * 점검 대기
+         * - 반납 완료
+         * - 점검 결과 없음
+         * - 실물 상태 CHECKING
+         */
+        ItemBean pageItem = imgr.getItem(pageRental.getItemNo());
+
+        includePage = "RETURNED".equals(pageRental.getStatus())
+                && (pageRental.getCheckResult() == null
+                    || pageRental.getCheckResult().trim().isEmpty())
+                && pageItem != null
+                && "CHECKING".equals(pageItem.getStatus());
+
+    } else if ("OVERDUE".equals(st)) {
+
+        includePage = "OVERDUE".equals(pageRental.getStatus());
+
+    } else if ("DONE".equals(st)) {
+
+        /*
+         * 완료
+         * - 반납 완료
+         * - 점검 결과 저장 완료
+         */
+        includePage = "RETURNED".equals(pageRental.getStatus())
+                && pageRental.getCheckResult() != null
+                && !pageRental.getCheckResult().trim().isEmpty();
+    }
+
+    if (includePage) {
+        pageList.add(pageRental);
+    }
+}
+
+/* 한 페이지에 표시할 목록 수 */
+int numPerPage = 5;
+
+/* 페이지 번호는 최대 5개씩 표시 */
+int pagePerBlock = 5;
+
+/* 현재 탭의 검색 결과 전체 건수 */
+int totalRecord = pageList.size();
+
+/* 전체 페이지 수 */
+int totalPage = (int)Math.ceil((double)totalRecord / numPerPage);
+
+/* 존재하지 않는 페이지가 요청되면 마지막 페이지로 보정 */
+if (totalPage > 0 && nowPage > totalPage) {
+    nowPage = totalPage;
+}
+
+/* 현재 페이지에서 사용할 시작/끝 위치 */
+int pageStart = (nowPage - 1) * numPerPage;
+int pageEnd = Math.min(pageStart + numPerPage, totalRecord);
 
 /* 탭별 실제 건수 */
 int requestedCount = 0;
@@ -81,8 +186,16 @@ for (RentalBean rbean : rlist) {
     } else if ("RETURNED".equals(rbean.getStatus())) {
         ItemBean item = imgr.getItem(rbean.getItemNo());
         
-        if(item != null && "CHECKING".equals(item.getStatus())) returnedCount++;
+        /* 점검 대기 건수
+        	- 반납은 완료되었지만 아직 점검 결과가 없는 대여 건
+        	- 현재 실물 상태가 CHECKING인 경우만 점검 대기로 계산
+        	- 과거에 점검이 완료된 동일 실물의 대여 건이 다시 집계되지 않도록 checkResult가 없는 경우만 포함*/
+        	boolean checkPending = (rbean.getCheckResult() == null || rbean.getCheckResult().trim().isEmpty())
+            									&& item != null && "CHECKING".equals(item.getStatus());
         
+        if(checkPending) returnedCount++;
+        
+        /* 점검 결과가 저장된 반납 건은 완료 건수로 계산 */
         if(rbean.getCheckResult() != null && !rbean.getCheckResult().trim().isEmpty()) doneCount++;
 
     } else if ("OVERDUE".equals(rbean.getStatus())) {
@@ -357,14 +470,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <tbody>
       <!-- 승인 대기 : 실물을 고르고 승인 -->
       <%if("REQUESTED".equals(st)){
-	      for(RentalBean rbean : rlist){ 
-	      			if(!"REQUESTED".equals(rbean.getStatus())){
-	      				continue;
-	      			}
-	      			
-	      			ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-	      			
-	      			if(!matchesKeyword(rbean, pbean, keyword)) continue;
+	      for(int i = pageStart; i < pageEnd; i++){ 
+	    	  RentalBean rbean = pageList.get(i);
+	    	  ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
 	   %>
 	      	<tr>
 	      		<td><%=rbean.getRentalNo()%></td>
@@ -412,16 +520,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       
       <!-- 수령 대기 : 승인된 실물을 수령 처리 -->
       <%if("APPROVED".equals(st)){
-	       for (RentalBean rbean : rlist) {
-	    		if (!"APPROVED".equals(rbean.getStatus())) {
-	        	continue;
-	    		}
-	
-			    ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-			    
-			    if(!matchesKeyword(rbean, pbean, keyword)) continue;
-			    
-			    ItemBean ibean = imgr.getItem(rbean.getItemNo());
+    	  for (int i = pageStart; i < pageEnd; i++) {
+
+    	        RentalBean rbean = pageList.get(i);
+
+    	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+
+    	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
 		  %>
 		  	<tr>
 		  		<td><%=rbean.getRentalNo()%></td>
@@ -471,16 +576,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	  
       <!-- 대여 중 : 반납 처리 -->
       <%if("RENTED".equals(st)){
-      		for(RentalBean rbean : rlist){ 
-      			if (!"RENTED".equals(rbean.getStatus())) {
-      	            continue;
-      	        }
+    	  for (int i = pageStart; i < pageEnd; i++) {
 
-      	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-      	        
-      	      	if(!matchesKeyword(rbean, pbean, keyword)) continue;
-      	        
-      	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+    	        RentalBean rbean = pageList.get(i);
+
+    	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+
+    	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
       %>
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
@@ -530,21 +632,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       
       <!-- 점검 대기: 반납된 실물의 상태 점검 -->
       <%if("RETURNED".equals(st)){ 
-      		for(RentalBean rbean : rlist){
-      			if (!"RETURNED".equals(rbean.getStatus())) {
-      	            continue;
-      	        }
+    	  for (int i = pageStart; i < pageEnd; i++) {
 
-      	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-      	        
-      	      	if(!matchesKeyword(rbean, pbean, keyword)) continue;
-      	        
-      	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
-      	        
-      	        /* 이미 점검이 완료된 과거 대여 건은 점검 대기에서 제외 */
-      	        if(rbean.getCheckResult() != null && !rbean.getCheckResult().trim().isEmpty()) continue;
+    	        RentalBean rbean = pageList.get(i);
 
-      	        if (ibean == null || !"CHECKING".equals(ibean.getStatus())) continue;
+    	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+
+    	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
       %>
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
@@ -584,14 +678,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
       <!-- 연체: 반납 예정일이 지난 대여 건 -->
 	  <%if("OVERDUE".equals(st)){
-    	  	for(RentalBean rbean : rlist){
-    	  		if (!"OVERDUE".equals(rbean.getStatus())) continue;
+		  for (int i = pageStart; i < pageEnd; i++) {
 
-    	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-    	        
-    	        if(!matchesKeyword(rbean, pbean, keyword)) continue;
-    	        
-    	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+		        RentalBean rbean = pageList.get(i);
+
+		        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+
+		        ItemBean ibean = imgr.getItem(rbean.getItemNo());
       %>
       			<tr>
       				<td><%=rbean.getRentalNo()%></td>
@@ -645,34 +738,24 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       	} 
       %>
       
-      <!-- 완료 : 반납 후 점검까지 완료된 대여 건 -->
-	  <%if ("DONE".equals(st)) {
-			for (RentalBean rbean : rlist) {
-				
-				if (!"RETURNED".equals(rbean.getStatus())) continue;
+	<!-- 완료 : 반납 후 점검까지 완료된 대여 건 -->
+	<%if ("DONE".equals(st)) {
+    		for (int i = pageStart; i < pageEnd; i++) {
 
-		        if (rbean.getCheckResult() == null ||
-		            rbean.getCheckResult().trim().isEmpty()) {
-		            continue;
-		        }
+        	RentalBean rbean = pageList.get(i);
+			ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+        	ItemBean ibean = imgr.getItem(rbean.getItemNo());
 
-		        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
-		        
-		        if(!matchesKeyword(rbean, pbean, keyword)) continue;
-		        
-		        ItemBean ibean = imgr.getItem(rbean.getItemNo());
-		
-		        String checkText = "-";
-
-		        if ("NORMAL".equals(rbean.getCheckResult())) {
-		            checkText = "정상";
-		        } else if ("REPAIR".equals(rbean.getCheckResult())) {
-		            checkText = "수리 필요";
-		        } else if ("DISCARDED".equals(rbean.getCheckResult())) {
-		            checkText = "폐기";
-		        }
-		%>
-
+	        String checkText = "";
+	
+	        if ("NORMAL".equals(rbean.getCheckResult())) {
+	            checkText = "정상";
+	        } else if ("REPAIR".equals(rbean.getCheckResult())) {
+	            checkText = "수리 필요";
+	        } else if ("DISCARD".equals(rbean.getCheckResult())) {
+	            checkText = "폐기";
+	        }
+	%>
 				<tr>
 					<td><%=rbean.getRentalNo()%></td>
 					<td>
@@ -722,9 +805,50 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     </table>
   </div>
 
-  <div class="pager">
+<%
+/*
+ * 신청·반납 처리 공통 페이지네이션
+ * - 현재 선택된 탭(st)을 유지
+ * - 검색어(keyword)를 유지
+ * - 페이지 번호는 최대 5개씩 표시
+ */
+if (totalPage > 0) {
 
-  </div>
+    int nowBlock =
+            (int)Math.ceil((double)nowPage / pagePerBlock);
+
+    int blockStart =
+            (nowBlock - 1) * pagePerBlock + 1;
+
+    int blockEnd =
+            Math.min(blockStart + pagePerBlock - 1, totalPage);
+
+    String encodedKeyword =
+            java.net.URLEncoder.encode(keyword, "UTF-8");
+%>
+
+<div class="pager">
+    <% if (nowPage > 1) { %>
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage - 1%>&keyword=<%=encodedKeyword%>">
+            이전
+        </a>
+    <% } %>
+    <%for (int pageNo = blockStart;
+             pageNo <= blockEnd;
+             pageNo++) {
+    %>
+        <a class="<%=pageNo == nowPage ? "on" : ""%>"
+           href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=pageNo%>&keyword=<%=encodedKeyword%>">
+            <%=pageNo%>
+        </a>
+    <% } %>
+    <% if (nowPage < totalPage) { %>
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage + 1%>&keyword=<%=encodedKeyword%>">
+            다음
+        </a>
+    <% } %>
+</div>
+<%}%>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
     반납일 3일 전과 당일, 그리고 연체된 날에 이용자에게 자동으로 알림이 갑니다(return_alert).
@@ -759,6 +883,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
             <div class="field">
+                <%-- 대여 점검 결과 입력 영역 (10월2일21시수정) --%>
                 <label>점검 결과</label>
                 <label>
                     <input type="radio" name="check_result" value="NORMAL" required>
@@ -769,7 +894,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                     <span>수리 필요</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="DISCARDED">
+                    <input type="radio" name="check_result" value="DISCARD">
                     <span>폐기</span>
                 </label>
             </div>

@@ -42,6 +42,19 @@ boolean isEdit = (ibean != null);
 
 int productNo = 0;
 
+/* 실물 처리 후 물품 관리 화면의 기존 위치로 돌아가기 위한 정보 */
+int nowPage = 1;
+try {
+    nowPage = Integer.parseInt(request.getParameter("nowPage"));
+} catch (Exception e) {
+    nowPage = 1;
+}
+
+String category = request.getParameter("category");
+if (category == null) {
+    category = "";
+}
+
 if (isEdit) {
 	productNo = ibean.getProductNo();
 } else {
@@ -215,16 +228,17 @@ function previewImage(input) {
 	<div class="product-form">
 		<form method="post" action="<%=request.getContextPath()%>/share/itemProc.jsp" enctype="multipart/form-data">
 			<input type="hidden" name="product_no" value="<%=productNo%>">
+			
+			<!-- 저장 후 기존 제품 목록 페이지와 카테고리를 복원하기 위한 값 -->
+			<input type="hidden" name="nowPage" value="<%=nowPage%>">
+			<input type="hidden" name="category" value="<%=category%>">
 			<% if (isEdit) { %>
 				<input type="hidden" name="item_no" value="<%=ibean.getItemNo()%>">
 			<% } else { %>
 				<input type="hidden" name="status" value="AVAILABLE">
 			<% } %>
 			
-			<input type="hidden" name="product_no" value="<%=productNo%>">
-			
 			<div class="form-box">
-
 				<!-- 실물 사진 -->
 				<div class="photo-area">
 					<div class="photo-box" id="photoPreview">

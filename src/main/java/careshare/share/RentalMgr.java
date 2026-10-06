@@ -430,11 +430,12 @@ public class RentalMgr {
 	    String itemStatus = null;
 
 	    try {
+	        // 점검 결과 DISCARD를 실물 상태 DISCARDED로 연결 (10월2일21시수정)
 	        if ("NORMAL".equals(checkResult)) {
 	            itemStatus = "AVAILABLE";
 	        } else if ("REPAIR".equals(checkResult)) {
 	            itemStatus = "REPAIR";
-	        } else if ("DISCARDED".equals(checkResult)) {
+	        } else if ("DISCARD".equals(checkResult)) {
 	            itemStatus = "DISCARDED";
 	        } else {
 	            return;
@@ -750,6 +751,36 @@ public class RentalMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return vlist;
+	}
+	
+	/**
+	 * 이용자가 승인 전 대여 신청을 취소한다.
+	 * 본인의 REQUESTED 상태 신청만 취소할 수 있다.
+	 */
+	public void cancelRental(int rentalNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+
+			sql = "update rental set status = 'CANCELED' "
+					+ "where rental_no = ? "
+					+ "and member_id = ? "
+					+ "and status = 'REQUESTED'";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, rentalNo);
+			pstmt.setString(2, memberId);
+
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
 	}
 	
 	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */

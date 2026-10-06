@@ -25,9 +25,35 @@
 	if (act != null && !"".equals(act)) {
 
 		if ("cancel".equals(act)) {
-			/* TODO (쉐어②) 대여 신청 취소(RNT-09)가 아직 없다.
-			   마이페이지(화면 22)에서 들어오므로 그쪽으로 되돌린다.
-			   만들 때는 본인의 REQUESTED 상태 신청인지 먼저 확인해야 한다. */
+			/* 대여 신청 취소는 일반 이용자만 가능 */
+			if (!"USER".equals(session.getAttribute("typeKey"))) {
+				response.sendRedirect(request.getContextPath() + "/index.jsp");
+				return;
+			}
+			
+			String rentalNoStr = request.getParameter("rental_no");
+			
+			/* 대여 번호가 없으면 마이페이지로 복귀 */
+			if (rentalNoStr == null || rentalNoStr.trim().isEmpty()) {
+				response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=rental");
+				return;
+			}
+			
+			try {
+				int rentalNo = Integer.parseInt(rentalNoStr);
+				String memberId = (String)session.getAttribute("idKey");
+
+				RentalMgr rmgr = new RentalMgr();
+
+				/*
+				 * 본인의 REQUESTED 상태 신청만 CANCELED로 변경한다.
+				 * 실제 조건 검사는 RentalMgr.cancelRental()에서도 다시 수행한다.
+				 */
+				rmgr.cancelRental(rentalNo, memberId);
+
+			} catch (NumberFormatException e) {
+				/* 잘못된 rental_no는 처리하지 않고 마이페이지로 복귀 */
+			}
 			response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=rental");
 			return;
 		}
@@ -138,7 +164,8 @@
 	        return;
 	    }
 
-	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARDED".equals(checkResult)) {
+	    // 대여 점검 결과 폐기 값은 DISCARD로 검증 (10월2일21시수정)
+	    if (!"NORMAL".equals(checkResult) && !"REPAIR".equals(checkResult) && !"DISCARD".equals(checkResult)) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }

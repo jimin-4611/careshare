@@ -3,6 +3,8 @@ package careshare.common;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Vector;
 
 import careshare.care.CaregiverBean;
@@ -12,6 +14,7 @@ import careshare.care.RequestMgr;
 import careshare.community.BoardBean;
 import careshare.community.ReportBean;
 import careshare.share.AgencyBean;
+import careshare.share.RentalMgr;
 
 /**
  * 관리자 기능 — 쉐어 ① 담당
@@ -24,6 +27,8 @@ import careshare.share.AgencyBean;
 public class AdminMgr {
 
 	private DBConnectionMgr pool;
+	private static final String SUSPEND_ALARM_PREFIX = "이용이 정지되었습니다. 사유: ";
+	private static final int MAX_SUSPEND_REASON_LENGTH = 200 - SUSPEND_ALARM_PREFIX.length();
 
 	public AdminMgr() {
 		pool = DBConnectionMgr.getInstance();
@@ -88,6 +93,82 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 승인 상태별 기관 수 조회 (ADM-01 페이징). */
+	public int countAgency(String status) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from agency where approve_status = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
+	}
+
+	/** 승인 상태별 기관 목록을 페이지 범위로 조회한다 (ADM-01 페이징). */
+	public Vector<AgencyBean> listAgency(String status, int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select * from agency"
+				+ " where approve_status = ?"
+				+ " order by 16 desc"
+				+ " limit ?, ?";
+
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, count);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				AgencyBean bean = new AgencyBean();
+
+				bean.setAgencyNo(rs.getInt("agency_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setAgencyName(rs.getString("agency_name"));
+				bean.setAgencyType(rs.getString("agency_type"));
+				bean.setAgencyCode(rs.getString("agency_code"));
+				bean.setBizNo(rs.getString("biz_no"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setOpenTime(rs.getString("open_time"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setRegDate(rs.getString("reg_date"));
+
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return vlist;
+	}
+
 	/**
 	 * 승인 대기 기관을 승인 또는 반려한다 (ADM-01).
 	 * 이미 처리된 기관은 다시 바꾸지 않는다.
@@ -135,6 +216,83 @@ public class AdminMgr {
 				+ " from caregiver where approve_status = ? order by 20 desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, status);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				CaregiverBean bean = new CaregiverBean();
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setGender(rs.getString("gender"));
+				bean.setAgeRange(rs.getString("age_range"));
+				bean.setCareerYear(rs.getInt("career_year"));
+				bean.setCareerText(rs.getString("career_text"));
+				bean.setIntro(rs.getString("intro"));
+				bean.setDayBit(rs.getString("day_bit"));
+				bean.setStartTime(rs.getString("start_time"));
+				bean.setEndTime(rs.getString("end_time"));
+				bean.setPay(rs.getInt("pay"));
+				bean.setPayNego(rs.getString("pay_nego"));
+				bean.setApproveStatus(rs.getString("approve_status"));
+				bean.setRejectReason(rs.getString("reject_reason"));
+				bean.setActiveYn(rs.getString("active_yn"));
+				bean.setAvgRating(rs.getDouble("avg_rating"));
+				bean.setReviewCount(rs.getInt("review_count"));
+				bean.setMatchDoneCount(rs.getInt("match_done_count"));
+				bean.setResponseRate(rs.getInt("response_rate"));
+				bean.setAnswerPickCount(rs.getInt("answer_pick_count"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 승인 상태별 돌보미 수 조회 (ADM-02 페이징). */
+	public int countCaregiver(String status) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from caregiver where approve_status = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return count;
+	}
+
+	/** 승인 상태별 돌보미 목록을 페이지 범위로 조회한다 (ADM-02 페이징). */
+	public Vector<CaregiverBean> listCaregiver(String status, int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<CaregiverBean> vlist = new Vector<CaregiverBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select member_id, gender, age_range, career_year, career_text, intro,"
+				+ " day_bit, start_time, end_time, pay, pay_nego, approve_status,"
+				+ " reject_reason, active_yn, avg_rating, review_count, match_done_count,"
+				+ " response_rate, answer_pick_count, reg_date"
+				+ " from caregiver where approve_status = ? order by 20 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, status);
+			pstmt.setInt(2, start);
+			pstmt.setInt(3, count);
 			rs = pstmt.executeQuery();
 
 			while (rs.next()) {
@@ -239,31 +397,205 @@ public class AdminMgr {
 		return vlist;
 	}
 
-	/** 회원 이용 상태를 정지 또는 해제로만 바꾼다 (ADM-04). */
-	public void updateMemberStatus(String memberId, String status) {
+	/** 관리자용 전체 회원 수 조회 (ADM-04 페이징). */
+	public int countMember() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from member";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 관리자용 회원 목록을 페이지 범위로 조회한다 (ADM-04 페이징). */
+	public Vector<MemberBean> listMember(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<MemberBean> vlist = new Vector<MemberBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select member_id, member_type, name, phone, email, zipcode, addr1, addr2, gu,"
+				+ " care_grade_yn, rent_grade, match_grade, status, profile_img, reg_date"
+				+ " from member order by 15 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				MemberBean bean = new MemberBean();
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setMemberType(rs.getString("member_type"));
+				bean.setName(rs.getString("name"));
+				bean.setPhone(rs.getString("phone"));
+				bean.setEmail(rs.getString("email"));
+				bean.setZipcode(rs.getString("zipcode"));
+				bean.setAddr1(rs.getString("addr1"));
+				bean.setAddr2(rs.getString("addr2"));
+				bean.setGu(rs.getString("gu"));
+				bean.setCareGradeYn(rs.getString("care_grade_yn"));
+				bean.setRentGrade(rs.getString("rent_grade"));
+				bean.setMatchGrade(rs.getString("match_grade"));
+				bean.setStatus(rs.getString("status"));
+				bean.setProfileImg(rs.getString("profile_img"));
+				bean.setRegDate(rs.getString("reg_date"));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 관리자 회원 목록에 표시할 회원별 경고 횟수 (ADM-04). 같은 신고 대상은 한 번만 센다. */
+	public Map<String, Integer> listMemberWarnCount() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Map<String, Integer> warnCount = new HashMap<String, Integer>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select w.member_id, count(*) as warn_count"
+				+ " from ("
+				+ " select distinct r.target_kind, r.target_no,"
+				+ "        coalesce(b.member_id, a.member_id, l.caregiver_id) as member_id"
+				+ " from report r"
+				+ " left join board b on r.target_kind = 'BOARD' and r.target_no = b.board_no"
+				+ " left join agency a on r.target_kind = 'AGENCY' and r.target_no = a.agency_no"
+				+ " left join care_link l on r.target_kind = 'LINK' and r.target_no = l.link_no"
+				+ " where r.process_result = 'WARN'"
+				+ " ) w"
+				+ " where w.member_id is not null"
+				+ " group by w.member_id";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				warnCount.put(rs.getString("member_id"), Integer.valueOf(rs.getInt("warn_count")));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return warnCount;
+	}
+
+	/** 화면 24 KPI용 진행 중 매칭 수. 확정되고 아직 완료되지 않은 연결만 센다. */
+	public int countActiveMatch() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from care_link l join care_request r on r.request_no = l.request_no"
+				+ " where l.status = 'ACCEPTED' and r.status = 'MATCHED'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 화면 24 KPI용 대여 중 물품 수. 연체 건도 아직 반납 전이므로 함께 센다. */
+	public int countActiveRental() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from rental where status in ('RENTED', 'OVERDUE')";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 회원 이용 상태를 정지 또는 해제로 바꾸고 대상 회원에게 알림을 남긴다 (ADM-04). */
+	public void updateMemberStatus(String memberId, String status, String reason) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		String sql = null;
+		boolean oldAutoCommit = true;
+		int changed = 0;
+		String trimmedReason = reason == null ? null : reason.trim();
 
 		if (!"ACTIVE".equals(status) && !"SUSPENDED".equals(status)) {
+			return;
+		}
+		if ("SUSPENDED".equals(status)
+			&& (trimmedReason == null || "".equals(trimmedReason)
+				|| trimmedReason.length() > MAX_SUSPEND_REASON_LENGTH)) {
 			return;
 		}
 
 		try {
 			con = pool.getConnection();
+			oldAutoCommit = con.getAutoCommit();
+			con.setAutoCommit(false);
 			if ("SUSPENDED".equals(status)) {
 				sql = "update member set status = 'SUSPENDED'"
-					+ " where member_id = ? and status = 'ACTIVE'";
+					+ " where member_id = ? and status = 'ACTIVE' and member_type != 'ADMIN'";
 			} else {
 				sql = "update member set status = 'ACTIVE'"
-					+ " where member_id = ? and status = 'SUSPENDED'";
+					+ " where member_id = ? and status = 'SUSPENDED' and member_type != 'ADMIN'";
 			}
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
-			pstmt.executeUpdate();
+			changed = pstmt.executeUpdate();
+			pstmt.close();
+			pstmt = null;
+
+			if (changed == 1) {
+				sql = "insert into alarm (member_id, alarm_kind, content, link_url)"
+					+ " values (?, 'ADMIN', ?, ?)";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setString(1, memberId);
+				pstmt.setString(2, "SUSPENDED".equals(status)
+					? SUSPEND_ALARM_PREFIX + trimmedReason
+					: "이용 정지가 해제되었습니다.");
+				pstmt.setString(3, null);
+				pstmt.executeUpdate();
+			}
+			con.commit();
 		} catch (Exception e) {
+			try { if (con != null) con.rollback(); } catch (Exception e2) {}
 			e.printStackTrace();
 		} finally {
+			try { if (con != null) con.setAutoCommit(oldAutoCommit); } catch (Exception e2) {}
 			pool.freeConnection(con, pstmt);
 		}
 	}
@@ -378,6 +710,7 @@ public class AdminMgr {
 		boolean oldAutoCommit = true;
 		String result = null;
 
+		// 신고 처리 행위를 내부 상태 코드로 변환 (10월2일21시수정)
 		if ("hide".equals(act))      result = "HIDE";
 		else if ("warn".equals(act)) result = "WARN";
 		else if ("pass".equals(act)) result = "PASS";
@@ -458,10 +791,11 @@ public class AdminMgr {
 
 				/* 5. 처리 결과를 적는다 */
 				sql = "update report set process_result = ?, process_date = now()"
-					+ " where report_no = ? and process_result = 'WAIT'";
+					+ " where target_kind = ? and target_no = ? and process_result = 'WAIT'";
 				pstmt = con.prepareStatement(sql);
 				pstmt.setString(1, result);
-				pstmt.setInt(2, reportNo);
+				pstmt.setString(2, targetKind);
+				pstmt.setInt(3, targetNo);
 				pstmt.executeUpdate();
 				con.commit();
 			} else {
@@ -501,18 +835,22 @@ public class AdminMgr {
 	 * 각 SQL은 현재 상태를 조건으로 하므로 여러 번 실행해도 같은 결과를 유지한다.
 	 */
 	public void refreshStatus() {
+		// 대여 연체 상태 일괄 갱신 (10월2일21시수정)
 		updateOverdueRental();
 
+		// 요청서 만료와 진행 중 연결 종료 처리 (10월2일21시수정)
 		RequestMgr requestMgr = new RequestMgr();
 		requestMgr.expireOld();
 		closeExpiredCareLink();
 
+		// 만료 요청서의 기존 추천 삭제 (10월2일21시수정)
 		RecommendMgr recommendMgr = new RecommendMgr();
 		Vector<Integer> requestNos = listExpiredRequestNo();
 		for (int i = 0; i < requestNos.size(); i++) {
 			recommendMgr.deleteRecommend(requestNos.get(i).intValue());
 		}
 
+		// 기간이 지난 구직 공고 만료 처리 (10월2일21시수정)
 		JobMgr jobMgr = new JobMgr();
 		jobMgr.expireOld();
 	}
@@ -521,18 +859,41 @@ public class AdminMgr {
 	private void updateOverdueRental() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
+		Vector<String> memberIds = new Vector<String>();
+		boolean updated = false;
 
 		try {
 			con = pool.getConnection();
+			// 연체 대상 회원을 중복 없이 수집 (10월2일21시수정)
+			sql = "select distinct member_id from rental"
+				+ " where status = 'RENTED' and due_date < curdate() order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				memberIds.add(rs.getString(1));
+			}
+			rs.close();
+			pstmt.close();
+
+			// 기한이 지난 RENTED 대여를 OVERDUE로 변경 (10월2일21시수정)
 			sql = "update rental set status = 'OVERDUE'"
 				+ " where status = 'RENTED' and due_date < curdate()";
 			pstmt = con.prepareStatement(sql);
-			pstmt.executeUpdate();
+			updated = pstmt.executeUpdate() > 0;
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		if (updated) {
+			// 연체 상태 변경 후 회원별 대여 신뢰등급 재산정 연결 (10월2일21시수정)
+			RentalMgr rentalMgr = new RentalMgr();
+			for (int i = 0; i < memberIds.size(); i++) {
+				rentalMgr.updateRentGrade(memberIds.get(i));
+			}
 		}
 	}
 

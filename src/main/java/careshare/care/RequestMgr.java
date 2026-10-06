@@ -1,6 +1,8 @@
 package careshare.care;
 
 import careshare.common.DBConnectionMgr;
+import careshare.common.TagBean;
+import careshare.common.TagMgr;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -101,13 +103,19 @@ public class RequestMgr {
 
 		try {
 			con = pool.getConnection();
+			TagMgr tagMgr = new TagMgr();
 			if ("SITUATION".equals(kind)) {
 				sql = "insert into request_option (request_no, kind, tag_code) values (?,?,?)";
 			} else {
 				sql = "insert into request_option (request_no, kind, code_value) values (?,?,?)";
 			}
 			pstmt = con.prepareStatement(sql);
+			// 활성 상태인 태그만 요청서에 신규 연결 (10월2일21시수정)
 			for (int i = 0; i < values.length; i++) {
+				if ("SITUATION".equals(kind)) {
+					TagBean tag = tagMgr.getTag(values[i]);
+					if (tag == null || !"Y".equals(tag.getUseYn())) continue;
+				}
 				pstmt.setInt(   1, requestNo);
 				pstmt.setString(2, kind);
 				pstmt.setString(3, values[i]);
@@ -426,11 +434,11 @@ public class RequestMgr {
 
 		try {
 			con = pool.getConnection();
+			// 시작일이 지난 모집 중 요청서를 만료 처리 (10월2일21시수정)
 			sql = "update care_request"
 			    + "   set status = 'EXPIRED'"
 			    + " where status = 'RECRUIT'"
-			    + "   and end_date is not null"
-			    + "   and end_date < curdate()";
+			    + "   and start_date < curdate()";
 			pstmt = con.prepareStatement(sql);
 			pstmt.executeUpdate();
 			pstmt.close();

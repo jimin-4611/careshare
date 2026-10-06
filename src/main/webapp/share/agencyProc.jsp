@@ -100,9 +100,11 @@
 	}
 
 	AgencyMgr mgr = new AgencyMgr();
+	AgencyBean existingAgency = null;
 	try {
-		// 이미 연결된 기관 신청이 있는지 먼저 확인하여 같은 회원의 중복 신청을 방지한다.
-		if(mgr.getAgencyByMemberId(memberId) != null) {
+		// 기존 기관 신청을 조회해 신규 신청과 반려 기관 재신청을 구분한다.
+		existingAgency = mgr.getAgencyByMemberId(memberId);
+		if(existingAgency != null && !"REJECTED".equals(existingAgency.getApproveStatus())) {
 			response.sendError(HttpServletResponse.SC_CONFLICT,
 					"이미 기관 가입 신청 이력이 있습니다.");
 			return;
@@ -147,15 +149,34 @@
 
 	String agencyType = multi.getParameter("agency_type");
 	String errorMessage = null;
+	boolean rejectedResubmit = existingAgency != null
+			&& "REJECTED".equals(existingAgency.getApproveStatus());
+	String submittedAgencyNoValue = multi.getParameter("agency_no");
+	int submittedAgencyNo = 0;
 	File bizFile = multi.getFile("bizFile");
 	String bizFileOriginName = multi.getOriginalFileName("bizFile");
 	String bizFileContentType = multi.getContentType("bizFile");
+
+	if(rejectedResubmit) {
+		try {
+			submittedAgencyNo = Integer.parseInt(submittedAgencyNoValue);
+		} catch (Exception e) {
+			errorMessage = "기존 기관 번호를 확인할 수 없습니다.";
+		}
+		if(errorMessage == null && submittedAgencyNo != existingAgency.getAgencyNo()) {
+			errorMessage = "기존 기관 정보가 일치하지 않습니다.";
+		}
+	}
 
 	// 기관 유형과 업로드 파일 조건을 먼저 검사해 이후 분기에서 사용할 요청값의 기본 유효성을 확인한다.
 	if(!"PUBLIC".equals(agencyType)
 			&& !"BRANCH".equals(agencyType)
 			&& !"RENTAL".equals(agencyType)) {
 		errorMessage = "기관 유형을 선택해 주세요.";
+	}
+	if(errorMessage == null && rejectedResubmit
+			&& !agencyType.equals(existingAgency.getAgencyType())) {
+		errorMessage = "기존 기관 유형과 일치하지 않습니다.";
 	}
 
 	if(errorMessage == null && "RENTAL".equals(agencyType)) {
@@ -265,6 +286,7 @@
 	if(errorMessage == null) {
 		// 앞에서 검증한 공통 기관 정보를 AgencyBean에 저장해 PUBLIC·BRANCH·RENTAL 처리에서 함께 사용한다.
 		commonBean = new AgencyBean();
+		commonBean.setAgencyType(agencyType);
 		commonBean.setZipcode(zipcode);
 		commonBean.setAddr1(addr1);
 		commonBean.setAddr2(addr2);
@@ -276,7 +298,7 @@
 
 	if(errorMessage == null && ("PUBLIC".equals(agencyType) || "BRANCH".equals(agencyType))) {
 		// 사전 등록 기관 유형은 선택한 기관 번호를 확인한 뒤 유형별 추가 검증을 수행한다.
-		String agencyNoValue = multi.getParameter("agency_no");
+		String agencyNoValue = submittedAgencyNoValue;
 		int agencyNo = 0;
 		AgencyBean selectedAgency = null;
 
@@ -288,8 +310,9 @@
 		}
 
 		if(errorMessage == null && "PUBLIC".equals(agencyType)) {
-			// 공공기관은 기관 번호와 유형, 미배정 상태가 모두 맞는지 AgencyMgr에서 확인한다.
-			selectedAgency = mgr.getAvailableAgency(agencyNo, "PUBLIC");
+			// 신규 공공기관은 미배정 기관인지 확인하고, 반려 재신청은 기존 기관을 사용한다.
+			selectedAgency = rejectedResubmit
+					? existingAgency : mgr.getAvailableAgency(agencyNo, "PUBLIC");
 			if(selectedAgency == null) {
 				errorMessage = "이미 신청되었거나 선택할 수 없는 공공기관입니다.";
 			}
@@ -306,6 +329,20 @@
 			} else if(agencyCode.trim().length() > 30
 					|| branchAgencyName.trim().length() > 100) {
 				errorMessage = "지정 사업소 확인 정보를 정해진 길이 이내로 입력해 주세요.";
+			} else if(rejectedResubmit) {
+				String savedAgencyCode = existingAgency.getAgencyCode() == null
+						? "" : existingAgency.getAgencyCode();
+				String savedAgencyName = existingAgency.getAgencyName() == null
+						? "" : existingAgency.getAgencyName();
+				String savedAddr1 = existingAgency.getAddr1() == null
+						? "" : existingAgency.getAddr1();
+				if(!savedAgencyCode.equals(agencyCode.trim())
+						|| !savedAgencyName.equals(branchAgencyName.trim())
+						|| !savedAddr1.equals(addr1)) {
+					errorMessage = "기관 코드, 기관명 또는 주소가 기존 기관 정보와 일치하지 않습니다.";
+				} else {
+					selectedAgency = existingAgency;
+				}
 			} else {
 				selectedAgency = mgr.verifyBranch(agencyNo, agencyCode,
 						branchAgencyName, addr1);
@@ -317,11 +354,20 @@
 
 		if(errorMessage == null) {
 			try {
-				// 검증이 끝난 사전 등록 기관을 회원과 연결하고, 저장 결과를 다시 조회해 신청 내용을 확인한다.
-				mgr.applyAgency(agencyNo, memberId, commonBean);
+				commonBean.setAgencyName(selectedAgency.getAgencyName());
+				commonBean.setAgencyCode(selectedAgency.getAgencyCode());
+				commonBean.setBizNo(selectedAgency.getBizNo());
+				if(rejectedResubmit) {
+					// 회원·기관 번호·반려 상태를 확인한 기존 행을 다시 승인 대기로 돌린다.
+					mgr.updateRejectedAgency(agencyNo, memberId, commonBean);
+				} else {
+					// 신규 사전 등록 기관은 기존처럼 회원과 연결한다.
+					mgr.applyAgency(agencyNo, memberId, commonBean);
+				}
 				AgencyBean appliedAgency = mgr.getAgencyByMemberId(memberId);
 				if(appliedAgency == null || appliedAgency.getAgencyNo() != agencyNo
-						|| !agencyType.equals(appliedAgency.getAgencyType())) {
+						|| !agencyType.equals(appliedAgency.getAgencyType())
+						|| (rejectedResubmit && !"PENDING".equals(appliedAgency.getApproveStatus()))) {
 					errorMessage = "기관 신청 처리 중 다른 신청이 먼저 완료되었습니다.";
 				}
 			} catch (RuntimeException e) {
@@ -344,8 +390,13 @@
 		} else if(!bizNo.trim().matches("[0-9]{3}-?[0-9]{2}-?[0-9]{5}")
 				|| !normalizedBizNo.matches("[0-9]{10}")) {
 			errorMessage = "사업자등록번호 10자리를 정확히 입력해 주세요.";
-		} else if(mgr.verifyRental(normalizedBizNo) != null) {
-			errorMessage = "이미 가입 신청된 사업자등록번호입니다.";
+		} else {
+			AgencyBean duplicateAgency = mgr.verifyRental(normalizedBizNo);
+			if(duplicateAgency != null
+					&& (!rejectedResubmit
+						|| duplicateAgency.getAgencyNo() != existingAgency.getAgencyNo())) {
+				errorMessage = "이미 가입 신청된 사업자등록번호입니다.";
+			}
 		}
 
 		if(errorMessage == null) {
@@ -356,13 +407,20 @@
 			commonBean.setBizNo(normalizedBizNo);
 
 			try {
-				// 사업자등록번호 중복 및 회원 조건을 포함한 INSERT를 AgencyMgr에 요청하고 저장 결과를 재확인한다.
-				mgr.insertRentalAgency(commonBean);
+				if(rejectedResubmit) {
+					// 회원·기관 번호·반려 상태를 확인한 기존 행을 다시 승인 대기로 돌린다.
+					mgr.updateRejectedAgency(submittedAgencyNo, memberId, commonBean);
+				} else {
+					// 신규 렌탈 업체는 기존처럼 INSERT한다.
+					mgr.insertRentalAgency(commonBean);
+				}
 				AgencyBean appliedAgency = mgr.getAgencyByMemberId(memberId);
 				String savedBizNo = appliedAgency == null || appliedAgency.getBizNo() == null
 						? "" : appliedAgency.getBizNo().replaceAll("[^0-9]", "");
 				if(appliedAgency == null || !"RENTAL".equals(appliedAgency.getAgencyType())
-						|| !normalizedBizNo.equals(savedBizNo)) {
+						|| !normalizedBizNo.equals(savedBizNo)
+						|| (rejectedResubmit && (appliedAgency.getAgencyNo() != existingAgency.getAgencyNo()
+								|| !"PENDING".equals(appliedAgency.getApproveStatus())))) {
 					errorMessage = "기관 가입 신청을 저장하지 못했습니다.";
 				}
 			} catch (RuntimeException e) {

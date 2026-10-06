@@ -445,16 +445,18 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <div class="pager">
       <%
+      int from = Math.max(1, nowPage - 4);
+      int to = Math.min(totalPage, from + 9);
       if (nowPage > 1) {
       %>
         <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>"> 이전</a>
       <%
       }
 
-      for (int i = 1; i <= totalPage; i++) {
+      for (int i = from; i <= to; i++) {
         if (i == nowPage) {
       %>
-          <strong><%=i%></strong>
+          <a class="on" href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
         <%
         } else {
         %>
