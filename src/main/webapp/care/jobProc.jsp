@@ -21,6 +21,8 @@
    ── 승인된 돌보미만 올릴 수 있고, 동시에 모집 중인 공고는 1개다.
    ── 고치기·마감은 번호와 함께 작성자도 본다 (Mgr 의 where 절).
    ── 올리면 조건이 맞는 모집 중 요청서의 보호자에게 알림을 만든다 (CGV-06, NTF-02).
+   ── 올리기·고치기·마감 뒤에는 이 돌보미의 추천을 다시 계산한다 (JobMgr.recalcRecommend).
+      추천 점수의 일정이 "공고가 있으면 공고 기준, 없으면 프로필 기준" 이기 때문이다 (기능 설계서 3.6).
    ── 마감 뒤 돌아갈 곳은 next 로 정한다 : mypage(돌보미 마이페이지 내 공고) / match(매칭 상세, link_no 필요).
       매칭이 확정되면 공고를 마감할지 고르게 하는 화면(CGV-07)이 쓴다.
    ════════════════════════════════════════════════════════════════ */
@@ -52,7 +54,10 @@ try { postNo = Integer.parseInt(request.getParameter("post_no")); } catch (Excep
 
 // 2. 마감 (CGV-07)
 if ("close".equals(act)) {
+	JobPostBean before = mgr.getPost(postNo);
+	boolean wasOpen = before != null && memberId.equals(before.getMemberId()) && "OPEN".equals(before.getStatus());
 	mgr.closePost(postNo, memberId);
+	if (wasOpen) mgr.recalcRecommend(memberId);            // 공고가 없어졌으니 일정 점수는 프로필 기준으로 돌아간다
 	String next = request.getParameter("next");
 	String lno  = request.getParameter("link_no");
 	if ("mypage".equals(next)) {
@@ -179,6 +184,7 @@ bean.setIntro(intro);
 
 if (update) {
 	mgr.updatePost(bean);
+	mgr.recalcRecommend(memberId);                         // 공고의 요일·시각·기간이 바뀌었으니 추천을 다시 계산한다
 	response.sendRedirect(base + "?msg=edit");
 } else {
 	mgr.insertPost(bean);
@@ -186,6 +192,9 @@ if (update) {
 	if (mgr.countOpen(memberId) == 0) {
 		response.sendRedirect(back + "save");
 	} else {
+		// 새 공고의 일정으로 추천을 다시 계산한다. 알림을 받은 보호자가 들어왔을 때 이미 새 점수가 보이게 알림보다 먼저 한다
+		mgr.recalcRecommend(memberId);
+
 		// 조건이 맞는 모집 중 요청서(제안 받기 켜짐)의 보호자에게 알린다
 		Vector<RecommendBean> recs = new RequestRecommendMgr().listForCaregiver(memberId, 20);
 		RequestMgr rMgr = new RequestMgr();
