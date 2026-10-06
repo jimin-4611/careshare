@@ -48,9 +48,13 @@ public class RentalMgr {
 	            bean.setPeriodDays(rs.getInt("period_days"));
 	            bean.setDueDate(rs.getString("due_date"));
 	            bean.setVisitDatetime(rs.getString("visit_datetime"));
-	            bean.setUserName(rs.getString("user_name"));
+	            bean.setUserName(rs.getString("user_name")); 
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            //age, weight 추가
+	            bean.setUserAge(rs.getInt("user_age"));
+	            bean.setUserWeight(rs.getInt("user_weight"));
 	            
 	            // 10월 2일 추가
 	            bean.setGetType(rs.getString("get_type"));
@@ -110,6 +114,10 @@ public class RentalMgr {
 	            bean.setUserName(rs.getString("user_name"));
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            // user_age, user_weight 추가
+	            bean.setUserAge(rs.getInt("user_age"));
+	            bean.setUserWeight(rs.getInt("user_weight"));
 	            
 	            // 10월 2일 추가
 	            bean.setGetType(rs.getString("get_type"));
@@ -325,6 +333,10 @@ public class RentalMgr {
 	            bean.setUserName(rs.getString("user_name"));
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
+	            
+	            // user_weight, age 추가
+	            bean.setUserAge(rs.getInt("user_age"));
+	            bean.setUserWeight(rs.getInt("user_weight"));
 	            
 	            // 10월 2일 추가
 	            bean.setGetType(rs.getString("get_type"));
@@ -878,13 +890,13 @@ public class RentalMgr {
 		try {
 			con = pool.getConnection();
 			
-			/*10월 2일 sql , pstmt 수정 (쉐어2에서 이 부분 수정한다고 헀던거 같은데)*/
+			/*10월 2일 sql , pstmt 수정*/ /*10월 6일 user_age, weight 추가*/
 			sql = "insert into rental "
 				    + "(product_no, item_no, member_id, start_date, period_days, due_date, "
-				    + "visit_datetime, user_name, user_relation, user_phone, "
+				    + "visit_datetime, user_name, user_relation, user_phone, user_age, user_weight,  "
 				    + "get_type, recv_name, recv_phone, recv_addr, "
 				    + "grade_agree_yn, request_memo, status, reg_date) "
-				    + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
+				    + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
 			
 			pstmt = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
 			
@@ -902,15 +914,28 @@ public class RentalMgr {
 			pstmt.setString(8, bean.getUserName());
 			pstmt.setString(9, bean.getUserRelation());
 			pstmt.setString(10, bean.getUserPhone());
+			
+			// 10월 6일 추가
+			if (bean.getUserAge() == 0) {
+				pstmt.setNull(11, java.sql.Types.INTEGER);
+			} else {
+				pstmt.setInt(11, bean.getUserAge());
+			}
+
+			if (bean.getUserWeight() == 0) {
+				pstmt.setNull(12, java.sql.Types.INTEGER);
+			} else {
+				pstmt.setInt(12, bean.getUserWeight());
+			}
 
 			/* 10월 2일 추가 — 수령 방식 / 배송 정보 */
-			pstmt.setString(11, bean.getGetType());
-			pstmt.setString(12, bean.getRecvName());
-			pstmt.setString(13, bean.getRecvPhone());
-			pstmt.setString(14, bean.getRecvAddr());
+			pstmt.setString(13, bean.getGetType());
+			pstmt.setString(14, bean.getRecvName());
+			pstmt.setString(15, bean.getRecvPhone());
+			pstmt.setString(16, bean.getRecvAddr());
 
-			pstmt.setString(15, bean.getGradeAgreeYn());
-			pstmt.setString(16, bean.getRequestMemo());
+			pstmt.setString(17, bean.getGradeAgreeYn());
+			pstmt.setString(18, bean.getRequestMemo());
 
 			pstmt.executeUpdate();
 			rs = pstmt.getGeneratedKeys();
