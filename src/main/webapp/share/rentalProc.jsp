@@ -176,6 +176,12 @@
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
+	    
+	    response.sendRedirect(
+	    	    request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	    	);
+	    	return;
+	    
 	} else if("extendApprove".equals(act)){
 		String rentalNoStr = request.getParameter("rental_no");
 

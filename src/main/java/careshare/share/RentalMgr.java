@@ -48,7 +48,7 @@ public class RentalMgr {
 	            bean.setPeriodDays(rs.getInt("period_days"));
 	            bean.setDueDate(rs.getString("due_date"));
 	            bean.setVisitDatetime(rs.getString("visit_datetime"));
-	            bean.setUserName(rs.getString("user_name"));
+	            bean.setUserName(rs.getString("user_name")); 
 	            bean.setUserRelation(rs.getString("user_relation"));
 	            bean.setUserPhone(rs.getString("user_phone"));
 	            
