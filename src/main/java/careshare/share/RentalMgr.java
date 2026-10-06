@@ -218,7 +218,7 @@ public class RentalMgr {
 		
 		try {
 			con = pool.getConnection();
-			sql = "update rental set status = 'REJECTED', reject_reason = ? where rental_no = ?";
+			sql = "update rental set status = 'REJECTED', reject_reason = ? where rental_no = ? and status = 'REQUESTED'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, reason);
 			pstmt.setInt(2, rentalNo);

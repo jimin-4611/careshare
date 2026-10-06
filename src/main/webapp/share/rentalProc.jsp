@@ -79,7 +79,36 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 	
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.approveRental(rentalNo, itemNo);
+	        ProductMgr pmgr = new ProductMgr();
+
+	        RentalBean rental = rmgr.getRental(rentalNo);
+
+	        /* 승인 대기 중인 신청인지 확인 */
+	        if (rental != null && "REQUESTED".equals(rental.getStatus())) {
+	            ProductBean product = pmgr.getProduct(rental.getProductNo());
+
+	            if (product != null) {
+	                /* 대여 승인 */
+	                rmgr.approveRental(rentalNo, itemNo);
+
+	                /* 실제 승인 여부 다시 확인 */
+	                RentalBean approvedRental = rmgr.getRental(rentalNo);
+
+	                if (approvedRental != null && "APPROVED".equals(approvedRental.getStatus())) {
+	                    /* 이용자에게 승인 알림 */
+	                    AlarmBean alarm = new AlarmBean();
+	                    alarm.setMemberId(rental.getMemberId());
+	                    alarm.setAlarmKind("RENTAL");
+	                    alarm.setContent(
+	                        "'" + product.getItemName()
+	                        + "' 대여 신청이 승인되었습니다."
+	                    );
+	                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+	                    new AlarmMgr().insertAlarm(alarm);
+	                }
+	            }
+	        }
 	
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
@@ -98,7 +127,37 @@
 	        int rentalNo = Integer.parseInt(rentalNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.rejectRental(rentalNo, reason.trim());
+	        ProductMgr pmgr = new ProductMgr();
+
+	        RentalBean rental = rmgr.getRental(rentalNo);
+
+	        /* 승인 대기 중인 신청인지 확인 */
+	        if (rental != null && "REQUESTED".equals(rental.getStatus())) {
+	            ProductBean product = pmgr.getProduct(rental.getProductNo());
+
+	            if (product != null) {
+	                /* 대여 신청 거절 */
+	                rmgr.rejectRental(rentalNo, reason.trim());
+
+	                /* 실제 거절 여부 다시 확인 */
+	                RentalBean rejectedRental = rmgr.getRental(rentalNo);
+
+	                if (rejectedRental != null && "REJECTED".equals(rejectedRental.getStatus())) {
+	                    /* 이용자에게 거절 알림 */
+	                    AlarmBean alarm = new AlarmBean();
+	                    alarm.setMemberId(rental.getMemberId());
+	                    alarm.setAlarmKind("RENTAL");
+	                    alarm.setContent(
+	                        "'" + product.getItemName()
+	                        + "' 대여 신청이 거절되었습니다. "
+	                        + "(사유: " + reason.trim() + ")"
+	                    );
+	                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+	                    new AlarmMgr().insertAlarm(alarm);
+	                }
+	            }
+	        }
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
