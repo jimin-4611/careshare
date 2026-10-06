@@ -232,7 +232,7 @@ if(selProductNo != 0){
     	<thead>
 	        <tr>
 	          <th style="width: 100px">제품</th>
-	          <th style="width: 100px">분류</th>
+	          <th style="width: 120px">분류</th>
 	          <th style="width: 200px">모델 · 규격</th>
 	          <th style="width: 100px">월 대여료</th>
 	          <th style="width: 100px">급여</th>
