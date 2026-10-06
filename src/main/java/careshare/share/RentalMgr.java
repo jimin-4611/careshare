@@ -67,6 +67,11 @@ public class RentalMgr {
 	            bean.setCheckResult(rs.getString("check_result"));
 	            bean.setCheckMemo(rs.getString("check_memo"));
 	            bean.setRegDate(rs.getString("reg_date"));
+	            
+	            /* 대여 연장 */
+	            bean.setExtDays(rs.getInt("ext_days"));
+	            bean.setExtStatus(rs.getString("ext_status"));
+	            bean.setExtRejectReason(rs.getString("ext_reject_reason"));
 
 	            vlist.add(bean);
 	        }
@@ -126,6 +131,11 @@ public class RentalMgr {
 	            bean.setCheckResult(rs.getString("check_result"));
 	            bean.setCheckMemo(rs.getString("check_memo"));
 	            bean.setRegDate(rs.getString("reg_date"));
+	            
+	            /* 대여 연장 */
+	            bean.setExtDays(rs.getInt("ext_days"));
+	            bean.setExtStatus(rs.getString("ext_status"));
+	            bean.setExtRejectReason(rs.getString("ext_reject_reason"));
 	        }
 
 		} catch (Exception e) {
@@ -342,6 +352,11 @@ public class RentalMgr {
 	            bean.setCheckMemo(rs.getString("check_memo"));
 	            bean.setRegDate(rs.getString("reg_date"));
 	            bean.setItemName(rs.getString("item_name"));
+	            
+	            /* 대여 연장 */
+	            bean.setExtDays(rs.getInt("ext_days"));
+	            bean.setExtStatus(rs.getString("ext_status"));
+	            bean.setExtRejectReason(rs.getString("ext_reject_reason"));
 
 	            vlist.add(bean);
 	        }
@@ -774,6 +789,112 @@ public class RentalMgr {
 			pstmt.setInt(1, rentalNo);
 			pstmt.setString(2, memberId);
 
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+	
+	/**
+	 * 이용자가 대여 중인 건에 대해 연장을 신청한다.
+	 * 본인의 RENTED 상태 대여만 신청할 수 있으며
+	 * 연장 대기 중이거나 제품의 최대 대여 기간을 초과하면 처리하지 않는다.
+	 */
+	public void requestExtension(int rentalNo, String memberId, int extDays) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update rental r "
+					+ "join product p on r.product_no = p.product_no "
+					+ "set r.ext_days = ?, "
+					+ "r.ext_status = 'REQUESTED', "
+					+ "r.ext_reject_reason = null "
+					+ "where r.rental_no = ? "
+					+ "and r.member_id = ? "
+					+ "and r.status = 'RENTED' "
+					+ "and (r.ext_status is null or r.ext_status <> 'REQUESTED') "
+					+ "and r.period_days + ? <= p.max_days";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, extDays);
+			pstmt.setInt(2, rentalNo);
+			pstmt.setString(3, memberId);
+			pstmt.setInt(4, extDays);
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+	
+	/**
+	 * 기관이 대여 연장 신청을 승인한다.
+	 * 해당 기관의 연장 대기 중인 대여 건만 승인하며
+	 * 반납 예정일과 전체 대여 기간에 신청 일수를 더한다.
+	 */
+	public void approveExtension(int rentalNo, int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update rental r "
+					+ "join product p on r.product_no = p.product_no "
+					+ "set r.due_date = date_add(r.due_date, interval r.ext_days day), "
+					+ "r.period_days = r.period_days + r.ext_days, "
+					+ "r.ext_status = 'APPROVED', "
+					+ "r.ext_reject_reason = null "
+					+ "where r.rental_no = ? "
+					+ "and p.agency_no = ? "
+					+ "and r.status = 'RENTED' "
+					+ "and r.ext_status = 'REQUESTED' "
+					+ "and r.ext_days is not null "
+					+ "and r.ext_days > 0 "
+					+ "and r.period_days + r.ext_days <= p.max_days";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, rentalNo);
+			pstmt.setInt(2, agencyNo);
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+	
+	/**
+	 * 기관이 대여 연장 신청을 거절한다.
+	 * 해당 기관의 연장 대기 중인 대여 건만 거절하며
+	 * 거절 사유를 저장한다.
+	 */
+	public void rejectExtension(int rentalNo, int agencyNo, String reason) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update rental r "
+					+ "join product p on r.product_no = p.product_no "
+					+ "set r.ext_status = 'REJECTED', "
+					+ "r.ext_reject_reason = ? "
+					+ "where r.rental_no = ? "
+					+ "and p.agency_no = ? "
+					+ "and r.status = 'RENTED' "
+					+ "and r.ext_status = 'REQUESTED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, reason);
+			pstmt.setInt(2, rentalNo);
+			pstmt.setInt(3, agencyNo);
 			pstmt.executeUpdate();
 
 		} catch (Exception e) {

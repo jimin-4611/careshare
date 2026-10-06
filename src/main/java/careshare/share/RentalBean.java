@@ -28,6 +28,11 @@ public class RentalBean {
 	private String checkMemo;		// 점검 비고
 	private String regDate;		// 신청 일시
 	
+	/* 대여 연장 */
+	private int extDays; 			// 연장 신청 일수
+	private String extStatus; 	// REQUESTED / APPROVED / REJECTED
+	private String extRejectReason;	// 연장 거절 사유
+	
 	//(10월 2일 추가)
 	private String getType;      // 수령 방식 VISIT / DELIVERY
 	private String recvName;     // 배송 수령인 이름
@@ -104,4 +109,12 @@ public class RentalBean {
 	public void setRecvPhone(String recvPhone) {this.recvPhone = recvPhone;}
 	public String getRecvAddr() {return recvAddr;}
 	public void setRecvAddr(String recvAddr) {this.recvAddr = recvAddr;}
+	
+	/* 대여 연장 */
+	public int getExtDays() {return extDays;}
+	public void setExtDays(int extDays) {this.extDays = extDays;}
+	public String getExtStatus() {return extStatus;}
+	public void setExtStatus(String extStatus) {this.extStatus = extStatus;}
+	public String getExtRejectReason() {return extRejectReason;}
+	public void setExtRejectReason(String extRejectReason) {this.extRejectReason = extRejectReason;}
 }
