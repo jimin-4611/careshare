@@ -88,6 +88,7 @@
 	    displayName = displayName.substring(0, 1) + "○○";
 	}
 %>
+<% PageText pageTxt = new PageText("care/caregiverprofile", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -131,8 +132,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>돌보미 프로필</b></div>
-    <h1>돌보미 프로필</h1>
-    <p>매칭이 확정되기 전에는 실명과 연락처가 공개되지 않습니다.</p>
+    <h1><%= pageTxt.text("care.caregiverprofile.head.title") %></h1>
+    <p><%= pageTxt.text("care.caregiverprofile.head.desc") %></p>
   </div>
 </section>
 
@@ -188,7 +189,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
 <!-- 2. 돌봄 가능 조건 -->
     <div class="blk">
-      <h2>모집 공고서</h2>
+      <h2><%= pageTxt.text("care.caregiverprofile.cond.title") %></h2>
       <dl class="dl">
         <dt>돌볼 수 있는 대상</dt>
         <dd class="chips">
@@ -240,12 +241,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <!-- 3. 돌봄 경험 (EXP) -->
     <div class="blk">
-      <h2>돌봄 경험</h2>
+      <h2><%= pageTxt.text("care.caregiverprofile.exp.title") %></h2>
       <p style="font-size:13px;color:var(--sub);margin-bottom:10px">
-        본인이 등록한 것과 매칭이 완료될 때마다 자동으로 쌓인 것이 함께 표시됩니다.</p>
+        <%= pageTxt.text("care.caregiverprofile.exp.desc") %></p>
       <div class="chips">
         <% if (expList.size() == 0) { %>
-          <span style="font-size:13px;color:#9ba7a4">등록된 경험 태그가 없습니다.</span>
+          <span style="font-size:13px;color:#9ba7a4"><%= pageTxt.text("care.caregiverprofile.exp.none") %></span>
         <% } else {
              for (CaregiverOptionBean opt : expList) {
                boolean hasCount = opt.getExpCount() > 0;
@@ -263,12 +264,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <!-- 자격과 경력 -->
     <div class="blk">
-      <h2>자격과 경력</h2>
+      <h2><%= pageTxt.text("care.caregiverprofile.cert.title") %></h2>
       <dl class="dl">
         <dt>보유 자격</dt>
         <dd class="chips">
           <% if (certList.size() == 0) { %>
-            <span style="font-size:13px;color:#9ba7a4">보유 자격 없음</span>
+            <span style="font-size:13px;color:#9ba7a4"><%= pageTxt.text("care.caregiverprofile.cert.none") %></span>
           <% } else {
                for (CaregiverOptionBean opt : certList) {
                  String cv = opt.getCodeValue();
@@ -283,24 +284,24 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         <dt>돌봄 경력</dt>
         <dd><%= c.getCareerYear() > 0 ? c.getCareerYear() + "년" : "신규" %></dd>
         <dt>주요 경력</dt>
-        <dd><%= (c.getCareerText() != null && !"".equals(c.getCareerText())) ? h(c.getCareerText()) : "기재된 경력 사항이 없습니다." %></dd>
+        <dd><%= (c.getCareerText() != null && !"".equals(c.getCareerText())) ? h(c.getCareerText()) : pageTxt.text("care.caregiverprofile.career.none") %></dd>
       </dl>
-      <p class="hide-note">자격증 사본은 관리자만 확인할 수 있습니다.</p>
+      <p class="hide-note"><%= pageTxt.text("care.caregiverprofile.cert.note") %></p>
     </div>
 
     <!-- 자기소개 -->
     <div class="blk">
-      <h2>자기소개</h2>
+      <h2><%= pageTxt.text("care.caregiverprofile.intro.title") %></h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0;white-space:pre-line">
-        <%= (c.getIntro() != null && !"".equals(c.getIntro())) ? h(c.getIntro()) : "등록된 자기소개가 없습니다." %>
+        <%= (c.getIntro() != null && !"".equals(c.getIntro())) ? h(c.getIntro()) : pageTxt.text("care.caregiverprofile.intro.none") %>
       </p>
     </div>
 
     <!-- 4. 돌보미 후기 (reviews) -->
     <div class="blk">
-      <h2>돌보미 후기 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%= reviews.size() %></span></h2>
+      <h2><%= pageTxt.text("care.caregiverprofile.review.title") %> <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%= reviews.size() %></span></h2>
       <% if (reviews.size() == 0) { %>
-        <p style="font-size:14px;color:#9ba7a4;margin:16px 0">아직 등록된 돌봄 후기가 없습니다.</p>
+        <p style="font-size:14px;color:#9ba7a4;margin:16px 0"><%= pageTxt.text("care.caregiverprofile.review.none") %></p>
       <% } else {
            for (CareRequestBean r : reviews) {
              int starCount = r.getRating();
@@ -336,13 +337,13 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <!-- 추천 이유: request_no가 넘어왔고 추천 사유가 있을 때만 노출 -->
     <% if (recReason != null && !"".equals(recReason)) { %>
     <div class="why">
-      <b>이 돌보미를 추천한 이유</b>
+      <b><%= pageTxt.text("care.caregiverprofile.why.title") %></b>
       <%= h(recReason) %>
     </div>
     <% } %>
 
     <div class="act-card">
-      <h3>연락하기</h3>
+      <h3><%= pageTxt.text("care.caregiverprofile.act.title") %></h3>
 <% if (canAsk && myReqs.size() > 0) { %>
       <form method="post" action="<%=request.getContextPath()%>/care/chatStart.jsp">
         <input type="hidden" name="id" value="<%=h(cgvId)%>">
@@ -359,28 +360,27 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       </form>
 <% } else if (canAsk) { %>
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 쓰고 문의하기</a>
-      <p class="hide-note">문의는 모집 중인 요청서가 있어야 시작할 수 있습니다.</p>
+      <p class="hide-note"><%= pageTxt.text("care.caregiverprofile.act.noreq") %></p>
 <% } else if (myId == null) { %>
       <%-- 로그인한 뒤 이 프로필로 돌아온다 (MEM-04) --%>
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp?url=<%=URLEncoder.encode("/care/caregiverProfile.jsp?id=" + cgvId + ((reqNo != null && reqNo.matches("[0-9]+")) ? "&request_no=" + reqNo : ""), "UTF-8")%>">로그인하고 문의하기</a>
 <% } else if (self) { %>
-      <p class="hide-note" style="margin-top:0">내 공개 프로필입니다. 보호자에게는 이렇게 보입니다.</p>
+      <p class="hide-note" style="margin-top:0"><%= pageTxt.text("care.caregiverprofile.act.self") %></p>
 <% } else if (!"APPROVED".equals(c.getApproveStatus()) || !"Y".equals(c.getActiveYn())) { %>
-      <p class="hide-note" style="margin-top:0">지금은 문의를 받을 수 없는 돌보미입니다.</p>
+      <p class="hide-note" style="margin-top:0"><%= pageTxt.text("care.caregiverprofile.act.closed") %></p>
 <% } %>
 <% if (canAsk && job != null) { %>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/requestSend.jsp?id=<%=h(cgvId)%>">돌봄 요청 보내기</a>
 <% } %>
       <p class="hide-note">
-        매칭이 확정되면 실명, 연락처, 상세 주소가 서로에게 공개됩니다.<br>
-        같은 요청서에서 동시에 문의할 수 있는 돌보미는 최대 5명입니다.
+        <%= pageTxt.text("care.caregiverprofile.act.note") %>
       </p>
     </div>
 
     <!-- 현재 구직 공고: OPEN 상태인 공고가 있을 때 노출 -->
     <% if (job != null) { %>
     <div class="act-card">
-      <h3>현재 구직 공고</h3>
+      <h3><%= pageTxt.text("care.caregiverprofile.job.title") %></h3>
       <dl class="dl" style="grid-template-columns:76px 1fr;font-size:13px">
         <dt>가능 기간</dt>
         <dd><%= job.getStartDate() %> ~ <%= job.getEndDate() %></dd>
