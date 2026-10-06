@@ -30,3 +30,25 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 SELECT count(*) AS 문구수
 FROM site_text
 WHERE page_key = 'share/rentalform';
+
+
+-- ==========================================
+-- share/agencyDetail.jsp
+-- page_key: share/agencydetail
+-- ==========================================
+INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`) VALUES
+('share.agencydetail.head.title',   'share/agencydetail', '화면 제목',       '기관 상세', 'N', 1),
+('share.agencydetail.head.desc',    'share/agencydetail', '화면 설명',       '이 기관이 빌려드리는 물품과 이용 방법을 확인하세요.', 'N', 2),
+('share.agencydetail.guide.title',  'share/agencydetail', '이용 안내 제목', '이용 안내', 'N', 3),
+('share.agencydetail.guide.method', 'share/agencydetail', '대여 방법 안내', '신청 후 기관에서 승인하면 기관을 방문해 받아갑니다', 'N', 4),
+('share.agencydetail.guide.period', 'share/agencydetail', '대여 기간 안내', '기본 1개월, 최대 6개월까지 연장할 수 있습니다', 'N', 5),
+('share.agencydetail.guide.deposit','share/agencydetail', '보증금 안내',     '품목에 따라 다릅니다. 반납하시면 돌려드립니다', 'N', 6),
+('share.agencydetail.guide.delivery','share/agencydetail','배송 안내',       '해운대구, 수영구 안에서는 배송해 드립니다 (실비)', 'N', 7),
+('share.agencydetail.guide.overdue','share/agencydetail', '연체 안내',       '반납일이 지나면 알림이 가고, 계속 늦어지면 이용이 제한됩니다', 'N', 8),
+('share.agencydetail.intro.title',   'share/agencydetail', '기관 소개 제목', '기관 소개', 'N', 9),
+('share.agencydetail.products.title','share/agencydetail','물품 목록 제목', '빌릴 수 있는 물품', 'N', 10),
+('share.agencydetail.products.empty','share/agencydetail','물품 없음 안내', '등록된 물품이 없습니다.', 'N', 11),
+('share.agencydetail.qna.title',     'share/agencydetail', '질문과 답변 제목','질문과 답변', 'N', 12),
+('share.agencydetail.qna.empty',     'share/agencydetail', '질문 없음 안내', '아직 등록된 질문이 없습니다.', 'N', 13),
+('share.agencydetail.review.title',  'share/agencydetail', '이용 후기 제목', '이용 후기', 'N', 14),
+('share.agencydetail.review.empty',  'share/agencydetail', '후기 없음 안내', '아직 등록된 후기가 없습니다.', 'N', 15);
