@@ -170,7 +170,8 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
 </section>
 
 <main>
-  <form class="form-col" id="requestForm" method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp">
+  <%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (10월 6일 수정) --%>
+  <form class="form-col" id="requestForm" method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp" novalidate>
 
     <!-- 1. 돌봄 대상 -->
     <div class="card">
@@ -326,7 +327,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
       <div class="field">
         <label class="title">시간당 희망 금액</label>
         <div class="amount-row">
-          <input class="text-input" id="amountInput" name="pay" type="number" min="0" max="1000000" step="500" placeholder="예: 12000">
+          <input class="text-input" id="amountInput" name="pay" type="number" min="0" max="1000000" step="10" placeholder="예: 12000">
           <span class="amount-unit">원 / 시간</span>
         </div>
         <div style="margin-top:10px" class="agree-check">
@@ -741,12 +742,19 @@ function syncHidden(){
   document.getElementById('hOffer').value    = offerOn ? 'Y' : 'N';
 }
 
-/* 돌봄 형태가 하루면 종료일은 받지 않는다 */
+/* 돌봄 형태가 하루면 종료일과 요일은 받지 않는다.
+   하루 돌봄의 요일은 저장할 때 시작일의 요일로 정해진다 (requestProc, 10월 6일 수정) */
 function syncEndDate(){
   const f = document.getElementById('endDate').closest('.field');
   const one = (state.careType === '하루');
   f.style.visibility = one ? 'hidden' : 'visible';
   if(one) document.getElementById('endDate').value = '';
+  document.getElementById('dayGroup').closest('.field').style.display = one ? 'none' : '';
+  if(one && state.days.size){
+    state.days.clear();
+    [...document.getElementById('dayGroup').children].forEach(c=>c.classList.remove('selected'));
+    syncHidden();
+  }
 }
 
 /* 목록에서 상황 태그 직접 고르기 (MAT-02)
@@ -791,6 +799,7 @@ document.getElementById('requestForm').addEventListener('submit', e=>{
   if(!state.gu)                              miss.push('구');
   if(!state.careType)                        miss.push('돌봄 형태');
   if(!document.getElementById('startDate').value) miss.push('시작일');
+  if(state.careType && state.careType !== '하루' && state.days.size === 0) miss.push('요일');
   if(!startSel.value || !endSel.value)       miss.push('돌봄 시각');
   if(!situationText.value.trim())            miss.push('상황 설명');
   if(miss.length){
@@ -802,7 +811,13 @@ document.getElementById('requestForm').addEventListener('submit', e=>{
   const sd = document.getElementById('startDate').value, ed = document.getElementById('endDate').value;
   const today = new Date().toISOString().slice(0, 10);
   let bad = null;
-  if(startSel.value === endSel.value)  bad = '시작 시각과 종료 시각이 같아요. 끝나는 시각을 다시 골라 주세요';
+  /* 희망 금액 — 10원 단위, 0 ~ 1,000,000원 (지민 님과 정한 기준, 10월 6일) */
+  const amt = document.getElementById('amountInput');
+  const pay = amt.disabled || amt.value === '' ? 0 : Number(amt.value);
+  /* 24시간 돌봄은 받지 않는다. 시작과 종료가 같으면 24시간이므로 막는다 (최대 23시간 30분) */
+  if(startSel.value === endSel.value)  bad = '시작 시각과 종료 시각이 같아요. 돌봄은 최대 23시간 30분까지예요';
+  else if(!Number.isInteger(pay) || pay < 0 || pay > 1000000) bad = '희망 금액은 0원부터 1,000,000원까지 적어 주세요';
+  else if(pay % 10 !== 0)              bad = '희망 금액은 10원 단위로 적어 주세요';
   else if(sd < today)                  bad = '시작일이 지났어요. 오늘이나 그 뒤 날짜로 골라 주세요';
   else if(ed && ed < sd)               bad = '종료일이 시작일보다 앞이에요';
   if(bad){ e.preventDefault(); toast(bad, true); }

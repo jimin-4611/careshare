@@ -166,9 +166,12 @@ else if (sDate.isBefore(java.time.LocalDate.now())) err = "시작일이 지났�
 else if (bean.getEndDate() != null && eDate == null) err = "종료일을 다시 골라 주세요.";
 else if (eDate != null && eDate.isBefore(sDate))     err = "종료일이 시작일보다 앞입니다.";
 else if (!nz(bean.getDayBit()).matches("[01]{7}"))   err = "요일을 다시 골라 주세요.";
+/* 하루 돌봄이 아니면 요일을 하나 이상 골라야 한다. 요일이 없으면 추천의 일정 점수를 매길 수 없다 (10월 6일 추가) */
+else if (!"ONEDAY".equals(bean.getCareType()) && bean.getDayBit().indexOf('1') < 0) err = "요일을 하나 이상 골라 주세요.";
 else if (!isHalfHour(bean.getStartTime()) || !isHalfHour(bean.getEndTime())) err = "돌봄 시각을 골라 주세요.";
-else if (bean.getStartTime().equals(bean.getEndTime())) err = "시작 시각과 종료 시각이 같습니다. 끝나는 시각을 다시 골라 주세요.";
+else if (bean.getStartTime().equals(bean.getEndTime())) err = "시작 시각과 종료 시각이 같습니다. 돌봄은 최대 23시간 30분까지입니다.";
 else if (bean.getPay() < 0 || bean.getPay() > 1000000) err = "희망 금액은 0원부터 1,000,000원까지 적을 수 있습니다.";
+else if (bean.getPay() % 10 != 0)              err = "희망 금액은 10원 단위로 적어 주세요.";
 else if (!oneOf(nz(bean.getPrefGender()), new String[]{ "", "M", "F" })) err = "선호 성별을 다시 골라 주세요.";
 else if (!fits(bean.getPrefCert(), 30))        err = "자격 우대를 다시 골라 주세요.";
 else if (!fits(bean.getEtcCondition(), 200))   err = "기타 조건은 200자까지 적을 수 있습니다.";
@@ -180,6 +183,14 @@ if (err == null && helps != null) {
 }
 if (err == null && tags != null) {
 	for (int i = 0; i < tags.length; i++) if (!fits(tags[i], 10)) err = "상황 태그를 다시 골라 주세요.";
+}
+
+/* 하루 돌봄은 그날의 요일만 켜 둔다. 화면에서 요일을 고르지 않으므로 시작일로 정한다 (10월 6일 추가)
+   추천(RecommendMgr)도 하루 돌봄은 시작일의 요일로 계산한다 */
+if (err == null && "ONEDAY".equals(bean.getCareType())) {
+	StringBuffer oneDay = new StringBuffer("0000000");
+	oneDay.setCharAt(sDate.getDayOfWeek().getValue() - 1, '1');      // 월=0 … 일=6
+	bean.setDayBit(oneDay.toString());
 }
 
 /* 새로 넣는 경우 — 저장이 실패하면 번호가 0 으로 남는다. 그대로 진행하지 않는다 */

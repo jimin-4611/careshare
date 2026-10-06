@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Time;
+import java.sql.Date;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
@@ -64,7 +65,8 @@ public class RecommendMgr {
 			pstmt.close();
 
 			/* 1. 요청서를 읽는다 */
-			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender "
+			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender, "
+			    + "       care_type, start_date "
 			    + "from care_request where request_no=?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
@@ -78,8 +80,15 @@ public class RecommendMgr {
 			Time   rStart  = rs.getTime("start_time");
 			Time   rEnd    = rs.getTime("end_time");
 			String rPrefG  = rs.getString("pref_gender");   /* 선호 성별. 안 골랐으면 null */
+			String rType   = rs.getString("care_type");
+			Date   rSDate  = rs.getDate("start_date");
 			rs.close();
 			pstmt.close();
+
+			/* 하루 돌봄은 그날 하루뿐이다. 요일은 시작일의 요일로 본다 (10월 6일 수정).
+			   전에는 요일을 고르지 않으면 0000000 이 되어 요일 비율이 1.0 으로 계산됐고,
+			   그날 일할 수 없는 돌보미도 일정 기준을 통과했다 */
+			if ("ONEDAY".equals(rType) && rSDate != null) rDay = dayBitOf(rSDate);
 
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
@@ -209,8 +218,21 @@ public class RecommendMgr {
 	/* ─────────────────────────────────────────────────────────────
 	   요일 겹침 비율 — day_bit 는 월화수목금토일 순서의 7자리 문자열
 	   ───────────────────────────────────────────────────────────── */
+	/* 날짜 하루의 요일을 7자리 비트로 — 월요일이 맨 앞이다 (10월 6일 추가)
+	   예 : 2026-10-26(월) → 1000000 */
+	private String dayBitOf(Date d) {
+		int idx = d.toLocalDate().getDayOfWeek().getValue() - 1;     // 월=0 … 일=6
+		StringBuffer sb = new StringBuffer("0000000");
+		sb.setCharAt(idx, '1');
+		return sb.toString();
+	}
+
+	/* 요일 겹침 비율 — 요청 요일 중 돌보미가 되는 요일의 비율.
+	   요청 요일이 하나도 없으면(예전에 저장된 정기·기타 요청서) 요일 조건이 없는 것으로 보고 1.0.
+	   하루 돌봄은 위에서 시작일의 요일로 바꿔 두므로 여기에 0000000 으로 오지 않는다.
+	   일곱 자리가 아니면 계산할 수 없으므로 0 (전에는 여기서 오류가 나 추천이 통째로 비었다) */
 	private double dayOverlap(String rDay, String cDay) {
-		if (rDay == null || cDay == null) return 0;
+		if (rDay == null || cDay == null || rDay.length() < 7 || cDay.length() < 7) return 0;
 		int need = 0, both = 0;
 		for (int i = 0; i < 7; i++) {
 			if (rDay.charAt(i) == '1') {
