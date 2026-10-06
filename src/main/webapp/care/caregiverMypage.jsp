@@ -88,6 +88,7 @@ String nm = (mem == null || mem.getName() == null || mem.getName().length() == 0
 String regionTx = "";
 for (int i = 0; i < rgList.size(); i++) regionTx += (i > 0 ? ", " : "") + rgList.get(i).getCodeValue();
 %>
+<% PageText pageTxt = new PageText("care/caregivermypage", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -132,7 +133,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 </style>
 
 <section class="page-head">
-  <div class="page-head-inner"><h1>돌보미 마이페이지</h1><p>내 프로필과 매칭 현황을 한 곳에서 봅니다.</p></div>
+  <div class="page-head-inner"><h1><%= pageTxt.text("care.caregivermypage.head.title") %></h1><p><%= pageTxt.text("care.caregivermypage.head.desc") %></p></div>
 </section>
 
 <main>
@@ -158,7 +159,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/member/caregiverJoin.jsp<%= "REJECTED".equals(appr) ? "" : "?mode=edit" %>"><%= "REJECTED".equals(appr) ? "내용 고쳐 다시 내기" : "프로필 고치기" %></a>
     </div>
     <div class="stat">
-      <h3>내 기록</h3>
+      <h3><%= pageTxt.text("care.caregivermypage.record.title") %></h3>
       <div class="s"><span>평균 평점</span><b class="star">★ <%= String.format("%.1f", me.getAvgRating()) %></b></div>
       <div class="s"><span>받은 후기</span><b><%=me.getReviewCount()%></b></div>
       <div class="s"><span>매칭 완료</span><b><%=me.getMatchDoneCount()%></b></div>
@@ -170,19 +171,19 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
   <div class="body">
 <% if ("PENDING".equals(appr)) { %>
-    <div class="notice-line">관리자가 등록 내용을 확인하고 있습니다. 승인되면 알림으로 알려 드리며, 그 전에는 추천과 검색에 나오지 않습니다.</div>
+    <div class="notice-line"><%= pageTxt.text("care.caregivermypage.state.pending") %></div>
 <% } else if ("REJECTED".equals(appr)) { %>
     <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)">
-      등록이 반려되었습니다.<%= (me.getRejectReason() == null || "".equals(me.getRejectReason())) ? "" : " 사유 : " + h(me.getRejectReason()) %> 내용을 고쳐 다시 내 주세요.
+      <%= pageTxt.text("care.caregivermypage.state.rejected") %><%= (me.getRejectReason() == null || "".equals(me.getRejectReason())) ? "" : " 사유 : " + h(me.getRejectReason()) %> <%= pageTxt.text("care.caregivermypage.state.rejectfix") %>
     </div>
 <% } else { %>
 <%   if ("pclose".equals(msg)) { %>
     <div class="notice-line">공고를 마감했습니다.</div>
 <%   } %>
 <%   if ("Y".equals(me.getActiveYn())) { %>
-    <div class="notice-line">활동 상태 입니다. 조건에 맞는 요청서의 추천에 공고가 노출됩니다.</div>
+    <div class="notice-line"><%= pageTxt.text("care.caregivermypage.state.active") %></div>
 <%   } else { %>
-    <div class="notice-line" style="color:var(--danger)">쉬어가기 상태입니다. 다시 활동하기 전까지 추천과 검색에 공고가 나오지 않습니다.</div>
+    <div class="notice-line" style="color:var(--danger)"><%= pageTxt.text("care.caregivermypage.state.rest") %></div>
 <%   } %>
 <% } %>
 
@@ -195,7 +196,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
        if (askPost != null) {
 %>
     <div class="notice-line" style="justify-content:space-between">
-      <span>매칭이 확정된 건이 있습니다. 모집 중인 구직 공고도 마감할까요?</span>
+      <span><%= pageTxt.text("care.caregivermypage.askclose") %></span>
       <span style="display:flex;gap:8px;align-items:center">
         <form method="post" action="<%=request.getContextPath()%>/care/jobProc.jsp" style="margin:0">
           <input type="hidden" name="act" value="close">
@@ -222,7 +223,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/jobPost.jsp?from=my">구직 공고 올리기</a>
     </div>
 <%   if (posts.size() == 0) { %>
-    <div class="empty"><p>올린 공고가 없습니다</p><span>공고를 올리시면 보호자가 조건을 보고 먼저 요청을 보낼 수 있습니다.</span></div>
+    <div class="empty"><p><%= pageTxt.text("care.caregivermypage.post.empty.title") %></p><span><%= pageTxt.text("care.caregivermypage.post.empty.desc") %></span></div>
 <%   }
      for (JobPostBean p : posts) {
        String ctype = "ONEDAY".equals(p.getCareType()) ? "하루" : "REGULAR".equals(p.getCareType()) ? "정기"
@@ -248,7 +249,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
 <% } else if ("review".equals(tab)) { %>
 <%   if (reviews.size() == 0) { %>
-    <div class="empty"><p>아직 받은 후기가 없습니다</p><span>돌봄이 끝나고 보호자가 후기를 남기면 여기에 나옵니다.</span></div>
+    <div class="empty"><p><%= pageTxt.text("care.caregivermypage.review.empty.title") %></p><span><%= pageTxt.text("care.caregivermypage.review.empty.desc") %></span></div>
 <%   } else { %>
     <div class="card-box">
 <%     for (CareRequestBean r : reviews) {
@@ -267,8 +268,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <% } else { %>
 <%   if (links.size() == 0) { %>
     <div class="empty">
-      <p><%= "link".equals(tab) ? "진행 중인 매칭이 없습니다" : "wait".equals(tab) ? "주고받은 문의·제안이 없습니다" : "완료된 돌봄이 없습니다" %></p>
-      <span><%= "link".equals(tab) ? "보호자가 제안을 수락하면 여기에 나옵니다." : "wait".equals(tab) ? "열린 요청서에서 먼저 제안해 보세요." : "돌봄이 끝나면 여기에 기록됩니다." %></span>
+      <p><%= "link".equals(tab) ? pageTxt.text("care.caregivermypage.link.empty.title") : "wait".equals(tab) ? pageTxt.text("care.caregivermypage.wait.empty.title") : pageTxt.text("care.caregivermypage.done.empty.title") %></p>
+      <span><%= "link".equals(tab) ? pageTxt.text("care.caregivermypage.link.empty.desc") : "wait".equals(tab) ? pageTxt.text("care.caregivermypage.wait.empty.desc") : pageTxt.text("care.caregivermypage.done.empty.desc") %></span>
       <% if ("wait".equals(tab) && approved) { %><br><br><a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp">열린 요청서 보기</a><% } %>
     </div>
 <%   }

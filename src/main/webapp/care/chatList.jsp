@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
+<%@ page import="careshare.common.*" %>
 <%!
 	static String h(String v) {
 		if (v == null) return "";
@@ -77,6 +78,7 @@ String today = java.time.LocalDate.now().toString();
 
 String qBase = "role=" + role;
 %>
+<% PageText pageTxt = new PageText("care/chatlist", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -108,8 +110,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">매칭 대화방 &nbsp;›&nbsp; <b><%= "CARE".equals(role) ? "돌보미로서" : "보호자로서" %></b></div>
-    <h1>매칭 대화방</h1>
-    <p>문의와 제안이 오가는 대화를 모아 봅니다. 매칭이 확정되기 전에는 상대의 이름이 가려져 보입니다.</p>
+    <h1><%= pageTxt.text("care.chatlist.head.title") %></h1>
+    <p><%= pageTxt.text("care.chatlist.head.desc") %></p>
   </div>
 </section>
 
@@ -139,8 +141,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px}
 
 <% if (rooms.size() == 0) { %>
   <div class="empty">
-    <p><%= "ended".equals(view) ? "종료된 채팅이 없습니다" : "unread".equals(view) ? "안 읽은 채팅이 없습니다" : "진행 중인 대화가 없습니다" %></p>
-    <span><%= "CARE".equals(role) ? "열린 요청서에서 제안을 보내거나 보호자의 문의를 기다려 보세요." : "돌보미 프로필에서 문의하거나 요청서의 추천 목록을 확인해 보세요." %></span>
+    <p><%= "ended".equals(view) ? pageTxt.text("care.chatlist.empty.ended") : "unread".equals(view) ? pageTxt.text("care.chatlist.empty.unread") : pageTxt.text("care.chatlist.empty.active") %></p>
+    <span><%= "CARE".equals(role) ? pageTxt.text("care.chatlist.empty.desc.care") : pageTxt.text("care.chatlist.empty.desc.guard") %></span>
   </div>
 <% } else { %>
   <div class="rooms">

@@ -75,12 +75,12 @@ else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의) 이상�
 else if ("msg".equals(err))   errMsg = "메시지는 500자까지 적을 수 있습니다.";
 else if ("save".equals(err))  errMsg = (editMode ? "제안을 수정하지 못했습니다." : "제안을 보내지 못했습니다.") + " 잠시 뒤 다시 시도해 주세요.";
 
-String blockMsg = null;
-if      (chk == 1) blockMsg = "이 요청서에는 제안을 보낼 수 없습니다. 모집이 끝났거나 제안 받기를 끈 요청서입니다.";
-else if (chk == 2) blockMsg = "이미 제안했거나 연결이 끝난 요청서입니다. 요청서 하나에 제안은 한 번만 보낼 수 있습니다.";
-else if (chk == 3) blockMsg = "오늘 보낼 수 있는 제안 10건을 모두 보냈습니다. 내일 다시 보내 주세요.";
-else if (chk == 4) blockMsg = "지금은 제안을 보낼 수 없는 상태입니다. 활동 중이 아니거나 신뢰 등급이 제한입니다.";
-else if (chk == 5) blockMsg = "이 요청서는 진행 중인 문의가 가득 찼습니다. 보호자가 정리하면 다시 보낼 수 있습니다.";
+String blockKey = null;                      // 보낼 수 없는 이유의 문구 이름 (문구는 DB 에 있다)
+if      (chk == 1) blockKey = "care.offer.block.closed";
+else if (chk == 2) blockKey = "care.offer.block.done";
+else if (chk == 3) blockKey = "care.offer.block.limit";
+else if (chk == 4) blockKey = "care.offer.block.status";
+else if (chk == 5) blockKey = "care.offer.block.full";
 
 Vector<String> helps = rMgr.getOption(requestNo, "HELP");
 Vector<String> sits  = rMgr.getOption(requestNo, "SITUATION");
@@ -116,6 +116,7 @@ if (editLink != null) {
 }
 String ctx = request.getContextPath();
 %>
+<% PageText pageTxt = new PageText("care/offer", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -135,9 +136,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">매칭 대화방 &nbsp;›&nbsp; <a href="<%=backUrl%>">대화방</a> &nbsp;›&nbsp; <b><%= editMode ? "제안 수정" : "제안 보내기" %></b></div>
-    <h1><%= editMode ? "제안 수정" : "제안 보내기" %></h1>
-    <p><%= editMode ? "수락되기 전까지 보낸 제안을 고칠 수 있습니다. 고치면 보호자에게 알림이 가고, 보호자는 바뀐 내용을 확인한 뒤에 수락합니다."
-                    : "보호자에게 가능한 기간과 금액을 제안합니다. 보호자가 수락하면 매칭이 확정되고, 그때부터 실명과 연락처가 공개됩니다." %></p>
+    <h1><%= editMode ? pageTxt.text("care.offer.head.title.edit") : pageTxt.text("care.offer.head.title") %></h1>
+    <p><%= editMode ? pageTxt.text("care.offer.head.desc.edit") : pageTxt.text("care.offer.head.desc") %></p>
   </div>
 </section>
 
@@ -147,10 +147,10 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <% } %>
 
   <div class="sum">
-    <h2>이런 요청서입니다</h2>
+    <h2><%= pageTxt.text("care.offer.sum.title") %></h2>
     <dl class="dl">
       <dt>돌봄 대상</dt><dd><%=h(tname)%><%= (q.getAgeRange() != null && !"".equals(q.getAgeRange())) ? " (" + h(q.getAgeRange()) + ")" : "" %></dd>
-      <dt>지역</dt><dd><%=h(q.getGu())%><%= (q.getDong() != null && !"".equals(q.getDong())) ? " " + h(q.getDong()) : "" %> <span style="color:#9ba7a4">· 상세 주소는 매칭 확정 뒤에 공개됩니다</span></dd>
+      <dt>지역</dt><dd><%=h(q.getGu())%><%= (q.getDong() != null && !"".equals(q.getDong())) ? " " + h(q.getDong()) : "" %> <span style="color:#9ba7a4">· <%= pageTxt.text("care.offer.sum.addr") %></span></dd>
       <dt>형태·기간</dt><dd><%=h(ctype)%> · <%=q.getStartDate()%><%= (q.getEndDate() != null && !"".equals(q.getEndDate())) ? " ~ " + q.getEndDate() : " 부터" %></dd>
       <dt>요일·시각</dt><dd><%= dsb.length() == 0 ? "요일 협의" : dsb.toString() %> &nbsp;<%=st%> ~ <%=et%></dd>
       <dt>희망 금액</dt><dd><%= q.getPay() > 0 ? "시간당 " + String.format("%,d", q.getPay()) + "원" + ("Y".equals(q.getPayNego()) ? " (협의 가능)" : "") : "협의" %></dd>
@@ -162,10 +162,10 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     </dl>
   </div>
 
-<% if (blockMsg != null) { %>
+<% if (blockKey != null) { %>
   <div class="empty">
-    <p>제안을 보낼 수 없습니다</p>
-    <span><%=blockMsg%></span>
+    <p><%= pageTxt.text("care.offer.block.title") %></p>
+    <span><%= pageTxt.text(blockKey) %></span>
     <br><br>
 <%   if (linkNo > 0) { %>
     <a class="btn btn-primary btn-sm" href="<%=backUrl%>">대화방으로 돌아가기</a>
@@ -182,8 +182,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <input type="hidden" name="mode" value="<%= editMode ? "edit" : "new" %>">
 
   <div class="form-sec">
-    <h2>가능한 기간<span class="req">*</span></h2>
-    <p class="sh">돌봄을 시작하고 끝낼 날을 적어 주세요. 요청서의 기간과 달라도 됩니다. 종료일이 지나야 보호자가 돌봄 완료를 확인하고 후기를 남길 수 있습니다.</p>
+    <h2><%= pageTxt.text("care.offer.term.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("care.offer.term.desc") %></p>
     <div class="row">
       <div class="field"><label>시작일</label><input type="date" name="offer_start" value="<%=dStart%>" min="<%=today%>"></div>
       <div class="field"><label>종료일</label><input type="date" name="offer_end" value="<%=dEnd%>" min="<%=today%>"></div>
@@ -191,14 +191,14 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>시간당 금액<span class="req">*</span></h2>
+    <h2><%= pageTxt.text("care.offer.pay.title") %><span class="req">*</span></h2>
     <div class="field">
       <input type="number" name="offer_pay" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)" value="<%=dPay%>">
     </div>
   </div>
 
   <div class="form-sec">
-    <h2>보호자에게 전할 말</h2>
+    <h2><%= pageTxt.text("care.offer.msg.title") %></h2>
     <div class="field">
       <textarea name="offer_msg" rows="5" maxlength="500" placeholder="어떤 경험이 있는지, 이 요청서의 어떤 점을 도와드릴 수 있는지 적어 주세요."><%=h(dMsg)%></textarea>
     </div>
@@ -206,7 +206,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg"><%= editMode ? "고치면 대화방에 수정 안내가 남고 보호자에게 알림이 갑니다." : "요청서 하나에 제안은 한 번만, 하루에 10건까지 보낼 수 있습니다. 보내면 보호자에게 알림이 갑니다." %></span>
+      <span class="msg"><%= editMode ? pageTxt.text("care.offer.foot.edit") : pageTxt.text("care.offer.foot") %></span>
       <a class="btn btn-ghost" href="<%=backUrl%>">취소</a>
       <button type="submit" class="btn btn-primary"><%= editMode ? "수정하기" : "제안 보내기" %></button>
     </div>

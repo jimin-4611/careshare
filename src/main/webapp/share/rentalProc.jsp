@@ -79,6 +79,7 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 	
 	        RentalMgr rmgr = new RentalMgr();
+	        
 	        RentalBean rental = rmgr.getRental(rentalNo);
             String agencyMemberId = (String)session.getAttribute("idKey");
             AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
@@ -125,49 +126,178 @@
 
 	        RentalMgr rmgr = new RentalMgr();
 	        RentalBean rental = rmgr.getRental(rentalNo);
-            String agencyMemberId = (String)session.getAttribute("idKey");
-            AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
-            if (rental == null || loginAgency == null) {
-                response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
-                return;
-            }
-            ProductBean product = new ProductMgr().getProduct(rental.getProductNo());
-            if (product == null
-                    || loginAgency.getAgencyNo() != product.getAgencyNo()) {
-                response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
-                return;
-            }
-            if (rental != null && "REQUESTED".equals(rental.getStatus())) {
-                rmgr.rejectRental(rentalNo, reason.trim());
+	        String agencyMemberId = (String)session.getAttribute("idKey");
+	        AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
 
-                RentalBean updated = rmgr.getRental(rentalNo);
-                if (updated != null && "REJECTED".equals(updated.getStatus())
-                        && updated.getMemberId() != null && !"".equals(updated.getMemberId())) {
-                    String content = "물품 대여 신청이 거절되었습니다.";
-                    String rejectReason = updated.getRejectReason();
-                    if (rejectReason != null && !"".equals(rejectReason.trim())) {
-                        String prefix = " 사유: ";
-                        int length = 200 - content.length() - prefix.length();
-                        if (rejectReason.trim().length() > length) {
-                            rejectReason = rejectReason.trim().substring(0, length);
-                        } else {
-                            rejectReason = rejectReason.trim();
-                        }
-                        content += prefix + rejectReason;
-                    }
+	        if (rental == null || loginAgency == null) {
+	            response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+	            return;
+	        }
 
-                    AlarmBean alarm = new AlarmBean();
-                    alarm.setMemberId(updated.getMemberId());
-                    alarm.setAlarmKind("RENTAL");
-                    alarm.setContent(content);
-                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
-                    new AlarmMgr().insertAlarm(alarm);
-                }
-            }
+	        ProductBean product = new ProductMgr().getProduct(rental.getProductNo());
 
+	        if (product == null
+	                || loginAgency.getAgencyNo() != product.getAgencyNo()) {
+	            response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+	            return;
+	        }
+
+	        if ("REQUESTED".equals(rental.getStatus())) {
+	            rmgr.rejectRental(rentalNo, reason.trim());
+
+	            RentalBean updated = rmgr.getRental(rentalNo);
+
+	            if (updated != null
+	                    && "REJECTED".equals(updated.getStatus())
+	                    && updated.getMemberId() != null
+	                    && !"".equals(updated.getMemberId())) {
+
+	                String content = "물품 대여 신청이 거절되었습니다.";
+	                String rejectReason = updated.getRejectReason();
+
+	                if (rejectReason != null && !"".equals(rejectReason.trim())) {
+	                    String prefix = " 사유: ";
+	                    int length = 200 - content.length() - prefix.length();
+
+	                    if (rejectReason.trim().length() > length) {
+	                        rejectReason = rejectReason.trim().substring(0, length);
+	                    } else {
+	                        rejectReason = rejectReason.trim();
+	                    }
+
+	                    content += prefix + rejectReason;
+	                }
+
+	                AlarmBean alarm = new AlarmBean();
+	                alarm.setMemberId(updated.getMemberId());
+	                alarm.setAlarmKind("RENTAL");
+	                alarm.setContent(content);
+	                alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+	                new AlarmMgr().insertAlarm(alarm);
+	            }
+	        }
+	        
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
+	    
+	    response.sendRedirect(
+	    	    request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED"
+	    	);
+	    	return;
+	    
+	} else if("extendApprove".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+
+		/* 대여 번호 확인 */
+		if (rentalNoStr == null || rentalNoStr.trim().equals("")) {
+			response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
+			return;
+		}
+
+		try {
+			int rentalNo = Integer.parseInt(rentalNoStr);
+			String agencyMemberId = (String)session.getAttribute("idKey");
+
+			RentalMgr rmgr = new RentalMgr();
+			ProductMgr pmgr = new ProductMgr();
+
+			int agencyNo = pmgr.getAgencyNo(agencyMemberId);
+			RentalBean rental = rmgr.getRental(rentalNo);
+
+			/*
+			 * 연장 대기 중인 대여 건인지 다시 확인한다.
+			 * 실제 기관 소유권과 최대 대여 기간 검사는
+			 * RentalMgr.approveExtension()에서도 다시 수행한다.
+			 */
+			if (rental != null && "RENTED".equals(rental.getStatus()) && "REQUESTED".equals(rental.getExtStatus())) {
+				ProductBean product = pmgr.getProduct(rental.getProductNo());
+
+				/* 현재 로그인한 기관의 대여 건인지 확인 */
+				if (product != null && product.getAgencyNo() == agencyNo && rental.getExtDays() > 0 && rental.getPeriodDays() + rental.getExtDays()
+								<= product.getMaxDays()) {
+
+					/* 연장 승인 */
+					rmgr.approveExtension(rentalNo, agencyNo);
+
+					/* 이용자에게 승인 알림 */
+					AlarmBean alarm = new AlarmBean();
+					alarm.setMemberId(rental.getMemberId());
+					alarm.setAlarmKind("RENTAL");
+					alarm.setContent(
+						"'" + product.getItemName()
+						+ "' 대여 연장 신청이 승인되었습니다. "
+						+ "(연장 " + rental.getExtDays() + "일)"
+					);
+					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+					new AlarmMgr().insertAlarm(alarm);
+				}
+			}
+
+		} catch (NumberFormatException e) {
+			e.printStackTrace();
+		}
+
+		response.sendRedirect(
+			request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+		);
+		return;
+
+	}else if("extendReject".equals(act)){
+		String rentalNoStr = request.getParameter("rental_no");
+		String reason = request.getParameter("reason");
+
+		/* 대여 번호와 연장 거절 사유 확인 */
+		if (rentalNoStr == null || rentalNoStr.trim().equals("") || reason == null || reason.trim().equals("")) {
+			response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
+			return;
+		}
+
+		try {
+			int rentalNo = Integer.parseInt(rentalNoStr);
+			String agencyMemberId = (String)session.getAttribute("idKey");
+
+			RentalMgr rmgr = new RentalMgr();
+			ProductMgr pmgr = new ProductMgr();
+
+			int agencyNo = pmgr.getAgencyNo(agencyMemberId);
+			RentalBean rental = rmgr.getRental(rentalNo);
+
+			/* 연장 대기 중인 건인지 다시 확인 */
+			if (rental != null && "RENTED".equals(rental.getStatus()) && "REQUESTED".equals(rental.getExtStatus())) {
+				ProductBean product = pmgr.getProduct(rental.getProductNo());
+
+				/* 현재 로그인한 기관의 대여 건인지 확인 */
+				if (product != null && product.getAgencyNo() == agencyNo) {
+					
+					/* 연장 거절 */
+					rmgr.rejectExtension(rentalNo, agencyNo, reason.trim());
+
+					/* 이용자에게 거절 알림 */
+					AlarmBean alarm = new AlarmBean();
+					alarm.setMemberId(rental.getMemberId());
+					alarm.setAlarmKind("RENTAL");
+					alarm.setContent(
+						"'" + product.getItemName()
+						+ "' 대여 연장 신청이 거절되었습니다. "
+						+ "(사유: " + reason.trim() + ")"
+					);
+					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+					new AlarmMgr().insertAlarm(alarm);
+				}
+			}
+
+		} catch (NumberFormatException e) {
+			e.printStackTrace();
+		}
+
+		response.sendRedirect(
+			request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+		);
+		return;
 	} else if("receive".equals(act)){
 		String rentalNoStr = request.getParameter("rental_no");
 		String itemNoStr = request.getParameter("item_no");
@@ -191,6 +321,7 @@
 	    
 	    response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED");
 	    return;
+	    
 	}else if("return".equals(act)){
 		String rentalNoStr = request.getParameter("rental_no");
 		String itemNoStr = request.getParameter("item_no");

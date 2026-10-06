@@ -259,6 +259,16 @@ for (RentalBean rbean : rlist) {
 	function closeDelivery() {
 	    document.getElementById("deliveryModal").style.display = "none";
 	}
+	
+	/* 연장 거절 팝업 */
+	function openExtendReject(rentalNo) {
+		document.getElementById("extendRejectRentalNo").value = rentalNo;
+		document.getElementById("extendRejectModal").style.display = "flex";
+	}
+
+	function closeExtendReject() {
+		document.getElementById("extendRejectModal").style.display = "none";
+	}
 </script>
 
 <style>
@@ -427,6 +437,26 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     justify-content:flex-end;
     margin-top:20px;
 }
+
+.rental-actions{
+	display:flex;
+	align-items:center;
+	justify-content:flex-end;
+	gap:18px;
+	white-space:nowrap;
+}
+
+.extend-actions .act2,
+.return-actions{
+	display:flex;
+	align-items:center;
+	gap:8px;
+}
+
+.return-actions .act2{
+	display:inline-flex;
+	margin:0;
+}
 </style>
 
 <section class="page-head">
@@ -462,9 +492,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
           <th style="width:100px">물품</th>
           <th style="width:100px">신청자</th>
           <th style="width:200px">기간</th>
-          <th style="width:90px">수령</th>
-          <th style="width:80px">상태</th>
-          <th style="width:230px">처리</th>
+          <th style="width:120px">수령</th>
+          <th style="width:120px">상태</th>
+          <th style="width:300px">처리</th>
         </tr>
       </thead>
       <tbody>
@@ -612,19 +642,40 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  					방문
 		  			<%} %>
       			</td>
-      			<td><span class="badge b-yellow">대여 중</span></td>
       			<td>
-      				<%if(ibean != null){ %>
-      					<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
-      						<input type="hidden" name="act" value="return">
-      						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
-      						<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
-      						<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
-      						<button type="submit" class="btn btn-primary btn-sm">반납 처리</button>
-      					</form>
-      				<%}%>
+      				<span class="badge b-yellow">대여 중</span>
+      				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
+      					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+      				<%} %>
       			</td>
-      		</tr>
+      			<td>
+      				<div class="rental-actions">
+	      				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
+	      					<div class="extend-actions">
+		      					<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+		      						<input type="hidden" name="act" value="extendApprove">
+			      					<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
+			      					<button type="submit" class="btn btn-primary btn-sm">연장 승인</button>
+			      					<button type="button" class="btn btn-ghost btn-sm" onclick="openExtendReject(<%=rbean.getRentalNo()%>)">
+			      						연장 거절
+			      					</button>
+		      					</form>
+	      					</div>
+      				<%} %>
+      				<%if(ibean != null){ %>
+      					<div class="return-actions">
+      						<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+      						<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+	      						<input type="hidden" name="act" value="return">
+	      						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
+	      						<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
+	      						<button type="submit" class="btn btn-primary btn-sm">반납 처리</button>
+      						</form>
+      					</div>
+      				<%}%>
+      			</div>
+      		</td>
+      	</tr>
       <%
       		}
       	}
@@ -949,6 +1000,23 @@ if (totalPage > 0) {
             </button>
         </div>
     </div>
+</div>
+
+<!-- 대여 연장 거절 팝업 -->
+<div id="extendRejectModal" class="reject-modal">
+	<div class="reject-box">
+		<h3>대여 연장 거절</h3>
+		<p>연장 신청을 거절하는 사유를 입력해주세요.</p>
+		<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+			<input type="hidden" name="act" value="extendReject">
+			<input type="hidden" name="rental_no" id="extendRejectRentalNo">
+			<textarea name="reason" class="reject-reason" placeholder="연장 거절 사유를 입력해주세요." required></textarea>
+			<div class="reject-buttons">
+				<button type="button" class="btn btn-ghost" onclick="closeExtendReject()">취소</button>
+				<button type="submit" class="btn btn-primary">거절</button>
+			</div>
+		</form>
+	</div>
 </div>
 </main>
 

@@ -161,7 +161,8 @@ if (days != null) {
 String dayBit = new String(bits);
 if (err == null && "0000000".equals(dayBit)) err = "day";
 
-// 시각 — 30분 단위 TIME. 끝이 시작보다 이르면 자정을 넘는 것(야간 돌봄)이므로 같을 때만 막는다
+// 시각 — 30분 단위 TIME. 끝이 시작보다 이르면 자정을 넘는 것(야간 돌봄)이므로 같을 때만 막는다.
+// 같으면 24시간 근무가 되므로 받지 않는다 (최대 23시간 30분)
 if (err == null) {
 	boolean okTime = startTime != null && endTime != null
 	              && startTime.matches("([01][0-9]|2[0-3]):(00|30):00")
@@ -184,8 +185,8 @@ try {
 	if (payStr != null && !"".equals(payStr.trim())) pay = Integer.parseInt(payStr.trim());
 } catch (Exception e) { err = (err == null) ? "pay" : err; }
 String payNego = "Y".equals(multi.getParameter("pay_nego")) ? "Y" : "N";
-// 금액을 안 적었다면 협의 가능이어야 한다
-if (err == null && (pay < 0 || (pay == 0 && !"Y".equals(payNego)))) err = "pay";
+// 금액은 0 ~ 1,000,000원, 10원 단위. 안 적었다면 협의 가능이어야 한다
+if (err == null && (pay < 0 || pay > 1000000 || pay % 10 != 0 || (pay == 0 && !"Y".equals(payNego)))) err = "pay";
 
 // 동의 두 가지 — 입력 사실 확인, 신뢰 등급 규칙 확인
 if (err == null && !edit && (!"Y".equals(multi.getParameter("agree1")) || !"Y".equals(multi.getParameter("agree2")))) err = "agree";

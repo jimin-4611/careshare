@@ -360,42 +360,43 @@ public class ProductMgr {
 	}
 
 	/**
-	 * 기관이 등록한 제품의 카테고리별 개수를 조회한다.
-	 * DB에 저장된 카테고리를 기준으로 동적으로 집계한다.
+	 * 기관이 등록한 제품의 대상 유형별 개수를 조회
+	 * DB에 저장된 target_type을 기준으로 집계
 	 */
-	public Map<String, Integer> getCategoryCount(int agencyNo) {
+	public Map<String, Integer> getTargetTypeCount(int agencyNo) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
 	    String sql = null;
-	    Map<String, Integer> categoryCount = new HashMap<String, Integer>();
+	    Map<String, Integer> targetTypeCount = new HashMap<String, Integer>();
 
 	    try {
 	        con = pool.getConnection();
-	        sql = "select category, count(*) from product where agency_no = ? group by category order by category";
+	        sql = "select target_type, count(*) from product where agency_no = ? group by target_type order by target_type";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
 	        rs = pstmt.executeQuery();
 
 	        while (rs.next()) {
-	            categoryCount.put(
-	                rs.getString("category"),
+	            targetTypeCount.put(
+	                rs.getString("target_type"),
 	                rs.getInt(2)
 	            );
 	        }
+
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
-	    return categoryCount;
+	    return targetTypeCount;
 	}
 
 	/**
-	 * 기관의 제품 개수를 조회
-	 * category가 비어 있으면 전체 제품 개수를 조회
+	 * 기관의 제품 개수를 대상 유형별로 조회
+	 * targetType이 비어 있으면 전체 제품 개수를 조회	
 	 */
-	public int getProductCount(int agencyNo, String category) {
+	public int getProductCount(int agencyNo, String targetType) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
@@ -405,16 +406,18 @@ public class ProductMgr {
 	    try {
 	        con = pool.getConnection();
 	        sql = "select count(*) from product where agency_no = ? ";
-	        if (category != null && !category.equals("")) {
-	            sql += "and category = ?";
+
+	        if (targetType != null && !targetType.equals("")) {
+	            sql += "and target_type = ?";
 	        }
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, agencyNo);
-	        if (category != null && !category.equals("")) {
-	            pstmt.setString(2, category);
-	        }
 
+	        if (targetType != null && !targetType.equals("")) {
+	            pstmt.setString(2, targetType);
+	        }
 	        rs = pstmt.executeQuery();
+
 	        if (rs.next()) {
 	            count = rs.getInt(1);
 	        }
@@ -464,10 +467,10 @@ public class ProductMgr {
 	}
 	
 	/**
-	 * 기관의 제품 목록을 페이징하여 조회
-	 * category가 비어 있으면 전체 제품을 대상으로 조회
+	 * 기관의 제품 목록을 대상 유형별로 페이징하여 조회
+	 * targetType이 비어 있으면 전체 제품을 대상으로 조회
 	 */
-	public Vector<ProductBean> getProductList(int agencyNo, String category, int start, int pageSize) {
+	public Vector<ProductBean> getProductList(int agencyNo, String targetType, int start, int pageSize) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
@@ -476,20 +479,26 @@ public class ProductMgr {
 
 	    try {
 	        con = pool.getConnection();
+
 	        sql = "select * from product where agency_no = ? ";
-	        if (category != null && !category.equals("")) {
-	            sql += "and category = ? ";
+
+	        if (targetType != null && !targetType.equals("")) {
+	            sql += "and target_type = ? ";
 	        }
+
 	        sql += "order by 1 desc limit ?, ?";
 	        pstmt = con.prepareStatement(sql);
 
 	        int idx = 1;
 	        pstmt.setInt(idx++, agencyNo);
-	        if (category != null && !category.equals("")) {
-	            pstmt.setString(idx++, category);
+
+	        if (targetType != null && !targetType.equals("")) {
+	            pstmt.setString(idx++, targetType);
 	        }
+
 	        pstmt.setInt(idx++, start);
 	        pstmt.setInt(idx, pageSize);
+
 	        rs = pstmt.executeQuery();
 
 	        while (rs.next()) {
@@ -512,6 +521,7 @@ public class ProductMgr {
 
 	            vlist.add(bean);
 	        }
+
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {

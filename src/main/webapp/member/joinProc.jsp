@@ -118,10 +118,12 @@ if ("USER".equals(type)) {
 if ("CAREGIVER".equals(type) || "AGENCY".equals(type)) {
 	MemberBean me = mgr.getMember(memberId);
 	if (me != null) {
+		request.changeSessionId();          // 로그인할 때 세션 번호를 바꾼다 (loginProc 와 같다, 10월 6일 추가)
 		session.setAttribute("idKey",   me.getMemberId());
 		session.setAttribute("typeKey", me.getMemberType());
 		session.setAttribute("nameKey", me.getName());
 		session.setAttribute("guKey",   me.getGu());
+		LoginSessionListener.login(me.getMemberId(), session);   // 중복 로그인 막기 (loginProc 와 같다)
 	}
 }
 
