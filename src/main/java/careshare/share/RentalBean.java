@@ -48,6 +48,9 @@ public class RentalBean {
 	private String agencyName;		// 기관 이름
 	private int rentFee;		// 월 대여료
 	private int reviewCount;		// 이 대여 건으로 쓴 후기 수. 0 이면 후기 쓰기 대기 (MYP-03)
+	
+	private int userAge; // 대여 신청에서 사용자 나이
+	private int userWeight; // 대여 신청에서 사용자 몸무게 
 
 	public int getRentalNo() { return rentalNo; }
 	public void setRentalNo(int rentalNo) { this.rentalNo = rentalNo; }
@@ -110,6 +113,11 @@ public class RentalBean {
 	public String getRecvAddr() {return recvAddr;}
 	public void setRecvAddr(String recvAddr) {this.recvAddr = recvAddr;}
 	
+	public int getUserAge() {return userAge;}
+	public void setUserAge(int userAge) {this.userAge = userAge;}
+	public int getUserWeight() {return userWeight;}
+	public void setUserWeight(int userWeight) {this.userWeight = userWeight;}
+	
 	/* 대여 연장 */
 	public int getExtDays() {return extDays;}
 	public void setExtDays(int extDays) {this.extDays = extDays;}
@@ -117,4 +125,5 @@ public class RentalBean {
 	public void setExtStatus(String extStatus) {this.extStatus = extStatus;}
 	public String getExtRejectReason() {return extRejectReason;}
 	public void setExtRejectReason(String extRejectReason) {this.extRejectReason = extRejectReason;}
+
 }

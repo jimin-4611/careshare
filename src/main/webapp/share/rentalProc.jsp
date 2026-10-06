@@ -434,10 +434,36 @@ String visitTime = request.getParameter("visit_time");
 String gradeAgreeYn = request.getParameter("grade_agree_yn");
 String requestMemo = request.getParameter("request_memo");
 
+String userAgeStr = request.getParameter("user_age");
+String userWeightStr = request.getParameter("user_weight");
 
-/* 체크박스를 체크하지 않으면 파라미터 자체가 넘어오지 않는다. */
-if (gradeAgreeYn == null) {
-	gradeAgreeYn = "N";
+int userAge = 0;
+int userWeight = 0;
+
+try {
+	if (userAgeStr != null && !userAgeStr.trim().equals("")) {
+		userAge = Integer.parseInt(userAgeStr.trim());
+
+		if (userAge < 0 || userAge > 120) {
+			response.sendRedirect(request.getContextPath()
+					+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
+			return;
+		}
+	}
+
+	if (userWeightStr != null && !userWeightStr.trim().equals("")) {
+		userWeight = Integer.parseInt(userWeightStr.trim());
+
+		if (userWeight < 0 || userWeight > 200) {
+			response.sendRedirect(request.getContextPath()
+					+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
+			return;
+		}
+	}
+} catch (NumberFormatException e) {
+	response.sendRedirect(request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
+	return;
 }
 
 /* 3. 기본값 검증 */
@@ -591,6 +617,10 @@ bean.setVisitDatetime(visitDatetime);
 bean.setUserName(userName);
 bean.setUserRelation(userRelation);
 bean.setUserPhone(userPhone);
+
+//age, weight 추가
+bean.setUserAge(userAge);
+bean.setUserWeight(userWeight);
 
 bean.setGradeAgreeYn(gradeAgreeYn);
 bean.setRequestMemo(requestMemo);

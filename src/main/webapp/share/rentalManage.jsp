@@ -260,7 +260,7 @@ for (RentalBean rbean : rlist) {
 	    document.getElementById("deliveryModal").style.display = "none";
 	}
 	
-	/* 연장 거절 팝업 */
+	/* 연장 거절 팝업 JS */
 	function openExtendReject(rentalNo) {
 		document.getElementById("extendRejectRentalNo").value = rentalNo;
 		document.getElementById("extendRejectModal").style.display = "flex";
@@ -268,6 +268,19 @@ for (RentalBean rbean : rlist) {
 
 	function closeExtendReject() {
 		document.getElementById("extendRejectModal").style.display = "none";
+	}
+	
+	/* 신청 정보 상세보기 팝업 JS */
+	function openApplicant(age, weight, memo) {
+	    document.getElementById("applicantAge").textContent = age;
+	    document.getElementById("applicantWeight").textContent = weight;
+	    document.getElementById("applicantMemo").textContent = memo;
+
+	    document.getElementById("applicantModal").style.display = "flex";
+	}
+
+	function closeApplicant() {
+	    document.getElementById("applicantModal").style.display = "none";
 	}
 </script>
 
@@ -457,6 +470,81 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	display:inline-flex;
 	margin:0;
 }
+	
+/* 신청 정보 상세보기 style */
+.applicant-detail{
+    display:block;
+    margin-top:5px;
+    padding:0;
+    border:0;
+    background:none;
+    color:var(--mint-dark);
+    font-family:inherit;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+}
+
+.applicant-detail:hover{
+    text-decoration:underline;
+}
+
+.applicant-modal{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.35);
+    align-items:center;
+    justify-content:center;
+    z-index:1000;
+}
+
+.applicant-box{
+    width:420px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:var(--r-lg);
+    padding:24px;
+}
+
+.applicant-box h3{
+    margin:0 0 6px;
+}
+
+.applicant-desc{
+    margin:0 0 20px;
+    color:var(--sub);
+    font-size:13px;
+}
+
+.applicant-info{
+    border-top:1px solid var(--line);
+}
+
+.applicant-row{
+    display:flex;
+    padding:13px 0;
+    border-bottom:1px solid var(--line);
+    font-size:14px;
+}
+
+.applicant-label{
+    width:80px;
+    flex-shrink:0;
+    font-weight:700;
+}
+
+.applicant-value{
+    flex:1;
+    line-height:1.6;
+    word-break:break-word;
+}
+
+.applicant-actions{
+    display:flex;
+    justify-content:flex-end;
+    margin-top:20px;
+}
 </style>
 
 <section class="page-head">
@@ -489,8 +577,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <thead>
         <tr>
           <th style="width:52px">번호</th>
-          <th style="width:100px">물품</th>
-          <th style="width:100px">신청자</th>
+          <th style="width:180px">물품</th>
+          <th style="width:150px">신청자</th>
           <th style="width:200px">기간</th>
           <th style="width:120px">수령</th>
           <th style="width:120px">상태</th>
@@ -513,6 +601,16 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      		<td>
 	      			<%=rbean.getUserName()%>
 	      			<span class="sm"><%=rbean.getUserPhone()%></span>
+	      			
+	      			<button type="button" class="btn btn-ghost btn-sm" onclick="openApplicant(
+                		'<%=rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-"%>',
+                		'<%=rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-"%>',
+                		'<%=rbean.getRequestMemo() != null && !rbean.getRequestMemo().trim().isEmpty()
+                    	? rbean.getRequestMemo().replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ")
+                    	: "-"%>'
+            			)">
+        				상세보기
+    				</button>
 	      		</td>
 	      		<td>
 	      			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
@@ -1017,6 +1115,33 @@ if (totalPage > 0) {
 			</div>
 		</form>
 	</div>
+</div>
+
+<!-- 신청 정보 팝업 -->
+<div id="applicantModal" class="applicant-modal">
+    <div class="applicant-box">
+        <h3>신청 정보</h3>
+        <p class="applicant-desc">
+            실제 사용자의 정보와 요청사항을 확인해주세요.
+        </p>
+        <div class="applicant-info">
+            <div class="applicant-row">
+                <span class="applicant-label">연세</span>
+                <span class="applicant-value" id="applicantAge">-</span>
+            </div>
+            <div class="applicant-row">
+                <span class="applicant-label">몸무게</span>
+                <span class="applicant-value" id="applicantWeight">-</span>
+            </div>
+            <div class="applicant-row">
+                <span class="applicant-label">요청사항</span>
+                <span class="applicant-value" id="applicantMemo">-</span>
+            </div>
+        </div>
+        <div class="applicant-actions">
+            <button type="button" class="btn btn-primary" onclick="closeApplicant()">확인</button>
+        </div>
+    </div>
 </div>
 </main>
 
