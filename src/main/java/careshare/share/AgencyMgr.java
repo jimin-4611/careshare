@@ -82,12 +82,13 @@ public class AgencyMgr {
 					+ "join rental r on b.rental_no = r.rental_no "
 					+ "join product p on r.product_no = p.product_no "
 					+ "where b.category = ? "
-					+ "and b.status != ? "
+					+ "and b.status not in (?, ?) "
 					+ "and p.agency_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "REVIEW");
 			pstmt.setString(2, "HIDDEN");
-			pstmt.setInt(3, agencyNo);
+			pstmt.setString(3, "DELETED");
+			pstmt.setInt(4, agencyNo);
 			rs = pstmt.executeQuery();
 
 			if(rs.next()) {

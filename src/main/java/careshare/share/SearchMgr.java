@@ -23,6 +23,7 @@ public class SearchMgr {
 			boolean availableOnly,
 			boolean benefitOnly,
 			boolean prioritizeBenefit,
+			String sort,
 			int nowPage,
 			int pageSize) {
 		Connection con = null;
@@ -37,11 +38,16 @@ public class SearchMgr {
 		String type3 = "";
 		int typeCount = 0;
 		int start = 0;
+		int paramIndex = 0;
+		String orderBy = "";
 
 		// 검색어, 분류, 지역을 입력하지 않은 경우 빈 문자열로 바꿔 해당 조건을 생략할 수 있게 한다.
 		if (keyword == null) keyword = "";
 		if (category == null) category = "";
 		if (gu == null) gu = "";
+		if (!"대여 가능 수량순".equals(sort) && !"최저 대여료순".equals(sort)) {
+			sort = "대여 가능 수량순";
+		}
 		if (nowPage < 1) nowPage = 1;
 		if (pageSize < 1) pageSize = 5;
 
@@ -88,6 +94,30 @@ public class SearchMgr {
 		// 현재 페이지에서 건너뛸 데이터 수를 계산한다. 첫 페이지는 0번 데이터부터 시작한다.
 		start = (nowPage - 1) * pageSize;
 
+		// 화면에 있는 정렬값만 허용하고, SCH-04 급여 우선 정렬은 항상 첫 번째로 유지한다.
+		if ("대여 가능 수량순".equals(sort)) {
+			orderBy = "ORDER BY 17 DESC, ("
+					+ "SELECT COUNT(*) FROM product sp "
+					+ "JOIN item si ON sp.product_no = si.product_no "
+					+ "WHERE sp.agency_no = a.agency_no "
+					+ "AND sp.item_name LIKE ? "
+					+ "AND (? = '' OR sp.category = ?) "
+					+ "AND (? = 0 OR si.status = 'AVAILABLE') "
+					+ "AND (? = 0 OR sp.benefit_yn = 'Y') "
+					+ "AND si.status = 'AVAILABLE') DESC, 3 ASC ";
+		} else if ("최저 대여료순".equals(sort)) {
+			orderBy = "ORDER BY 17 DESC, ("
+					+ "SELECT IFNULL(MIN(sp.rent_fee), 0) FROM product sp "
+					+ "JOIN item si ON sp.product_no = si.product_no "
+					+ "WHERE sp.agency_no = a.agency_no "
+					+ "AND sp.item_name LIKE ? "
+					+ "AND (? = '' OR sp.category = ?) "
+					+ "AND (? = 0 OR si.status = 'AVAILABLE') "
+					+ "AND (? = 0 OR sp.benefit_yn = 'Y')) ASC, 3 ASC ";
+		} else {
+			orderBy = "ORDER BY 17 DESC, 3 ASC ";
+		}
+
 		try {
 			con = pool.getConnection();
 			// agency를 기준으로 검색하되, product와 item을 통해 조건에 맞는 물품을 보유한 기관만 조회한다.
@@ -125,8 +155,7 @@ public class SearchMgr {
 					// 지역을 선택하지 않으면 전체 지역, 선택하면 해당 구의 기관만 조회한다.
 					+ "AND (? = '' OR a.gu = ?) "
 					+ "AND (? = 0 OR a.agency_type IN (?, ?, ?)) "
-					// 17번 컬럼은 등급 보유 회원의 어르신 복지용구 검색에서만 1이 되어 먼저 정렬된다.
-					+ "ORDER BY 17 DESC, 3 ASC "
+					+ orderBy
 					+ "LIMIT ?, ?";
 			// 검색 조건을 PreparedStatement에 순서대로 넣어 SQL Injection을 막고 조건값을 안전하게 전달한다.
 			pstmt = con.prepareStatement(sql);
@@ -146,8 +175,16 @@ public class SearchMgr {
 			pstmt.setString(14, type1);
 			pstmt.setString(15, type2);
 			pstmt.setString(16, type3);
-			pstmt.setInt(17, start);
-			pstmt.setInt(18, pageSize);
+			paramIndex = 17;
+			if ("대여 가능 수량순".equals(sort) || "최저 대여료순".equals(sort)) {
+				pstmt.setString(paramIndex++, "%" + keyword + "%");
+				pstmt.setString(paramIndex++, categoryCode);
+				pstmt.setString(paramIndex++, categoryCode);
+				pstmt.setInt(paramIndex++, availableOnly ? 1 : 0);
+				pstmt.setInt(paramIndex++, benefitOnly ? 1 : 0);
+			}
+			pstmt.setInt(paramIndex++, start);
+			pstmt.setInt(paramIndex, pageSize);
 			rs = pstmt.executeQuery();
 
 			// 조회된 각 기관의 컬럼을 AgencyBean에 담아 화면에 전달할 목록에 추가한다.
@@ -344,6 +381,178 @@ public class SearchMgr {
 		}
 
 		return hasBenefit;
+	}
+
+	// 화면 10 카드에서 현재 검색 조건에 포함되는 실물만 대상으로 대여 가능 수량을 집계한다.
+	public int getSearchAvailableCount(
+			int agencyNo,
+			String keyword,
+			String category,
+			boolean availableOnly,
+			boolean benefitOnly) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String categoryCode = "";
+		int availableCount = 0;
+
+		if (keyword == null) keyword = "";
+		if (category == null) category = "";
+
+		if ("어르신 복지용구".equals(category)) {
+			categoryCode = "SENIOR";
+		} else if ("장애인 보조기기".equals(category)) {
+			categoryCode = "DISABLED";
+		} else if ("영유아 용품".equals(category)) {
+			categoryCode = "INFANT";
+		} else {
+			categoryCode = category;
+		}
+
+		try {
+			con = pool.getConnection();
+			sql = "SELECT COUNT(*) "
+					+ "FROM product p "
+					+ "JOIN item i ON p.product_no = i.product_no "
+					+ "WHERE p.agency_no = ? "
+					+ "AND p.item_name LIKE ? "
+					+ "AND (? = '' OR p.category = ?) "
+					+ "AND (? = 0 OR i.status = 'AVAILABLE') "
+					+ "AND (? = 0 OR p.benefit_yn = 'Y') "
+					+ "AND i.status = 'AVAILABLE'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "%" + keyword + "%");
+			pstmt.setString(3, categoryCode);
+			pstmt.setString(4, categoryCode);
+			pstmt.setInt(5, availableOnly ? 1 : 0);
+			pstmt.setInt(6, benefitOnly ? 1 : 0);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				availableCount = rs.getInt(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return availableCount;
+	}
+
+	// 화면 10 카드에서 검색 대상 제품의 상태와 관계없는 전체 실물 수량을 집계한다.
+	public int getSearchTotalItemCount(
+			int agencyNo,
+			String keyword,
+			String category,
+			boolean benefitOnly) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String categoryCode = "";
+		int totalItemCount = 0;
+
+		if (keyword == null) keyword = "";
+		if (category == null) category = "";
+
+		if ("어르신 복지용구".equals(category)) {
+			categoryCode = "SENIOR";
+		} else if ("장애인 보조기기".equals(category)) {
+			categoryCode = "DISABLED";
+		} else if ("영유아 용품".equals(category)) {
+			categoryCode = "INFANT";
+		} else {
+			categoryCode = category;
+		}
+
+		try {
+			con = pool.getConnection();
+			sql = "SELECT COUNT(*) "
+					+ "FROM product p "
+					+ "JOIN item i ON p.product_no = i.product_no "
+					+ "WHERE p.agency_no = ? "
+					+ "AND p.item_name LIKE ? "
+					+ "AND (? = '' OR p.category = ?) "
+					+ "AND (? = 0 OR p.benefit_yn = 'Y')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "%" + keyword + "%");
+			pstmt.setString(3, categoryCode);
+			pstmt.setString(4, categoryCode);
+			pstmt.setInt(5, benefitOnly ? 1 : 0);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				totalItemCount = rs.getInt(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return totalItemCount;
+	}
+
+	// 화면 10 카드에서 현재 검색 조건에 포함되는 제품 중 최저 월 대여료를 조회한다.
+	public int getSearchMinRentFee(
+			int agencyNo,
+			String keyword,
+			String category,
+			boolean availableOnly,
+			boolean benefitOnly) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String categoryCode = "";
+		int minRentFee = 0;
+
+		if (keyword == null) keyword = "";
+		if (category == null) category = "";
+
+		if ("어르신 복지용구".equals(category)) {
+			categoryCode = "SENIOR";
+		} else if ("장애인 보조기기".equals(category)) {
+			categoryCode = "DISABLED";
+		} else if ("영유아 용품".equals(category)) {
+			categoryCode = "INFANT";
+		} else {
+			categoryCode = category;
+		}
+
+		try {
+			con = pool.getConnection();
+			sql = "SELECT IFNULL(MIN(p.rent_fee), 0) "
+					+ "FROM product p "
+					+ "JOIN item i ON p.product_no = i.product_no "
+					+ "WHERE p.agency_no = ? "
+					+ "AND p.item_name LIKE ? "
+					+ "AND (? = '' OR p.category = ?) "
+					+ "AND (? = 0 OR i.status = 'AVAILABLE') "
+					+ "AND (? = 0 OR p.benefit_yn = 'Y')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			pstmt.setString(2, "%" + keyword + "%");
+			pstmt.setString(3, categoryCode);
+			pstmt.setString(4, categoryCode);
+			pstmt.setInt(5, availableOnly ? 1 : 0);
+			pstmt.setInt(6, benefitOnly ? 1 : 0);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				minRentFee = rs.getInt(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		return minRentFee;
 	}
 
 	public int getAvailableCount(int agencyNo) {

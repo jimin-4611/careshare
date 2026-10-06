@@ -11,6 +11,7 @@ import careshare.common.DBConnectionMgr;
 import careshare.common.TagBean;
 import careshare.common.TagMgr;
 import careshare.common.UploadFileBean;
+import careshare.share.ProductMgr;
 
 /**
  * 게시글 조회 — 커뮤니티 홈(화면 17) · 마이페이지(화면 22)   담당 : 케어 ① (팀장)
@@ -532,8 +533,8 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "insert into board(member_id, category, title, content, gu, agency_no, rental_no, satisfaction) "
-				    + "values (?, ?, ?, ?, ?, ?, ?, ?)";
+			sql = "insert into board(member_id, category, title, content, gu, agency_no, rental_no, satisfaction, status) "
+				    + "values (?, ?, ?, ?, ?, ?, ?, ?, case when ? = 'QNA' then 'OPEN' else 'NORMAL' end)";
 			pstmt = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
 			pstmt.setString(1, bean.getMemberId());
 			pstmt.setString(2, bean.getCategory());
@@ -558,6 +559,7 @@ public class BoardMgr {
 			} else {
 			    pstmt.setNull(8, java.sql.Types.INTEGER);
 			}
+			pstmt.setString(9, bean.getCategory());
 			
 			pstmt.executeUpdate();
 			rs = pstmt.getGeneratedKeys();
@@ -570,6 +572,14 @@ public class BoardMgr {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
+		}
+
+		if ("REVIEW".equals(bean.getCategory()) && bean.getBoardNo() > 0) {
+			int productNo = getReviewProductNo(bean.getBoardNo());
+			if (productNo > 0) {
+				ProductMgr productMgr = new ProductMgr();
+				productMgr.updateAvgSatisfaction(productNo);
+			}
 		}
 	}
 	
@@ -1061,6 +1071,8 @@ public class BoardMgr {
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
 	    String sql = null;
+	    int productNo = getReviewProductNo(bean.getBoardNo());
+	    int updateCount = 0;
 
 	    try {
 	        con = pool.getConnection();
@@ -1080,12 +1092,17 @@ public class BoardMgr {
 	        
 	        pstmt.setInt(6, bean.getBoardNo());
 	        pstmt.setString(7, bean.getMemberId());
-	        pstmt.executeUpdate();
+	        updateCount = pstmt.executeUpdate();
 
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
+	    }
+
+	    if (updateCount == 1 && productNo > 0) {
+	        ProductMgr productMgr = new ProductMgr();
+	        productMgr.updateAvgSatisfaction(productNo);
 	    }
 	}
 	
@@ -1155,6 +1172,8 @@ public class BoardMgr {
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
 	    String sql = null;
+	    int productNo = getReviewProductNo(boardNo);
+	    int updateCount = 0;
 
 	    try {
 	        con = pool.getConnection();
@@ -1163,13 +1182,48 @@ public class BoardMgr {
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setInt(1, boardNo);
 	        pstmt.setString(2, memberId);
-	        pstmt.executeUpdate();
+	        updateCount = pstmt.executeUpdate();
 
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
+
+	    if (updateCount == 1 && productNo > 0) {
+	        ProductMgr productMgr = new ProductMgr();
+	        productMgr.updateAvgSatisfaction(productNo);
+	    }
+	}
+
+	/**
+	 * 후기 게시글에 연결된 제품 번호를 조회한다.
+	 */
+	private int getReviewProductNo(int boardNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int productNo = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.product_no from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "where b.board_no = ? and b.category = 'REVIEW'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, boardNo);
+			rs = pstmt.executeQuery();
+
+			if (rs.next()) {
+				productNo = rs.getInt(1);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return productNo;
 	}
 	
 	/**
