@@ -17,6 +17,8 @@
   ★ 글자를 찍을 때 h() 를 쓴다 (10월 6일 추가). h() 는 붙이는 쪽(community/home.jsp)의 선언부에 있다.
     이 조각에서 선언하면 세 번 붙을 때 같은 메서드가 세 번 생겨 컴파일 오류가 난다.
     다른 화면에서 이 조각을 붙이려면 그 화면에도 h() 를 선언해야 한다.
+  ★ 빈 목록 문구는 붙이는 쪽의 pageTxt(PageText)로 찍는다 (10월 6일 추가, 문구 DB화).
+    다른 화면에서 붙이려면 그 화면에도 pageTxt 가 있어야 한다.
   ★ WEB-INF 안에 두는 이유
     .jspf 는 주소로 직접 열면 톰캣이 소스를 그대로 내보낸다. WEB-INF 안은 주소로 열 수 없다.
 --%>
@@ -33,7 +35,7 @@
 
 	if (rowList == null || rowList.size() == 0) {
 %>
-          <div class="p" style="color:#9ba7a4;font-size:14px">아직 글이 없습니다.</div>
+          <div class="p" style="color:#9ba7a4;font-size:14px"><%= pageTxt.text("community.home.empty") %></div>
 <%
 	} else {
 		for (int r = 0; r < rowList.size(); r++) {
