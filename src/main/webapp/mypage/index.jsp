@@ -433,7 +433,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <%       } else if ("RENTED".equals(st)) { %>
         <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/extendProc.jsp?rental_no=<%= r.getRentalNo() %>">연장</a>
 <%       } else if ("RETURNED".equals(st) && r.getReviewCount() == 0) { %>
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/review.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
 <%       } %>
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%= r.getAgencyNo() %>">기관 보기</a>
       </span>
@@ -468,7 +468,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <span class="t"><b><%= r.getItemName() %> · <%= r.getAgencyName() %></b>
         <small>반납 <%= r.getReturnDate() == null ? "" : r.getReturnDate().substring(0, 10) %> &nbsp;|&nbsp; 인증 후기로 올라갑니다</small></span>
       <span class="a">
-        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/share/review.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
       </span>
     </div>
 <%   }
