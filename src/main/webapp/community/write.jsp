@@ -6,6 +6,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.community.*" %>
+<%@ page import="careshare.common.PageText" %>
 <%
 /* 화면 20 · 게시글 작성   담당 : 쉐어 ②
    기능 : CMU-04, CMU-13, CMU-16 / 테이블 : board, board_tag, upload_file
@@ -31,6 +32,8 @@ TagMgr tMgr = new TagMgr();
 Vector<TagBean> sitTags = tMgr.listTag("SITUATION");
 Vector<String> selectedTags = new Vector<String>();
 Vector<UploadFileBean> boardFiles = new Vector<UploadFileBean>();
+boolean isNotice = false;      // 고치는 글이 공지인지 (관리자의 공지 체크 칸에 쓴다)
+PageText pageTxt = new PageText("community/write", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 <%
@@ -97,6 +100,7 @@ if(isEdit){
         }
 
         cat = bean.getCategory();
+        isNotice = "PINNED".equals(bean.getStatus());
         boardTitle = bean.getTitle();
         boardContent = bean.getContent();
         
@@ -228,6 +232,13 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 .new-file-delete:hover{
     background:#d9534f;
 }
+
+/* 공지 체크 칸 (관리자만) */
+.notice-pick{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #bfe4dc;background:var(--mint-soft);
+    border-radius:var(--r-sm);padding:12px 14px;cursor:pointer}
+.notice-pick input{margin-top:3px}
+.notice-pick b{font-size:14px}
+.notice-pick small{display:block;margin-top:3px;font-size:12px;color:#5a8a80;line-height:1.6}
 </style>
 
 <section class="page-head">
@@ -283,6 +294,17 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
             		<% } %>
         		</div>
     		</div>
+<%-- 공지 — 관리자에게만 보인다. 체크하면 분류가 정보로 정해지고, 다른 분류를 누르면 체크가 풀린다 (아래 스크립트). 서버(boardProc)도 관리자만 인정한다 --%>
+<% if ("ADMIN".equals(typeKey)) { %>
+    		<div class="form-sec">
+        		<h2><%= pageTxt.text("community.write.notice.title") %></h2>
+        		<label class="notice-pick">
+            		<input type="checkbox" name="notice" id="noticeCk" value="Y" <%= isNotice ? "checked" : "" %>>
+            		<span><b><%= pageTxt.text("community.write.notice.label") %></b>
+            		<small><%= pageTxt.text("community.write.notice.desc") %></small></span>
+        		</label>
+    		</div>
+<% } %>
 	<% } %>
 
   <div class="form-sec">
@@ -366,6 +388,23 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 </main>
 
 <script>
+/* 공지 체크 (관리자) — 체크하면 분류가 "정보" 로 정해지고, 질문·겪은 이야기·물품 후기를 누르면 체크가 풀린다.
+   서버(boardProc.jsp)도 공지면 분류를 정보로 정한다 */
+(function(){
+  var ck = document.getElementById('noticeCk');
+  if (!ck) return;
+  var radios = document.querySelectorAll('input[name=category]');
+  ck.addEventListener('change', function(){
+    if (!ck.checked) return;
+    radios.forEach(function(r){ if (r.value === 'INFO') r.checked = true; });
+  });
+  radios.forEach(function(r){
+    r.addEventListener('change', function(){
+      if (r.checked && r.value !== 'INFO') ck.checked = false;
+    });
+  });
+})();
+
 document.getElementById('ti').addEventListener('input', function(){
   document.getElementById('tc').textContent = this.value.length;
 });

@@ -457,32 +457,17 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <div class="pager">
       <%
-      int from = Math.max(1, nowPage - 4);
+      /* 페이지 번호는 1~10, 11~20 처럼 10개씩 묶어서 보여 준다. 이전·다음은 묶음 단위로 옮기고,
+         맨처음·맨끝은 첫·끝 페이지로 간다 (돌보미 찾기 caregiverList.jsp 와 같은 방식) */
+      int from = ((nowPage - 1) / 10) * 10 + 1;
       int to = Math.min(totalPage, from + 9);
-      if (nowPage > 1) {
+      String pg = request.getContextPath() + "/share/search.jsp?nowPage=";
       %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage - 1%><%=pageParam%>"> 이전</a>
-      <%
-      }
-
-      for (int i = from; i <= to; i++) {
-        if (i == nowPage) {
-      %>
-          <a class="on" href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
-        <%
-        } else {
-        %>
-          <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=i%><%=pageParam%>"><%=i%></a>
-        <%
-        }
-      }
-
-      if (nowPage < totalPage) {
-      %>
-        <a href="<%=request.getContextPath()%>/share/search.jsp?nowPage=<%=nowPage + 1%><%=pageParam%>">다음 </a>
-      <%
-      }
-      %>
+      <% if (nowPage > 1) { %><a href="<%=pg%>1<%=pageParam%>">맨처음</a><% } %>
+      <% if (from > 1) { %><a href="<%=pg%><%=from - 1%><%=pageParam%>">이전</a><% } %>
+      <% for (int i = from; i <= to; i++) { %><a class="<%= i == nowPage ? "on" : "" %>" href="<%=pg%><%=i%><%=pageParam%>"><%=i%></a><% } %>
+      <% if (to < totalPage) { %><a href="<%=pg%><%=to + 1%><%=pageParam%>">다음</a><% } %>
+      <% if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%><%=pageParam%>">맨끝</a><% } %>
     </div>
 
     <%

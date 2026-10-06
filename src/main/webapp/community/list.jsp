@@ -32,6 +32,10 @@ HashMap<String, String> catMap = mgr.getCategoryMap();
 String cat = request.getParameter("cat");
 if (cat != null && !catMap.containsKey(cat)) cat = null;
 
+/* 공지만 모아 보기 — notice=Y. 공지는 분류와 상관없이 모이므로 분류는 받지 않는다 */
+boolean notice = "Y".equals(request.getParameter("notice"));
+if (notice) cat = null;
+
 /* 태그 코드는 글자·숫자·밑줄만 받고, 없는 코드면 뺀다 */
 String tag = request.getParameter("tag");
 TagBean tagBean = null;
@@ -57,20 +61,21 @@ int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
 final int PER = 10;
 
-int total = mgr.countBoard(cat, tag, gu, sort, field, keyword);
+int total = mgr.countBoard(cat, tag, gu, sort, field, keyword, notice);
 int totalPage = Math.max(1, (total + PER - 1) / PER);
 if (nowPage < 1) nowPage = 1;
 if (nowPage > totalPage) nowPage = totalPage;
-Vector<BoardBean> list = mgr.listBoard(cat, tag, gu, sort, field, keyword, (nowPage - 1) * PER, PER);
+Vector<BoardBean> list = mgr.listBoard(cat, tag, gu, sort, field, keyword, notice, (nowPage - 1) * PER, PER);
 
 /* 링크마다 붙일 조건. 정렬·쪽은 뺀 것(cond) / 태그까지 뺀 것(condNoTag) */
 String qCat   = (cat == null) ? "" : "&cat=" + enc(cat);
 String qTag   = (tag == null) ? "" : "&tag=" + enc(tag);
 String qGu    = (gu  == null) ? "" : "&gu=" + enc(gu);
 String qSrch  = (keyword == null) ? "" : "&field=" + field + "&keyword=" + enc(keyword);
-String cond      = qCat + qTag + qGu + qSrch;
-String condNoTag = qCat + qGu + qSrch;
-String condNoCat = qTag + qGu + qSrch;
+String qNotice = notice ? "&notice=Y" : "";
+String cond      = qCat + qTag + qGu + qSrch + qNotice;
+String condNoTag = qCat + qGu + qSrch + qNotice;
+String condNoCat = qTag + qGu + qSrch;            // 분류를 고르면 공지 모아 보기는 풀린다
 
 Vector<TagBean> sitTags  = tMgr.listTag("SITUATION");
 Vector<TagBean> itemTags = tMgr.listTag("ITEM");
@@ -118,6 +123,9 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px}
 .loc select{height:38px;width:130px}
 .tb{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 table.list .c{text-align:center;color:var(--sub);font-size:13px}
+table.list tr.nt td{background:#fffaf0}
+table.list tbody tr.nt:hover td{background:#fffaf0;filter:brightness(.95)}      /* 마우스를 올리면 공지 배경색이 조금 어두워진다 (새 색을 쓰지 않고 같은 색을 어둡게) */
+table.list tr.nt td.c:first-child{color:var(--mint-dark);font-weight:800}
 table.list .ti a{color:inherit;text-decoration:none;font-weight:600}
 table.list .ti a:hover{color:var(--mint-dark)}
 table.list .ti .tgs{display:inline-flex;gap:5px;margin-right:7px;vertical-align:1px}
@@ -139,7 +147,8 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
 
 <main>
   <div class="cats">
-    <a class="<%= cat == null ? "on" : "" %>" href="?sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>">전체</a>
+    <a class="<%= cat == null && !notice ? "on" : "" %>" href="?sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>">전체</a>
+    <a class="<%= notice ? "on" : "" %>" href="?notice=Y&sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>">공지</a>
 <% for (BoardCategoryBean cb : cats) { %>
     <a class="<%= cb.getCategory().equals(cat) ? "on" : "" %>" href="?cat=<%=enc(cb.getCategory())%>&sort=<%=sort%><%=qTag%><%=qGu%><%=qSrch%>"><%=h(cb.getCatName())%></a>
 <% } %>
@@ -183,6 +192,7 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
   <div class="loc">
     <form method="get" style="display:flex;gap:8px;align-items:center;margin:0">
       <input type="hidden" name="sort" value="<%=sort%>">
+<% if (notice) { %><input type="hidden" name="notice" value="Y"><% } %>
 <% if (cat != null) { %><input type="hidden" name="cat" value="<%=h(cat)%>"><% } %>
 <% if (tag != null) { %><input type="hidden" name="tag" value="<%=h(tag)%>"><% } %>
 <% if (keyword != null) { %><input type="hidden" name="field" value="<%=field%>"><input type="hidden" name="keyword" value="<%=h(keyword)%>"><% } %>
@@ -193,13 +203,13 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
 <% } %>
       </select>
 <% if (myGu != null && !"".equals(myGu) && !myGu.equals(gu)) { %>
-      <a class="btn btn-ghost btn-sm" href="?sort=<%=sort%><%=qCat%><%=qTag%>&gu=<%=enc(myGu)%>">우리 동네(<%=h(myGu)%>)만 보기</a>
+      <a class="btn btn-ghost btn-sm" href="?sort=<%=sort%><%=qCat%><%=qTag%><%=qNotice%>&gu=<%=enc(myGu)%>">우리 동네(<%=h(myGu)%>)만 보기</a>
 <% } %>
     </form>
   </div>
 
   <div class="bar2">
-    <span class="cnt">모두 <b><%=total%></b>건</span>
+    <span class="cnt"><% if (notice) { %><%= pageTxt.text("community.list.notice.count", total) %><% } else { %>모두 <b><%=total%></b>건<% } %></span>
     <div class="tabs">
       <a class="<%= "new".equals(sort)?"on":"" %>"     href="?sort=new<%=cond%>">최신 순</a>
       <a class="<%= "helpful".equals(sort)?"on":"" %>" href="?sort=helpful<%=cond%>">도움됨 순</a>
@@ -208,6 +218,7 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
     </div>
     <form class="srch" method="get">
       <input type="hidden" name="sort" value="<%=sort%>">
+<% if (notice) { %><input type="hidden" name="notice" value="Y"><% } %>
 <% if (cat != null) { %><input type="hidden" name="cat" value="<%=h(cat)%>"><% } %>
 <% if (tag != null) { %><input type="hidden" name="tag" value="<%=h(tag)%>"><% } %>
 <% if (gu != null) { %><input type="hidden" name="gu" value="<%=h(gu)%>"><% } %>
@@ -248,7 +259,7 @@ for (BoardBean b : list) {
   String state = "";
   if (qna) state = (b.getPickAnswerNo() > 0 || "SOLVED".equals(b.getStatus())) ? " · 해결됨" : (b.getAnswerCount() == 0 ? " · 답변 기다리는 중" : "");
 %>
-      <tr>
+      <tr<%= "PINNED".equals(b.getStatus()) ? " class=\"nt\"" : "" %>>
         <td class="c"><%= "PINNED".equals(b.getStatus()) ? "공지" : String.valueOf(b.getBoardNo()) %></td>
         <td class="ti">
 <%   if (b.getTagNames() != null && b.getTagNames().length() > 0) { String[] tn = b.getTagNames().split(","); %>
@@ -273,10 +284,15 @@ for (BoardBean b : list) {
 
 <% if (list.size() > 0) { %>
   <div class="pager">
-<%   int from = Math.max(1, nowPage - 4), to = Math.min(totalPage, from + 9);
-     if (nowPage > 1) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage - 1%>">이전</a><% }
-     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="?sort=<%=sort%><%=cond%>&nowPage=<%=p%>"><%=p%></a><% }
-     if (nowPage < totalPage) { %><a href="?sort=<%=sort%><%=cond%>&nowPage=<%=nowPage + 1%>">다음</a><% } %>
+<%   /* 페이지 번호는 1~10, 11~20 처럼 10개씩 묶어서 보여 준다. 이전·다음은 묶음 단위로 옮기고, 맨처음·맨끝은 첫·끝 페이지로 간다
+        (돌보미 찾기 caregiverList.jsp 와 같은 방식) */
+     int from = ((nowPage - 1) / 10) * 10 + 1, to = Math.min(totalPage, from + 9);
+     String pg = "?sort=" + sort + cond + "&nowPage=";
+     if (nowPage > 1) { %><a href="<%=pg%>1">맨처음</a><% }
+     if (from > 1) { %><a href="<%=pg%><%=from - 1%>">이전</a><% }
+     for (int p = from; p <= to; p++) { %><a class="<%= p == nowPage ? "on" : "" %>" href="<%=pg%><%=p%>"><%=p%></a><% }
+     if (to < totalPage) { %><a href="<%=pg%><%=to + 1%>">다음</a><% }
+     if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%>">맨끝</a><% } %>
   </div>
 <% } %>
 </main>

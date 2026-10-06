@@ -6,6 +6,7 @@
 --     care/requestlist · care/caregiverlist · care/caregiverprofile · care/caregivermypage
 --     care/jobpost · member/caregiverjoin · care/chatlist · care/chat
 --     care/matchdetail · care/offer · care/requestsend · community/list
+--     (+ community/write 의 공지 체크 칸 문구 3줄)
 --
 --  ★ add_site_text.sql 을 먼저 돌린 뒤에 돌린다 (그 파일이 site_text 표를 만든다).
 --  ★ 표 구조는 바꾸지 않는다. 문구 줄만 넣는다. table.sql 은 고치지 않았다.
@@ -242,17 +243,23 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 ('community.list.head.title.tag', 'community/list', '맨 위 제목 (태그 글 모음, {tag} 자리)', '#{tag} 글 모음', 'N', 1),
 ('community.list.head.title',     'community/list', '맨 위 제목',                           '게시글 목록', 'N', 2),
 ('community.list.head.desc',      'community/list', '맨 위 설명',                           '같은 상황을 겪은 분들의 글을 찾아보세요.', 'N', 3),
-('community.list.sum.noreview',   'community/list', '태그 요약 — 인증 후기 없을 때',        '아직 인증 후기가 없습니다', 'N', 4);
+('community.list.sum.noreview',   'community/list', '태그 요약 — 인증 후기 없을 때',        '아직 인증 후기가 없습니다', 'N', 4),
+('community.list.notice.count',   'community/list', '공지 모아 보기 — 공지 수 ({n} 자리)',  '공지 {n}건', 'N', 5),
 
--- 확인용 : 화면별 문구 수 (케어 ② 12개 화면 · 합계 196)
+-- ── 커뮤니티 글쓰기 — 공지 체크 칸 (community/write, 관리자에게만 보인다) ──
+('community.write.notice.title',  'community/write', '공지 — 제목',                         '공지', 'N', 1),
+('community.write.notice.label',  'community/write', '공지 — 체크 칸 글자',                 '공지로 등록', 'N', 2),
+('community.write.notice.desc',   'community/write', '공지 — 체크 칸 설명',                 '체크하면 게시글 목록 맨 위에 고정되고, 공지 모아보기에도 나옵니다. 분류는 정보로 정해집니다.', 'N', 3);
+
+-- 확인용 : 화면별 문구 수 (케어 ② 12개 화면 + 글쓰기 공지 칸 · 합계 200)
 SELECT page_key AS 화면, count(*) AS 문구수
 FROM site_text
 WHERE page_key IN ('care/requestlist','care/caregiverlist','care/caregiverprofile','care/caregivermypage',
                    'care/jobpost','member/caregiverjoin','care/chatlist','care/chat',
-                   'care/matchdetail','care/offer','care/requestsend','community/list')
+                   'care/matchdetail','care/offer','care/requestsend','community/list','community/write')
 GROUP BY page_key
 UNION ALL
 SELECT '합계', count(*) FROM site_text
 WHERE page_key IN ('care/requestlist','care/caregiverlist','care/caregiverprofile','care/caregivermypage',
                    'care/jobpost','member/caregiverjoin','care/chatlist','care/chat',
-                   'care/matchdetail','care/offer','care/requestsend','community/list');
+                   'care/matchdetail','care/offer','care/requestsend','community/list','community/write');
