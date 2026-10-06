@@ -86,6 +86,7 @@ boolean isSit = tagBean != null && "SITUATION".equals(tagBean.getTagKind());
 
 String myGu = (String) session.getAttribute("guKey");      // 로그인한 회원의 구 — "우리 동네" 버튼에 쓴다
 %>
+<% PageText pageTxt = new PageText("community/list", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -131,8 +132,8 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
   <div class="page-head-inner">
     <div class="crumb">커뮤니티 &nbsp;›&nbsp;
       <b><%= cat != null ? h(catMap.get(cat)) : "전체 글" %></b></div>
-    <h1><%= tagBean != null ? "#" + h(tagBean.getTagName()) + " 글 모음" : "게시글 목록" %></h1>
-    <p>같은 상황을 겪은 분들의 글을 찾아보세요.</p>
+    <h1><%= tagBean != null ? pageTxt.text("community.list.head.title.tag", "{tag}", h(tagBean.getTagName())) : pageTxt.text("community.list.head.title") %></h1>
+    <p><%= pageTxt.text("community.list.head.desc") %></p>
   </div>
 </section>
 
@@ -171,7 +172,7 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
 <%   } %>
     <div class="it"><span>이 태그의 인기 물품 · 대여 가능</span>
 <%   if (prod == null || prod.size() == 0) { %>
-      <small style="margin-left:0">아직 인증 후기가 없습니다</small>
+      <small style="margin-left:0"><%= pageTxt.text("community.list.sum.noreview") %></small>
 <%   } else { for (String[] pr : prod) { %>
       <div style="font-size:14px;font-weight:700;margin-top:3px"><%=h(pr[0])%><small>후기 <%=pr[1]%> · 대여 가능 <%=pr[2]%>대</small></div>
 <%   } } %>

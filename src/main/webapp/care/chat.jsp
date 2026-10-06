@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.care.*" %>
+<%@ page import="careshare.common.*" %>
 <%!
 	static String h(String v) {
 		if (v == null) return "";
@@ -93,12 +94,12 @@ String ver = MatchMgr.offerVersion(link);
 // 돌보미의 "제안 보내기" 버튼 — 문의 중인 연결에서만, 제안 규칙(요청서당 1회·하루 10건·연결 한도 등)을 통과할 때만
 int offerChk = -1;
 if (isCaregiver && "CHAT".equals(link.getStatus()) && !ended) offerChk = mm.checkOffer(link.getRequestNo(), myId);
-String offerWhy = null;
-if      (offerChk == 1) offerWhy = "제안을 받을 수 없는 요청서입니다.";
-else if (offerChk == 2) offerWhy = "이미 제안했거나 연결이 끝난 요청서입니다.";
-else if (offerChk == 3) offerWhy = "오늘 보낼 수 있는 제안 10건을 모두 보냈습니다.";
-else if (offerChk == 4) offerWhy = "지금은 제안을 보낼 수 없는 상태입니다.";
-else if (offerChk == 5) offerWhy = "이 요청서는 진행 중인 문의가 가득 찼습니다.";
+String offerWhy = null;                      // 제안을 보낼 수 없는 이유의 문구 이름 (문구는 DB 에 있다)
+if      (offerChk == 1) offerWhy = "care.chat.why.closed";
+else if (offerChk == 2) offerWhy = "care.chat.why.done";
+else if (offerChk == 3) offerWhy = "care.chat.why.limit";
+else if (offerChk == 4) offerWhy = "care.chat.why.status";
+else if (offerChk == 5) offerWhy = "care.chat.why.full";
 boolean canEditOffer = offered && !iAmReceiver && caregiverSent && isCaregiver;     // 보낸 돌보미만 고칠 수 있다
 
 // 신고 (CMU-15) — 매칭 상세와 같은 규칙이다. 신고 대상은 이 연결의 돌보미라서 요청서를 쓴 보호자 쪽만 할 수 있다
@@ -107,6 +108,7 @@ boolean reported = canReport && new careshare.community.ReportMgr().isReported("
 
 String ctx = request.getContextPath();
 %>
+<% PageText pageTxt = new PageText("care/chat", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -201,7 +203,7 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
     </div>
 
     <div class="rm-sub">
-      <%= disclosed ? "매칭이 확정되어 실명과 연락처가 공개되었습니다" : "매칭 확정 전에는 실명과 연락처가 공개되지 않습니다" %>
+      <%= disclosed ? pageTxt.text("care.chat.sub.open") : pageTxt.text("care.chat.sub.closed") %>
     </div>
 
     <div class="msgs" id="msgs">
@@ -246,9 +248,9 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 <%  if (offered) { %>
     <div class="pin">
       <div class="l">
-        <h4><%= iAmReceiver ? (caregiverSent ? "돌보미가 제안을 보냈습니다" : "보호자가 돌봄 요청을 보냈습니다")
-                            : (caregiverSent ? "보호자에게 제안을 전송했습니다" : "돌보미에게 돌봄 요청을 전송했습니다") %>
-          <% if (!iAmReceiver) { %><span>상대방의 수락을 기다리고 있습니다</span><% } %></h4>
+        <h4><%= iAmReceiver ? (caregiverSent ? pageTxt.text("care.chat.pin.recv.offer") : pageTxt.text("care.chat.pin.recv.request"))
+                            : (caregiverSent ? pageTxt.text("care.chat.pin.send.offer") : pageTxt.text("care.chat.pin.send.request")) %>
+          <% if (!iAmReceiver) { %><span><%= pageTxt.text("care.chat.pin.waiting") %></span><% } %></h4>
         <div class="d"><b><%=link.getOfferStart()%><%= link.getOfferEnd() == null ? " 부터" : " ~ " + link.getOfferEnd() %></b>
           · 시간당 <b><%= link.getOfferPay() > 0 ? String.format("%,d", link.getOfferPay()) + "원" : "금액 협의" %></b></div>
 <%    if (link.getOfferMsg() != null && !"".equals(link.getOfferMsg())) { %>
@@ -272,18 +274,18 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
     <div class="tools">
 <%    if (offerChk == 0) { %>
       <a class="btn btn-primary btn-sm" href="<%=ctx%>/care/offer.jsp?request_no=<%=link.getRequestNo()%>&link_no=<%=linkNo%>">제안 보내기</a>
-      <small>기간과 시간당 금액을 정해 보호자에게 제안합니다.</small>
+      <small><%= pageTxt.text("care.chat.tools.offer") %></small>
 <%    } else { %>
       <button type="button" class="btn btn-ghost btn-sm" disabled>제안 보내기</button>
-      <small><%=offerWhy%></small>
+      <small><%= pageTxt.text(offerWhy) %></small>
 <%    } %>
     </div>
 <%  } %>
 
 <%  if (ended) { %>
-    <div class="warn-line" style="color:var(--sub);font-weight:700;">종료된 대화입니다. 더 이상 메시지를 보낼 수 없습니다.</div>
+    <div class="warn-line" style="color:var(--sub);font-weight:700;"><%= pageTxt.text("care.chat.warn.ended") %></div>
 <%  } else if (!disclosed) { %>
-    <div class="warn-line">매칭 확정 전에는 전화번호 같은 연락처를 보낼 수 없습니다.</div>
+    <div class="warn-line"><%= pageTxt.text("care.chat.warn.contact") %></div>
 <%  } %>
 
     <form class="send" id="chatForm" method="post" action="<%=ctx%>/care/chatProc.jsp">

@@ -60,6 +60,7 @@ String[] taskOpt = { "식사 보조", "병원 동행", "투약 확인", "이동�
 String[] dayName = { "월","화","수","목","금","토","일" };
 Vector<TagBean> sitTags = new TagMgr().listTag("SITUATION");        // 경험 상황 태그 선택지
 %>
+<% PageText pageTxt = new PageText("care/caregiverlist", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -96,15 +97,15 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>돌보미 찾기</b></div>
-    <h1>돌보미 찾기</h1>
-    <p>요청서를 쓰시면 조건에 맞는 분을 점수 순으로 찾아 드립니다. 여기서는 그냥 둘러보실 수 있습니다.</p>
+    <h1><%= pageTxt.text("care.caregiverlist.head.title") %></h1>
+    <p><%= pageTxt.text("care.caregiverlist.head.desc") %></p>
   </div>
 </section>
 
 <main>
   <form class="filter" method="get">
     <input type="hidden" name="sort" value="<%=sort%>">
-    <h3>조건으로 좁히기</h3>
+    <h3><%= pageTxt.text("care.caregiverlist.filter.title") %></h3>
     <div class="fg">
       <h4>지역</h4>
       <select name="region">
@@ -146,7 +147,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 
   <div class="cards">
     <div class="ch">
-      <span class="cnt">모두 <b><%=total%></b>명</span>
+      <span class="cnt"><%= pageTxt.text("care.caregiverlist.count", total) %></span>
       <div class="tabs">
         <a class="<%= "rating".equals(sort) ? "on" : "" %>" href="?sort=rating<%=cond%>">평점 순</a>
         <a class="<%= "career".equals(sort) ? "on" : "" %>" href="?sort=career<%=cond%>">경력 순</a>
@@ -156,8 +157,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 
 <% if (list.size() == 0) { %>
     <div class="empty">
-      <p>조건에 맞는 돌보미가 없습니다</p>
-      <span>조건을 줄여 보시거나, 요청서를 써서 돌보미의 제안을 기다려 보세요.</span>
+      <p><%= pageTxt.text("care.caregiverlist.empty.title") %></p>
+      <span><%= pageTxt.text("care.caregiverlist.empty.desc") %></span>
     </div>
 <% } else { %>
     <div class="grid3">

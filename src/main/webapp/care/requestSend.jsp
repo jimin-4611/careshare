@@ -55,6 +55,7 @@ else if ("save".equals(err))  errMsg = "요청을 보내지 못했습니다. 잠
 String nm = (m.getName() == null || m.getName().length() == 0) ? "돌보미" : m.getName();
 String[] dayName = { "월","화","수","목","금","토","일" };
 %>
+<% PageText pageTxt = new PageText("care/requestsend", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -74,8 +75,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <a href="<%=profile%>">돌보미 프로필</a> &nbsp;›&nbsp; <b>돌봄 요청 보내기</b></div>
-    <h1>돌봄 요청 보내기</h1>
-    <p>구직 중인 <%=h(nm.substring(0, 1))%>○○ 돌보미에게 내 요청서로 돌봄을 직접 요청합니다. 돌보미가 수락하면 매칭이 확정됩니다.</p>
+    <h1><%= pageTxt.text("care.requestsend.head.title") %></h1>
+    <p><%= pageTxt.text("care.requestsend.head.desc", "{name}", h(nm.substring(0, 1)) + "○○") %></p>
   </div>
 </section>
 
@@ -86,8 +87,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <% if (job == null) { %>
   <div class="empty">
-    <p>지금은 구직 중이 아닌 돌보미입니다</p>
-    <span>돌봄 요청은 모집 중인 구직 공고가 있는 돌보미에게만 보낼 수 있습니다. 대신 문의하기로 먼저 이야기를 나눠 보세요.</span>
+    <p><%= pageTxt.text("care.requestsend.nojob.title") %></p>
+    <span><%= pageTxt.text("care.requestsend.nojob.desc") %></span>
     <br><br><a class="btn btn-primary btn-sm" href="<%=profile%>">프로필로 돌아가기</a>
   </div>
 <% } else {
@@ -100,7 +101,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
                   : (job.getCareTypeEtc() != null && !"".equals(job.getCareTypeEtc()) ? job.getCareTypeEtc() : "기타");
 %>
   <div class="sum">
-    <h2>돌보미의 구직 공고</h2>
+    <h2><%= pageTxt.text("care.requestsend.job.title") %></h2>
     <dl class="dl">
       <dt>가능 기간</dt><dd><%=job.getStartDate()%> ~ <%=job.getEndDate()%> · <%=h(ctype)%></dd>
       <dt>요일·시각</dt><dd><%= dsb.length() == 0 ? "요일 협의" : dsb.toString() %> &nbsp;<%= job.getStartTime() == null ? "" : job.getStartTime().substring(0, 5) %> ~ <%= job.getEndTime() == null ? "" : job.getEndTime().substring(0, 5) %></dd>
@@ -110,8 +111,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
 <%   if (myReqs.size() == 0) { %>
   <div class="empty">
-    <p>모집 중인 내 요청서가 없습니다</p>
-    <span>돌봄 요청은 요청서로 보냅니다. 요청서를 먼저 쓰시면 조건에 맞는 돌보미를 추천해 드립니다.</span>
+    <p><%= pageTxt.text("care.requestsend.noreq.title") %></p>
+    <span><%= pageTxt.text("care.requestsend.noreq.desc") %></span>
     <br><br><a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/requestForm.jsp">요청서 쓰러 가기</a>
   </div>
 <%   } else { %>
@@ -120,8 +121,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <input type="hidden" name="post_no" value="<%=job.getPostNo()%>">
 
   <div class="form-sec">
-    <h2>어느 요청서로 보낼까요<span class="req">*</span></h2>
-    <p class="sh">모집 중인 내 요청서만 고를 수 있습니다. 요청서의 기간과 일정이 그대로 전달됩니다.</p>
+    <h2><%= pageTxt.text("care.requestsend.pick.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("care.requestsend.pick.desc") %></p>
 <%     for (int i = 0; i < myReqs.size(); i++) {
          CareRequestBean rq = myReqs.get(i);
          String rt = "SENIOR".equals(rq.getTargetType()) ? "어르신" : "DISABLED".equals(rq.getTargetType()) ? "장애가 있는 가족"
@@ -140,7 +141,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>시간당 금액<span class="req">*</span></h2>
+    <h2><%= pageTxt.text("care.requestsend.pay.title") %><span class="req">*</span></h2>
     <div class="field">
       <input type="number" name="offer_pay" id="payInput" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)"
              value="<%= myReqs.get(0).getPay() > 0 ? String.valueOf(myReqs.get(0).getPay()) : "" %>">
@@ -148,7 +149,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
   <div class="form-sec">
-    <h2>돌보미에게 전할 말</h2>
+    <h2><%= pageTxt.text("care.requestsend.msg.title") %></h2>
     <div class="field">
       <textarea name="offer_msg" rows="5" maxlength="500" placeholder="돌봄이 필요한 상황과 부탁드리고 싶은 점을 적어 주세요."></textarea>
     </div>
@@ -156,7 +157,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg">보내면 돌보미에게 알림이 가고, 돌보미가 수락하면 매칭이 확정됩니다. 이름과 연락처는 그때 공개됩니다.</span>
+      <span class="msg"><%= pageTxt.text("care.requestsend.foot") %></span>
       <a class="btn btn-ghost" href="<%=profile%>">취소</a>
       <button type="submit" class="btn btn-primary">돌봄 요청 보내기</button>
     </div>

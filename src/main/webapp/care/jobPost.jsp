@@ -97,6 +97,7 @@ if (err != null) {
 	else                          errMsg = "입력한 내용을 다시 확인해 주세요.";
 }
 %>
+<% PageText pageTxt = new PageText("care/jobpost", "ADMIN".equals(session.getAttribute("typeKey"))); %>
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -122,8 +123,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>구직 공고</b></div>
-    <h1><%= edit != null ? "구직 공고 고치기" : "구직 공고 올리기" %></h1>
-    <p>지금 구하고 계신 조건을 올리시면 보호자 검색에 나옵니다.</p>
+    <h1><%= edit != null ? pageTxt.text("care.jobpost.head.title.edit") : pageTxt.text("care.jobpost.head.title") %></h1>
+    <p><%= pageTxt.text("care.jobpost.head.desc") %></p>
   </div>
 </section>
 
@@ -139,9 +140,9 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <% } %>
 
   <div class="mylist">
-    <h2>내 공고</h2>
+    <h2><%= pageTxt.text("care.jobpost.mine.title") %></h2>
 <% if (myPost.size() == 0) { %>
-    <div class="r"><span class="t"><small>아직 올린 공고가 없습니다.</small></span></div>
+    <div class="r"><span class="t"><small><%= pageTxt.text("care.jobpost.mine.none") %></small></span></div>
 <% } %>
 <%
 for (JobPostBean p : myPost) {
@@ -179,8 +180,8 @@ for (JobPostBean p : myPost) {
 
 <% if (hasOpen && edit == null) { %>
   <div class="empty">
-    <p>모집 중인 공고가 있습니다</p>
-    <span>공고는 동시에 1개만 올릴 수 있습니다. 위 공고를 고치거나 마감한 뒤에 새로 올려 주세요.</span>
+    <p><%= pageTxt.text("care.jobpost.open.title") %></p>
+    <span><%= pageTxt.text("care.jobpost.open.desc") %></span>
   </div>
 <% } else { %>
 <%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (돌봄 요청서와 같은 방식) --%>
@@ -193,7 +194,7 @@ for (JobPostBean p : myPost) {
        job_post 테이블에 제목 컬럼이 없고, 기능 설계서 CGV-06 의 입력 항목에도 없다. --%>
 
   <div class="form-sec">
-    <h2>기간과 형태<span class="req">*</span></h2>
+    <h2><%= pageTxt.text("care.jobpost.term.title") %><span class="req">*</span></h2>
     <div class="field">
       <label>형태</label>
       <div class="seg">
@@ -208,12 +209,12 @@ for (JobPostBean p : myPost) {
       <div class="field"><label>시작일</label><input type="date" name="start_date" id="sd" value="<%=startDate%>"></div>
       <div class="field"><label>종료일</label><input type="date" name="end_date" id="ed" value="<%=endDate%>"></div>
     </div>
-    <p class="hint">기간이 지나면 공고는 자동으로 마감(기간 지남)됩니다. 하루 돌봄은 종료일이 시작일과 같습니다.</p>
+    <p class="hint"><%= pageTxt.text("care.jobpost.term.hint") %></p>
   </div>
 
   <div class="form-sec">
-    <h2>가능한 요일과 시각<span class="req">*</span></h2>
-    <p class="sh">돌보미 등록에 적으신 값이 기본으로 들어갑니다. 이 공고에서만 다르게 하실 수 있습니다.</p>
+    <h2><%= pageTxt.text("care.jobpost.time.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("care.jobpost.time.desc") %></p>
     <%-- 형태가 하루면 이 칸을 숨긴다. 요일은 저장할 때 시작일의 요일로 정해진다 (jobProc.jsp) --%>
     <div class="field" id="dayField">
       <label>요일</label>
@@ -229,17 +230,17 @@ for (JobPostBean p : myPost) {
         <select name="start_time" id="st"></select><span>부터</span>
         <select name="end_time" id="et"></select><span>까지</span>
       </div>
-      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다(야간 돌봄). 근무는 최대 23시간 30분까지라 시작과 끝 시각을 같게 할 수 없습니다.</p>
+      <p class="hint"><%= pageTxt.text("care.jobpost.time.hint") %></p>
     </div>
   </div>
 
   <div class="form-sec">
-    <h2>희망 금액<span class="req">*</span></h2>
+    <h2><%= pageTxt.text("care.jobpost.pay.title") %><span class="req">*</span></h2>
     <div class="row">
       <div class="field">
         <label>시간당 금액 (원)</label>
         <input type="number" name="pay" id="pay" min="0" max="1000000" step="10" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
-        <p class="hint">10원 단위로, 최대 1,000,000원까지 적을 수 있습니다.</p>
+        <p class="hint"><%= pageTxt.text("care.jobpost.pay.hint") %></p>
       </div>
       <div class="field">
         <label>협의 여부</label>
@@ -252,8 +253,8 @@ for (JobPostBean p : myPost) {
   </div>
 
   <div class="form-sec">
-    <h2>프로필에서 가져오는 값</h2>
-    <p class="sh">돌볼 수 있는 대상·할 수 있는 일·활동 지역은 돌보미 프로필의 값을 그대로 씁니다. 바꾸려면 마이페이지에서 프로필을 고쳐 주세요.</p>
+    <h2><%= pageTxt.text("care.jobpost.profile.title") %></h2>
+    <p class="sh"><%= pageTxt.text("care.jobpost.profile.desc") %></p>
     <div class="chips">
 <% for (CaregiverOptionBean o : rgList) { %><span><%=h(o.getCodeValue())%></span><% } %>
 <% for (CaregiverOptionBean o : tgList) {
@@ -266,7 +267,7 @@ for (JobPostBean p : myPost) {
   </div>
 
   <div class="form-sec">
-    <h2>하고 싶은 말</h2>
+    <h2><%= pageTxt.text("care.jobpost.intro.title") %></h2>
     <div class="field">
       <textarea name="intro" rows="6" maxlength="2000" placeholder="어떤 돌봄을 주로 해 오셨는지, 어떤 조건이면 좋은지 적어 주세요."><%=h(intro)%></textarea>
     </div>
@@ -274,7 +275,7 @@ for (JobPostBean p : myPost) {
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg">올리시면 바로 검색에 나옵니다. 동시에 올릴 수 있는 공고는 1개입니다.</span>
+      <span class="msg"><%= pageTxt.text("care.jobpost.foot") %></span>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/care/caregiverMypage.jsp?tab=post">취소</a>
       <button type="submit" class="btn btn-primary"><%= edit != null ? "고치기" : "공고 올리기" %></button>
     </div>
