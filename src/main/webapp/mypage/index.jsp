@@ -68,11 +68,20 @@ Vector<TagBean>          sitTags  = new Vector<TagBean>();
 Vector<TagBean>          itemTags = new Vector<TagBean>();
 int[] act   = new int[5];
 int[] trust = new int[4];
+/* 내 활동의 작은 칸 — post(쓴 글, 처음) / answer(쓴 답변) / comment(쓴 댓글) (10월 6일 추가) */
+String sub = request.getParameter("sub");
+if (!"answer".equals(sub) && !"comment".equals(sub)) sub = "post";
+Vector<MyReplyBean> replies = new Vector<MyReplyBean>();
 
 if ("match".equals(tab))  links   = pMgr.listMatch(myId);
 if ("rental".equals(tab) || "review".equals(tab)) rentals = pMgr.listRental(myId);
 if ("alert".equals(tab))  alerts  = pMgr.listAlert(myId);
-if ("post".equals(tab)) { posts = bMgr.listByMember(myId); act = bMgr.getActivity(myId); }
+if ("post".equals(tab)) {
+	act = bMgr.getActivity(myId);
+	if ("answer".equals(sub))       replies = pMgr.listMyAnswer(myId);
+	else if ("comment".equals(sub)) replies = pMgr.listMyComment(myId);
+	else                            posts   = bMgr.listByMember(myId);
+}
 if ("trust".equals(tab))  trust   = pMgr.getTrustCount(myId);
 if ("profile".equals(tab)) {
 	myTarget = mgr.getOption(myId, "TARGET");
@@ -101,6 +110,7 @@ if (msg != null) {
 	else if ("v2".equals(msg)) { msgText = "전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678"; msgOk = false; }
 	else if ("v3".equals(msg)) { msgText = "이메일 주소를 다시 확인해 주세요."; msgOk = false; }
 	else if ("v4".equals(msg)) { msgText = "상세 주소는 100자까지 적을 수 있습니다."; msgOk = false; }
+	else if ("v5".equals(msg)) { msgText = "주소 다시 찾기로 부산광역시 안의 주소를 골라 주세요."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
@@ -226,10 +236,19 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         </div>
         <div class="field" style="margin-top:14px">
           <label>주소</label>
-          <input type="text" readonly style="background:#f6f9f8"
-                 value="<%= h(me.getAddr1()) %>">
-          <input type="text" name="addr2" style="margin-top:8px"
-                 value="<%= h(me.getAddr2()) %>">
+          <%-- 주소 다시 찾기 (MEM-05, 10월 6일 추가). 가입 화면과 같은 주소 찾기 창을 쓴다.
+               고르면 setZip 이 아래 두 숨은 칸을 채운다. 비어 있으면 updateProc 가 주소를 그대로 둔다 --%>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="addr1View" readonly style="background:#f6f9f8;flex:1"
+                   value="<%= h(me.getAddr1()) %>">
+            <button type="button" class="btn btn-ghost" style="flex:none" onclick="openZip()">주소 다시 찾기</button>
+          </div>
+          <input type="hidden" name="zipcode" id="zip" value="">
+          <input type="hidden" name="addr1"   id="addr1" value="">
+          <input type="text" name="addr2" id="addr2" maxlength="100" style="margin-top:8px"
+                 placeholder="상세 주소 (동·호수)" value="<%= h(me.getAddr2()) %>">
+          <p id="zipNote" style="display:none;margin:8px 0 0;font-size:12px;color:var(--mint-dark)">
+            새 주소를 골랐습니다. 상세 주소를 확인하신 뒤 저장을 눌러 주세요.</p>
         </div>
         <%-- 등급 보유 여부 (MEM-05). 용품 찾기에서 급여 적용 기관을 먼저 보여 주는 데 쓴다 (SCH-04).
              설계서가 "동의 시에만 저장" 이라고 해서 안내 문구를 같이 둔다 --%>
@@ -269,6 +288,19 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       if (f.elements['email'].value.trim() && f.elements['email'].value.indexOf('@') < 1) return warnField(f.elements['email'], '이메일 주소를 다시 확인해 주세요.');
       return true;
     }
+    /* 주소 찾기 창 (member/zipcode.jsp). 고른 줄을 setZip 으로 돌려준다 — 가입 화면과 같다 */
+    function openZip(){
+      window.open('<%=request.getContextPath()%>/member/zipcode.jsp', 'zip',
+                  'width=520,height=560,scrollbars=yes');
+    }
+    function setZip(zip, addr){
+      document.getElementById('zip').value       = zip;
+      document.getElementById('addr1').value     = addr;
+      document.getElementById('addr1View').value = addr;
+      document.getElementById('addr2').value     = '';       // 예전 상세 주소는 새 주소와 맞지 않는다
+      document.getElementById('zipNote').style.display = 'block';
+      document.getElementById('addr2').focus();
+    }
     function checkPw(f){
       if (!f.oldpw.value)                 return warnField(f.oldpw,  '지금 비밀번호를 적어 주세요.');
       if (f.newpw.value.length < 4)       return warnField(f.newpw,  '새 비밀번호는 네 자 이상이어야 합니다.');
@@ -279,7 +311,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
     <div class="form-sec">
       <h2>회원 탈퇴</h2>
-      <p class="sh">진행 중인 매칭이나 반납하지 않은 물품이 있으면 탈퇴하실 수 없습니다.
+      <p class="sh">진행 중인 매칭이나 대여(승인 대기·수령 대기·대여 중·연체)가 있으면 탈퇴하실 수 없습니다.
         쓰신 글과 후기는 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</p>
       <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴</a>
     </div>
@@ -554,7 +586,47 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <div><b><%= act[3] %></b><small>받은 도움됐어요</small></div>
       <div><b><%= act[4] %></b><small>채택된 답변</small></div>
     </div>
-<%   if (posts.size() == 0) { %>
+    <%-- 쓴 글 · 답변 · 댓글을 골라 본다 (MYP-05, 10월 6일 추가). .tabs 는 공통 CSS --%>
+    <div class="tabs">
+      <a class="<%= "post".equals(sub) ? "on" : "" %>"    href="?tab=post">쓴 글<span class="n"><%= act[0] %></span></a>
+      <a class="<%= "answer".equals(sub) ? "on" : "" %>"  href="?tab=post&sub=answer">쓴 답변<span class="n"><%= act[1] %></span></a>
+      <a class="<%= "comment".equals(sub) ? "on" : "" %>" href="?tab=post&sub=comment">쓴 댓글<span class="n"><%= act[2] %></span></a>
+    </div>
+<% if (!"post".equals(sub)) {
+     boolean isAns = "answer".equals(sub);
+     if (replies.size() == 0) { %>
+    <div class="nonebox">아직 쓰신 <%= isAns ? "답변" : "댓글" %>이 없습니다.<br>
+      <a href="<%=request.getContextPath()%>/community/list.jsp" style="color:var(--mint-dark)">커뮤니티 둘러보기</a></div>
+<%   }
+     for (int i = 0; i < replies.size(); i++) {
+         MyReplyBean r = replies.get(i);
+         String bst = r.getBoardStatus();
+         boolean gone = "DELETED".equals(bst) || "HIDDEN".equals(bst);     // 지워졌거나 가려진 글은 열 수 없다
+         String body = r.getContent() == null ? "" : r.getContent().replace("\r", "").replace("\n", " ");
+         if (body.length() > 80) body = body.substring(0, 80) + "…";
+         String badgeCls, badgeTxt;
+         if (isAns) { boolean picked = "Y".equals(r.getPickYn());
+                      badgeCls = picked ? "b-mint" : "b-gray";  badgeTxt = picked ? "채택됨" : "답변"; }
+         else       { badgeCls = "b-gray"; badgeTxt = "ANSWER".equals(r.getTargetKind()) ? "답변에 댓글" : "글에 댓글"; }
+%>
+    <div class="mrow">
+      <span class="badge <%= badgeCls %>"><%= badgeTxt %></span>
+      <span class="t"><b><%= h(body) %></b>
+        <small><%= r.getRegDate() == null ? "" : r.getRegDate().substring(0, 10) %> &nbsp;|&nbsp;
+          <%= gone ? ("DELETED".equals(bst) ? "지워진 글" : "가려진 글") : "글 : " + h(r.getBoardTitle()) %></small></span>
+<%       if (!gone) { %>
+      <span class="a">
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= r.getBoardNo() %>">글 보기</a>
+      </span>
+<%       } %>
+    </div>
+<%   }
+     int all = isAns ? act[1] : act[2];
+     if (all > replies.size()) { %>
+    <p style="font-size:13px;color:var(--sub);text-align:center">최근 <%= replies.size() %>개만 보여 드립니다.</p>
+<%   }
+   } else {
+     if (posts.size() == 0) { %>
     <div class="nonebox">아직 쓰신 글이 없습니다.<br>
       <a href="<%=request.getContextPath()%>/community/write.jsp" style="color:var(--mint-dark)">첫 글 쓰기</a></div>
 <%   }
@@ -577,7 +649,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= b.getBoardNo() %>">보기</a>
       </span>
     </div>
-<%   } %>
+<%   }
+   } %>
 
   <% } else if ("match".equals(tab)) { %>
     <%-- ═══ 문의·매칭 내역 (MYP-09) ═══ --%>

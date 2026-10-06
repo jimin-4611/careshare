@@ -57,12 +57,27 @@ bean.setAddr2(addr2);
    값이 있는지로 Y/N 을 정한다. 체크를 푸는 것도 저장돼야 한다 */
 bean.setCareGradeYn("Y".equals(request.getParameter("care_grade_yn")) ? "Y" : "N");
 
-/* 주소를 다시 찾은 경우에만 세 칸을 바꾼다 */
-if (request.getParameter("zipcode") != null
- && !"".equals(request.getParameter("zipcode"))) {
-	bean.setZipcode(request.getParameter("zipcode"));
-	bean.setAddr1(request.getParameter("addr1"));
-	bean.setGu(request.getParameter("gu"));
+/* 주소를 다시 찾은 경우에만 세 칸을 바꾼다 (MEM-05 주소 다시 찾기, 10월 6일 수정)
+   구(gu)는 화면에서 받지 않고 가입 때(joinProc)처럼 주소에서 뽑는다.
+   화면 값을 믿으면 주소와 다른 구가 저장될 수 있다. 부산 16개 구·군이 아니면 막는다. */
+String zip   = request.getParameter("zipcode");
+String addr1 = request.getParameter("addr1");
+if (zip != null && !"".equals(zip.trim())) {
+	String gu = "";
+	if (addr1 != null) {
+		for (String g : new String[]{"강서구","금정구","기장군","남구","동구","동래구","부산진구",
+		                             "북구","사상구","사하구","서구","수영구","연제구","영도구",
+		                             "중구","해운대구"}) {
+			if (addr1.contains(g)) { gu = g; break; }
+		}
+	}
+	if ("".equals(gu) || zip.trim().length() > 5 || addr1.length() > 100) {     // gu 가 있으면 addr1 은 null 이 아니다
+		response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=info&msg=v5");
+		return;
+	}
+	bean.setZipcode(zip.trim());
+	bean.setAddr1(addr1);
+	bean.setGu(gu);
 }
 
 mgr.updateMember(bean);

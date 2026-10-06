@@ -22,6 +22,9 @@
      용품      — 품목명 · 제조사 · 모델명. 승인된 기관의 물품만.
      커뮤니티  — 글 제목 · 내용. 신고로 가려진 글은 빼고.
    돌보미는 이름으로 찾지 않는다. 개인정보라서, 대신 태그로 열린 요청서를 잇는다.
+   ★ 돌보미를 찾으려는 분은 돌보미 검색(SCH-05, care/caregiverList.jsp)으로 안내한다 (10월 6일 추가)
+     결과 아래 "돌보미" 칸, 결과가 없을 때 안내 문구, 상황 태그 줄의 "경험 있는 돌보미" 버튼.
+     caregiverList 는 exp=태그코드 로 그 상황 경험이 있는 돌보미를 걸러 준다.
    각 영역의 "더 보기" 는 그 영역의 검색 화면으로 검색어를 넘긴다.
    ════════════════════════════════════════════════════════════════ */
 request.setAttribute("menu",  "");
@@ -58,6 +61,12 @@ if (q.length() > 0) {
 	catMap       = bMgr.getCategoryMap();
 }
 boolean nothing = (q.length() > 0 && tags.size() == 0 && productTotal == 0 && boardTotal == 0);
+
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 6일 수정, 돌봄 찾기 홈과 같은 방식).
+     관리자로 들어오면 오른쪽 아래 "문구 고치기" 로 화면에서 바로 고친다 (inc/bottom.jsp).
+     안내 문장 가운데 끼어 있던 "돌보미 검색" 링크는 문구 아래 따로 둔다 (문구만 DB 에 두기 위해). */
+PageText pageTxt = new PageText("search", "ADMIN".equals(session.getAttribute("typeKey")));
+String cgLink = request.getContextPath() + "/care/caregiverList.jsp";
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -88,12 +97,13 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
 .row .n b{display:block;font-size:16px;color:var(--mint-dark)}
 .none{padding:26px 22px;color:#9ba7a4;font-size:14px}
 .help{background:var(--mint-soft);border-radius:var(--r-md);padding:16px 20px;font-size:14px;color:#2c7d70;line-height:1.8}
+.help .go{display:inline-block;margin-top:6px;font-weight:700;color:var(--mint-dark);text-decoration:none}
 </style>
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1>통합 검색</h1>
-    <p>돌봄 상황, 용품, 커뮤니티 글을 한 번에 찾습니다. 문장으로 적으셔도 상황 태그를 찾아 드립니다.</p>
+    <h1><%= pageTxt.text("search.head.title") %></h1>
+    <p><%= pageTxt.text("search.head.desc") %></p>
   </div>
 </section>
 
@@ -106,24 +116,24 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
 
 <% if (q.length() == 0) { %>
   <div class="help">
-    찾고 싶은 말을 적어 주세요.<br>
-    · 용품 이름 — <b>휠체어</b>, <b>전동 침대</b><br>
-    · 돌봄 상황 — <b>치매 초기</b>, <b>퇴원 후</b>, 또는 <b>밤에 잠을 안 주무세요</b> 처럼 문장으로
+    <%= pageTxt.text("search.guide") %><br>
+    <a class="go" href="<%= cgLink %>">돌보미 검색 바로가기 ›</a>
   </div>
 
 <% } else if (nothing) { %>
   <div class="help">
-    "<b><%= qHtml %></b>" 에 맞는 결과가 없습니다.<br>
-    다른 말로 적어 보시거나, 짧게 줄여서 찾아 보세요. (예 : "전동 휠체어 대여" → "휠체어")
+    <%-- {q} 자리에 검색어가 굵게 들어간다. qHtml 은 위에서 특수문자를 바꾼 값이다 --%>
+    <%= pageTxt.text("search.nothing", "{q}", "<b>" + qHtml + "</b>") %><br>
+    <a class="go" href="<%= cgLink %>">돌보미 검색 바로가기 ›</a>
   </div>
 
 <% } else { %>
   <%-- ═══ 상황 태그 — 케어와 커뮤니티를 잇는다 ═══ --%>
   <div class="sec">
-    <div class="sec-h"><h2>상황 태그<small><%= tags.size() %>개</small></h2></div>
+    <div class="sec-h"><h2><%= pageTxt.text("search.tag.title") %><small><%= tags.size() %>개</small></h2></div>
     <div class="tagbox">
 <%   if (tags.size() == 0) { %>
-      <div style="font-size:14px;color:#9ba7a4">맞는 상황 태그가 없습니다.</div>
+      <div style="font-size:14px;color:#9ba7a4"><%= pageTxt.text("search.tag.none") %></div>
 <%   }
      for (int i = 0; i < tags.size(); i++) {
          TagBean t = tags.get(i);
@@ -134,6 +144,7 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
         <span class="go">
 <%       if (sit) { %>
           <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp?tag=<%= t.getTagCode() %>">열린 요청서</a>
+          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/caregiverList.jsp?exp=<%= t.getTagCode() %>">경험 있는 돌보미</a>
 <%       } %>
           <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= t.getTagCode() %>">관련 글</a>
         </span>
@@ -145,14 +156,14 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
   <%-- ═══ 용품 ═══ --%>
   <div class="sec">
     <div class="sec-h">
-      <h2>용품<small><%= productTotal %>건</small></h2>
+      <h2><%= pageTxt.text("search.item.title") %><small><%= productTotal %>건</small></h2>
 <%   if (productTotal > products.size()) { %>
       <a href="<%=request.getContextPath()%>/share/search.jsp?keyword=<%= qUrl %>">용품 찾기에서 더 보기 ›</a>
 <%   } %>
     </div>
     <div class="list">
 <%   if (products.size() == 0) { %>
-      <div class="none">맞는 용품이 없습니다.</div>
+      <div class="none"><%= pageTxt.text("search.item.none") %></div>
 <%   }
      for (int i = 0; i < products.size(); i++) {
          ProductBean p = products.get(i); %>
@@ -172,14 +183,14 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
   <%-- ═══ 커뮤니티 ═══ --%>
   <div class="sec">
     <div class="sec-h">
-      <h2>커뮤니티<small><%= boardTotal %>건</small></h2>
+      <h2><%= pageTxt.text("search.board.title") %><small><%= boardTotal %>건</small></h2>
 <%   if (boardTotal > boards.size()) { %>
       <a href="<%=request.getContextPath()%>/community/list.jsp?keyword=<%= qUrl %>">게시글 더 보기 ›</a>
 <%   } %>
     </div>
     <div class="list">
 <%   if (boards.size() == 0) { %>
-      <div class="none">맞는 글이 없습니다.</div>
+      <div class="none"><%= pageTxt.text("search.board.none") %></div>
 <%   }
      for (int i = 0; i < boards.size(); i++) {
          BoardBean b = boards.get(i);
@@ -194,6 +205,17 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
         <span class="n"><b><%= b.getHelpfulCount() %></b>도움됨</span>
       </a>
 <%   } %>
+    </div>
+  </div>
+
+  <%-- ═══ 돌보미 — 이름으로 찾지 않고 돌보미 검색으로 안내한다 (SCH-06) ═══ --%>
+  <div class="sec">
+    <div class="sec-h">
+      <h2><%= pageTxt.text("search.cg.title") %></h2>
+      <a href="<%= cgLink %>">돌보미 검색으로 가기 ›</a>
+    </div>
+    <div class="help">
+      <%= pageTxt.text("search.cg.desc") %>
     </div>
   </div>
 <% } %>

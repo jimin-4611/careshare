@@ -14,9 +14,10 @@ if (session.getAttribute("idKey") == null) {
 }
 
 MemberMgr mgr = new MemberMgr();
-int block = mgr.checkWithdraw((String) session.getAttribute("idKey"));   // 0 이면 탈퇴 가능
+/* 탈퇴를 막는 건들. 비어 있으면 탈퇴할 수 있다 (10월 6일 수정 — 이유만 알리던 것을 건별 목록으로) */
+java.util.Vector<String> blocks = mgr.listWithdrawBlock((String) session.getAttribute("idKey"));
 
-/* leaveProc 가 돌려보낸 결과 — 6 비밀번호 다름 / 7 진행 중인 매칭 / 8 반납 안 한 물품 */
+/* leaveProc 가 돌려보낸 결과 — 6 비밀번호 다름 / 7 진행 중인 매칭·대여 */
 String msg = request.getParameter("msg");
 %>
 <%@ include file="/inc/top.jsp" %>
@@ -35,6 +36,7 @@ main{width:560px;margin:0 auto;padding:44px 0 100px}
 .card2 ul{margin:0 0 20px;padding-left:18px;font-size:14px;color:#5b6b68;line-height:1.9}
 .no-box{background:#fdf1ee;border:1px solid #f1cdc0;color:#a8512e;border-radius:var(--r-sm);
   padding:12px 15px;font-size:14px;margin-bottom:18px;line-height:1.7}
+.no-box ul{margin:8px 0 0;padding-left:18px;color:#a8512e;font-size:13px;line-height:1.8}
 </style>
 
 <section class="page-head">
@@ -46,20 +48,24 @@ main{width:560px;margin:0 auto;padding:44px 0 100px}
 <% if ("6".equals(msg)) { %>
     <div class="no-box">비밀번호가 맞지 않아 탈퇴하지 못했습니다.</div>
 <% } %>
-<% if (block == 1 || "7".equals(msg)) { %>
-    <div class="no-box">진행 중인 매칭이 있어 지금은 탈퇴하실 수 없습니다.<br>돌봄을 마치신 뒤에 다시 시도해 주세요.</div>
-<% } else if (block == 2 || "8".equals(msg)) { %>
-    <div class="no-box">반납하지 않은 물품이 있어 지금은 탈퇴하실 수 없습니다.<br>기관에 반납하신 뒤에 다시 시도해 주세요.</div>
+<% if (blocks.size() > 0) { %>
+    <div class="no-box">아래 <%= blocks.size() %>건이 진행 중이라 지금은 탈퇴하실 수 없습니다.
+      <ul>
+<%   for (int i = 0; i < blocks.size(); i++) { %>
+        <li><%= blocks.get(i).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") %></li>
+<%   } %>
+      </ul>
+    </div>
 <% } %>
 
     <h2>탈퇴하면 이렇게 됩니다</h2>
     <ul>
       <li>같은 아이디로 다시 로그인하실 수 없습니다.</li>
       <li>쓰신 글과 후기는 다른 분들께 도움이 되도록 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</li>
-      <li>모집 중인 요청서는 취소되고, 진행 중이던 문의도 함께 닫힙니다.</li>
+      <li>모집 중인 요청서는 취소되고, 진행 중이던 문의도 함께 닫힙니다. 대화하던 돌보미에게는 대화 종료 알림이 갑니다.</li>
     </ul>
 
-<% if (block == 0) { %>
+<% if (blocks.size() == 0) { %>
     <%-- 링크 한 번으로 탈퇴되면 안 되므로 비밀번호를 받는다 --%>
     <form method="post" action="<%=request.getContextPath()%>/member/leaveProc.jsp"
           onsubmit="return confirm('정말 탈퇴하시겠습니까? 되돌릴 수 없습니다.')">

@@ -21,6 +21,9 @@ import careshare.common.DBConnectionMgr;
  * 자바에서 계산해도 충분히 빠르고, 한 줄씩 찍어보며 확인할 수 있다.
  *
  * 배점 : 일정 30 · 업무 25 · 상황 경험 15 · 평점 15 · 신뢰와 응답 15
+ *
+ * 일정은 구직 공고가 있으면 공고의 일정, 없으면 프로필의 일정으로 본다 (3.6, 10월 6일 수정).
+ * 공고는 "지금 이 기간에 이 시간으로 일을 구한다" 는 문서라 프로필보다 새 정보이기 때문이다.
  */
 public class RecommendMgr {
 
@@ -66,7 +69,7 @@ public class RecommendMgr {
 
 			/* 1. 요청서를 읽는다 */
 			sql = "select member_id, target_type, gu, day_bit, start_time, end_time, pref_gender, "
-			    + "       care_type, start_date "
+			    + "       care_type, start_date, end_date "
 			    + "from care_request where request_no=?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
@@ -82,8 +85,15 @@ public class RecommendMgr {
 			String rPrefG  = rs.getString("pref_gender");   /* 선호 성별. 안 골랐으면 null */
 			String rType   = rs.getString("care_type");
 			Date   rSDate  = rs.getDate("start_date");
+			Date   rEDate  = rs.getDate("end_date");        /* 정기인데 끝을 안 정했으면 null */
 			rs.close();
 			pstmt.close();
+
+			/* 요청 기간의 마지막 날 — 공고 기간과 겹치는지 볼 때 쓴다.
+			   하루 돌봄은 시작일 하루, 끝을 안 정한 정기는 끝이 없는 것으로 본다 */
+			if (rSDate == null) rSDate = new Date(System.currentTimeMillis());
+			Date rLast = "ONEDAY".equals(rType) ? rSDate
+			           : (rEDate != null ? rEDate : Date.valueOf("9999-12-31"));
 
 			/* 하루 돌봄은 그날 하루뿐이다. 요일은 시작일의 요일로 본다 (10월 6일 수정).
 			   전에는 요일을 고르지 않으면 0000000 이 되어 요일 비율이 1.0 으로 계산됐고,
@@ -97,12 +107,28 @@ public class RecommendMgr {
 			Vector<String> rTagName = getTagName(con, rTag);
 
 			/* 2. 1단계 후보 필터링
-			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외 */
-			sql = "select c.member_id, c.day_bit, c.start_time, c.end_time, "
-			    + "       c.avg_rating, c.review_count, c.response_rate, c.gender, m.match_grade "
-			    + "from   caregiver c, member m "
-			    + "where  c.member_id = m.member_id "
-			    + "and    c.approve_status = 'APPROVED' "
+			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외
+
+			      ★ 일정은 구직 공고를 먼저 본다 (3.6 "공고가 있는 돌보미는 공고의 가능 기간·일정", 10월 6일 수정)
+			        게시 중(OPEN)이고 가능 기간이 요청 기간과 하루라도 겹치는 공고가 있으면
+			        그 공고의 요일·시각을 쓰고, 없으면 프로필의 요일·시각을 쓴다 (coalesce).
+			        기간이 안 겹치는 공고는 이번 요청과 상관없는 구직이라 프로필로 본다.
+			        그렇게 하지 않으면 공고를 올린 돌보미만 기간 밖 요청에서 빠지고,
+			        공고가 없는 돌보미는 그대로 남는 어긋남이 생긴다.
+			        돌보미는 공고를 하나만 게시할 수 있다(CGV-06). 혹시 둘이 걸리면 최근 공고 하나만 쓴다 (아래 seen). */
+			sql = "select c.member_id, "
+			    + "       coalesce(j.day_bit,    c.day_bit)    as day_bit, "
+			    + "       coalesce(j.start_time, c.start_time) as start_time, "
+			    + "       coalesce(j.end_time,   c.end_time)   as end_time, "
+			    + "       c.avg_rating, c.review_count, c.response_rate, c.gender, m.match_grade, "
+			    + "       j.post_no "
+			    + "from   caregiver c "
+			    + "join   member m on c.member_id = m.member_id "
+			    + "left join job_post j on j.member_id = c.member_id "
+			    + "                    and j.status = 'OPEN' "
+			    + "                    and j.start_date <= ? "
+			    + "                    and j.end_date   >= ? "
+			    + "where  c.approve_status = 'APPROVED' "
 			    + "and    c.active_yn = 'Y' "
 			    + "and    m.status = 'ACTIVE' "
 			    + "and    m.match_grade != 'LIMITED' "
@@ -112,17 +138,24 @@ public class RecommendMgr {
 			    + "               where o.member_id = c.member_id and o.kind='REGION' and o.code_value = ?) "
 			    /* 요청서를 쓴 본인은 뺀다. 돌보미도 보호자처럼 요청서를 쓸 수 있는데,
 			       조건이 자기 것 그대로라 그냥 두면 자기가 100점으로 1등이 된다 */
-			    + "and    c.member_id != ?";
+			    + "and    c.member_id != ? "
+			    + "order by 1, j.post_no desc";
 			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, rTarget);
-			pstmt.setString(2, rGu);
-			pstmt.setString(3, rOwner);
+			pstmt.setDate(  1, rLast);      // 공고 시작일 <= 요청 마지막 날
+			pstmt.setDate(  2, rSDate);     // 공고 종료일 >= 요청 시작일
+			pstmt.setString(3, rTarget);
+			pstmt.setString(4, rGu);
+			pstmt.setString(5, rOwner);
 			rs = pstmt.executeQuery();
 
 			Vector<RecommendBean> list = new Vector<RecommendBean>();
+			Vector<String> seen = new Vector<String>();     // 이미 계산한 돌보미
 
 			while (rs.next()) {
 				String cgvId = rs.getString("member_id");
+				if (seen.contains(cgvId)) continue;          // 공고가 둘 걸린 경우 — 최근 공고 줄만 쓴다
+				seen.add(cgvId);
+				boolean byPost = rs.getInt("post_no") > 0;   // 공고 일정으로 계산했는지 (추천 이유 문장에 쓴다)
 
 				/* 2-1. 일정 일치 30점 = 요일 겹침 비율 × 시간 겹침 비율 */
 				double dayRate  = dayOverlap(rDay, rs.getString("day_bit"));
@@ -166,7 +199,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(cgvId);
 				bean.setScore(score);
-				bean.setReason(makeReason(sched, task, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
+				bean.setReason(makeReason(byPost, sched, task, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
 				list.add(bean);
 			}
 			rs.close();
@@ -295,12 +328,13 @@ public class RecommendMgr {
 	}
 
 	/* 추천 이유 문장 — 점수 기여가 큰 항목만 적는다 */
-	private String makeReason(double sched, double task,
+	private String makeReason(boolean byPost, double sched, double task,
 	                          Vector<String> rTag, Vector<String> rTagName, Vector<String> cExp,
 	                          int reviewCount, double rating) {
 		StringBuffer sb = new StringBuffer();
-		if (sched >= 0.99) sb.append("요청 일정과 모두 일치");
-		else if (sched >= 0.6) sb.append("일정 대부분 가능");
+		/* 공고 일정으로 계산했으면 그렇게 적는다. 보호자가 공고를 열어 보면 같은 일정이 나온다 (10월 6일 추가) */
+		if (sched >= 0.99) sb.append(byPost ? "구직 공고 일정과 모두 일치" : "요청 일정과 모두 일치");
+		else if (sched >= 0.6) sb.append(byPost ? "구직 공고 일정 대부분 가능" : "일정 대부분 가능");
 
 		if (task >= 0.99) {
 			if (sb.length() > 0) sb.append(" · ");

@@ -91,6 +91,12 @@ boolean noticeWarn = false;
 String sessType = (String) session.getAttribute("typeKey");
 String who      = "AGENCY".equals(sessType) ? "기관" : "돌보미";
 String joinPage = "AGENCY".equals(sessType) ? "/member/agencyJoin.jsp" : "/member/caregiverJoin.jsp";
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 6일 수정, 돌봄 찾기 홈과 같은 방식).
+     관리자로 들어오면 오른쪽 아래 "문구 고치기" 로 화면에서 바로 고친다 (inc/bottom.jsp).
+     위쪽 안내 띠(승인 대기·반려·정지·탈퇴)는 상황에 따라 바뀌는 처리 결과라 코드에 남긴다.
+     오른쪽 그림(hero-visual)의 돌보미 카드도 그림이라 그대로 둔다. */
+PageText pageTxt = new PageText("index", "ADMIN".equals(sessType));
+
 if ("1".equals(suspended) && session.getAttribute("idKey") != null) {
 	noticeTx = "이용이 정지된 계정입니다. 글쓰기·신청이 제한됩니다.";
 } else if (approve != null && session.getAttribute("idKey") != null) {
@@ -139,7 +145,7 @@ if ("1".equals(suspended) && session.getAttribute("idKey") != null) {
     font-size:40px;line-height:1.28;letter-spacing:-.045em;
     font-weight:800;color:#263b37;
   }
-.hero h1 span{color:var(--mint-dark)}
+.hero h1 span,.hero h1 b{color:var(--mint-dark)}
 .hero p{
     margin:17px 0 28px;color:#6b7b77;font-size:16px;line-height:1.7;
   }
@@ -275,12 +281,9 @@ body.as-caregiver nav a.for-caregiver,
 <section class="hero">
   <div class="hero-inner">
     <div class="hero-copy">
-      <div class="eyebrow">CARE &amp; SHARE</div>
-      <h1>돌봄이 필요할 때,<br><span>케어쉐어</span>에서 찾아보세요.</h1>
-      <p>
-        돌봄이 필요한 가족을 위한 사람과 용품을<br>
-        한 곳에서 찾고, 경험을 함께 나눌 수 있어요.
-      </p>
+      <div class="eyebrow"><%= pageTxt.text("main.hero.eyebrow") %></div>
+      <h1><%= pageTxt.text("main.hero.title") %></h1>
+      <p><%= pageTxt.text("main.hero.desc") %></p>
 
       <%-- 통합 검색 — 돌봄 상황 태그 · 용품 · 커뮤니티 글을 한 번에 찾는다 (totalSearch.jsp) --%>
       <form class="search" method="get" action="<%=request.getContextPath()%>/totalSearch.jsp">
@@ -320,8 +323,8 @@ body.as-caregiver nav a.for-caregiver,
   <section class="section">
     <div class="section-head">
       <div>
-        <h2>무엇을 찾고 계신가요?</h2>
-        <p>돌봄이 필요한 상황에 맞는 서비스를 바로 찾아보세요.</p>
+        <h2><%= pageTxt.text("main.go.title") %></h2>
+        <p><%= pageTxt.text("main.go.desc") %></p>
       </div>
     </div>
 
@@ -330,8 +333,8 @@ body.as-caregiver nav a.for-caregiver,
         <div class="left">
           <div class="shortcut-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2d9788" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></div>
           <div>
-            <h3>돌봄 찾기</h3>
-            <p>돌봄 요청서를 작성하거나<br>조건에 맞는 돌보미를 찾아보세요.</p>
+            <h3><%= pageTxt.text("main.go.care.title") %></h3>
+            <p><%= pageTxt.text("main.go.care.desc") %></p>
           </div>
         </div>
         <div class="arrow">›</div>
@@ -341,8 +344,8 @@ body.as-caregiver nav a.for-caregiver,
         <div class="left">
           <div class="shortcut-icon"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#7a64c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="4" r="1.6"/><path d="M9 7v6h6l3 6"/><path d="M9 10h5"/><circle cx="9.5" cy="16.5" r="4.5"/></svg></div>
           <div>
-            <h3>용품 찾기</h3>
-            <p>필요한 복지·돌봄 용품을 검색하고<br>대여 가능한 기관을 확인해보세요.</p>
+            <h3><%= pageTxt.text("main.go.share.title") %></h3>
+            <p><%= pageTxt.text("main.go.share.desc") %></p>
           </div>
         </div>
         <div class="arrow">›</div>
@@ -354,15 +357,15 @@ body.as-caregiver nav a.for-caregiver,
   <section class="section">
     <div class="section-head">
       <div>
-        <h2>상황별로 찾아보기</h2>
-        <p>돌봄 상황 태그를 선택하면 관련 정보와 서비스를 확인할 수 있어요.</p>
+        <h2><%= pageTxt.text("main.tag.title") %></h2>
+        <p><%= pageTxt.text("main.tag.desc") %></p>
       </div>
       <a class="more" href="<%=request.getContextPath()%>/community/list.jsp">전체 태그 보기 ›</a>
     </div>
 
     <div class="tags">
       <% if (hotTags.size() == 0) { %>
-        <span style="font-size:14px;color:#9ba7a4">아직 등록된 상황 태그가 없습니다.</span>
+        <span style="font-size:14px;color:#9ba7a4"><%= pageTxt.text("main.tag.none") %></span>
       <% } else {
            for (int i = 0; i < hotTags.size(); i++) {
                TagBean tg = hotTags.get(i);
@@ -378,8 +381,8 @@ body.as-caregiver nav a.for-caregiver,
   <section class="section">
     <div class="section-head">
       <div>
-        <h2>케어쉐어에서 찾고 있어요</h2>
-        <p>돌봄과 용품, 커뮤니티에서 지금 확인할 수 있는 정보를 모았어요.</p>
+        <h2><%= pageTxt.text("main.now.title") %></h2>
+        <p><%= pageTxt.text("main.now.desc") %></p>
       </div>
     </div>
 
@@ -423,7 +426,7 @@ body.as-caregiver nav a.for-caregiver,
          }
      }
      String hhmm = timeRange(q.getStartTime(), q.getEndTime()); %>
-        <h3>나에게 맞는 요청서</h3>
+        <h3><%= pageTxt.text("main.care.req.title") %></h3>
         <%-- 위에서 "나에게 맞는 요청서" 라고 보여 줬으니, 눌렀을 때도 같은 조건(fit=Y)으로
              열려야 한다. 안 붙이면 전체 목록이 나와서 방금 본 요청서를 다시 찾아야 한다 --%>
         <a href="<%=request.getContextPath()%>/care/requestList.jsp?fit=Y" style="color:inherit;text-decoration:none">
@@ -439,16 +442,15 @@ body.as-caregiver nav a.for-caregiver,
         <div class="info-row"><span>형태</span><span><%= ctName %></span></div>
         <div class="info-row"><span>금액</span><span><%= q.getPay() > 0 ? "시간당 " + String.format("%,d", q.getPay()) + "원" : "협의" %></span></div>
 <% } else if (topCgv.size() == 0 && selReq != null) { %>
-        <h3>내 요청서에 맞는 돌보미</h3>
-        <p style="font-size:13px;color:#8a9694">이 요청서의 조건에 맞는 돌보미를 아직 찾지 못했습니다.<br>
-          요일·시간이나 지역을 넓히면 더 많은 돌보미를 만날 수 있습니다.</p>
+        <h3><%= pageTxt.text("main.care.fit.title") %></h3>
+        <p style="font-size:13px;color:#8a9694"><%= pageTxt.text("main.care.fit.none") %></p>
         <a class="care-more" href="<%=request.getContextPath()%>/care/recommend.jsp?request_no=<%= selReq.getRequestNo() %>">추천 화면에서 보기 ›</a>
 <% } else if (topCgv.size() == 0) { %>
-        <h3>추천 돌보미</h3>
-        <p style="font-size:13px;color:#8a9694">지금 구직 중인 돌보미가 없습니다.</p>
+        <h3><%= pageTxt.text("main.care.top.title") %></h3>
+        <p style="font-size:13px;color:#8a9694"><%= pageTxt.text("main.care.top.none") %></p>
 <% } else {
      RecommendBean cg = topCgv.get(0); %>
-        <h3><%= cgvFit ? "내 요청서에 맞는 돌보미" : "추천 돌보미" %></h3>
+        <h3><%= pageTxt.text(cgvFit ? "main.care.fit.title" : "main.care.top.title") %></h3>
         <%-- 요청서에 맞는 돌보미면 프로필에서 그 요청서가 미리 골라져 있게 request_no 를 넘긴다 --%>
         <a href="<%=request.getContextPath()%>/care/caregiverProfile.jsp?id=<%= cg.getCaregiverId() %><%= cgvFit ? "&request_no=" + selReq.getRequestNo() : "" %>" style="color:inherit;text-decoration:none">
         <div class="profile">
@@ -483,10 +485,10 @@ body.as-caregiver nav a.for-caregiver,
       <%-- SHARE : 인기 용품 --%>
       <div class="panel">
         <div class="panel-label">SHARE</div>
-        <h3>인기 용품</h3>
+        <h3><%= pageTxt.text("main.share.title") %></h3>
         <div class="item-thumb"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#7c9c95" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="4" r="1.6"/><path d="M9 7v6h6l3 6"/><path d="M9 10h5"/><circle cx="9.5" cy="16.5" r="4.5"/></svg></div>
 <% if (hotItem.size() == 0) { %>
-        <div class="item-meta">등록된 용품이 없습니다.</div>
+        <div class="item-meta"><%= pageTxt.text("main.share.none") %></div>
 <% } else {
      ProductBean hp = hotItem.get(0); %>
         <a href="<%=request.getContextPath()%>/totalSearch.jsp?q=<%= java.net.URLEncoder.encode(hp.getItemName(), "UTF-8") %>" style="color:inherit;text-decoration:none">
@@ -499,9 +501,9 @@ body.as-caregiver nav a.for-caregiver,
       <%-- COMMUNITY : 미해결 질문 --%>
       <div class="panel">
         <div class="panel-label">COMMUNITY</div>
-        <h3>미해결 질문</h3>
+        <h3><%= pageTxt.text("main.qna.title") %></h3>
 <% if (openQna.size() == 0) { %>
-        <p style="font-size:13px;color:#8a9694">답변을 기다리는 질문이 없습니다.</p>
+        <p style="font-size:13px;color:#8a9694"><%= pageTxt.text("main.qna.none") %></p>
 <% }
    for (int i = 0; i < openQna.size(); i++) {
        BoardBean qb = openQna.get(i); %>
@@ -520,26 +522,26 @@ body.as-caregiver nav a.for-caregiver,
   <section class="section">
     <div class="section-head">
       <div>
-        <h2>커뮤니티에서 함께 나눠요</h2>
-        <p>돌봄 경험과 정보를 나누고 필요한 서비스로 바로 이어질 수 있어요.</p>
+        <h2><%= pageTxt.text("main.cmu.title") %></h2>
+        <p><%= pageTxt.text("main.cmu.desc") %></p>
       </div>
       <a class="more" href="<%=request.getContextPath()%>/community/home.jsp">커뮤니티 홈 ›</a>
     </div>
 
     <div class="community-box">
       <div class="community-col">
-        <h3>돌봄 정보</h3>
-        <p>돌봄을 시작하면서 궁금했던 이야기와 실제 경험을 확인해보세요.</p>
+        <h3><%= pageTxt.text("main.cmu.info.title") %></h3>
+        <p><%= pageTxt.text("main.cmu.info.desc") %></p>
         <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=INFO">게시글 보기 ›</a>
       </div>
       <div class="community-col">
-        <h3>용품 후기</h3>
-        <p>실제로 대여하고 사용한 용품에 대한 인증 후기를 확인해보세요.</p>
+        <h3><%= pageTxt.text("main.cmu.review.title") %></h3>
+        <p><%= pageTxt.text("main.cmu.review.desc") %></p>
         <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=REVIEW">후기 보기 ›</a>
       </div>
       <div class="community-col">
-        <h3>질문과 답변</h3>
-        <p>궁금한 내용을 질문하고 다른 이용자의 답변을 받아보세요.</p>
+        <h3><%= pageTxt.text("main.cmu.qna.title") %></h3>
+        <p><%= pageTxt.text("main.cmu.qna.desc") %></p>
         <a class="text-link" href="<%=request.getContextPath()%>/community/list.jsp?cat=QNA">질문 보기 ›</a>
       </div>
     </div>

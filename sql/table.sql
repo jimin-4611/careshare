@@ -459,6 +459,114 @@ CREATE TABLE `report` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='신고';
 
 
+-- site_text : 화면 안내 문구 (마스터 데이터, 10월 6일 추가)
+--  ★ 강사님 지시 : 바뀔 수 있는 글자는 JSP 에 박아 두지 않는다. 관리자가 화면에서 직접 고친다.
+--    JSP 에는 문구 이름(text_key)만 적고, 관리자로 들어가면 문구 옆의 연필로 고친다.
+--  ★ 이 표가 비면 화면의 안내 문구가 비어 보이므로 처음 문구를 여기서 같이 넣는다
+--    (board_category 와 같은 방식). 처음 문구는 원래 화면에 박혀 있던 글자 그대로다.
+--  ★ 문구가 늘어도 줄(INSERT)만 늘어난다. 표 구조는 바꿀 일이 없다.
+DROP TABLE IF EXISTS `site_text`;
+CREATE TABLE `site_text` (
+  `text_key` VARCHAR(50) NOT NULL  COMMENT '문구 이름. 예 care.home.need.title — JSP 에는 이 이름만 적는다',
+  `page_key` VARCHAR(30) NOT NULL  COMMENT '문구가 나오는 화면. 예 care/home',
+  `label` VARCHAR(50) NOT NULL  COMMENT '관리자가 고칠 때 보이는 설명',
+  `content` VARCHAR(500) NOT NULL  COMMENT '화면에 나오는 문구. 여러 줄은 줄바꿈으로 나눈다. {n} 자리에는 숫자가 들어간다',
+  `multi_yn` CHAR(1) NOT NULL DEFAULT 'N'  COMMENT '여러 줄 문구인지 Y/N. Y 면 고칠 때 여러 줄 칸이 뜬다',
+  `sort_no` INT NOT NULL DEFAULT 0  COMMENT '같은 화면 안에서의 순서',
+  `upd_id` VARCHAR(20) NULL  COMMENT '마지막으로 고친 관리자 아이디. 처음 넣은 문구는 비어 있다',
+  `upd_date` DATETIME NULL  COMMENT '마지막으로 고친 일시',
+  PRIMARY KEY (`text_key`),
+  KEY `idx_site_text_page` (`page_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='화면 안내 문구 (관리자가 화면에서 고친다)';
+
+INSERT INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`) VALUES
+('care.home.head.title',       'care/home', '맨 위 제목',                    '돌봄 찾기', 'N', 1),
+('care.home.head.desc',        'care/home', '맨 위 설명',                    '돌봄이 필요한 분과 돌봄을 하실 분이 서로 찾습니다. 부산광역시 안에서만 연결됩니다.', 'N', 2),
+('care.home.need.title',       'care/home', '돌봄이 필요합니다 — 제목',      '돌봄이 필요합니다', 'N', 3),
+('care.home.need.desc',        'care/home', '돌봄이 필요합니다 — 설명',      '어떤 도움이 필요한지 적어 두시면, 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.', 'N', 4),
+('care.home.need.steps',       'care/home', '돌봄이 필요합니다 — 단계 안내', '요청서에 대상, 필요한 도움, 요일과 시각, 지역을 적습니다\n맞는 돌보미가 점수와 이유와 함께 나옵니다\n최대 5명까지 문의해 보고, 한 명과 확정합니다', 'Y', 5),
+('care.home.job.title',        'care/home', '돌봄 일을 찾습니다 — 제목',     '돌봄 일을 찾습니다', 'N', 6),
+('care.home.job.desc',         'care/home', '돌봄 일을 찾습니다 — 설명',     '가능한 조건을 공고로 올려 두시면, 보호자가 먼저 찾아옵니다. 열려 있는 요청서를 직접 보실 수도 있습니다.', 'N', 7),
+('care.home.job.steps',        'care/home', '돌봄 일을 찾습니다 — 단계 안내', '돌보미 등록으로 가능한 조건을 적습니다\n구직 공고를 올리면 검색에 나옵니다\n열려 있는 요청서를 보고 먼저 제안할 수 있습니다', 'Y', 8),
+('care.home.job.open',         'care/home', '돌봄 일을 찾습니다 — 열린 요청서 수', '지금 먼저 제안할 수 있는 요청서가 {n}건 열려 있습니다.', 'N', 9),
+('care.home.job.onlycgv',      'care/home', '돌봄 일을 찾습니다 — 보호자에게 보이는 안내', '돌보미 활동은 돌보미 회원만 하실 수 있습니다.', 'N', 10),
+('care.home.mine.title',       'care/home', '내 요청서 — 제목',              '내 요청서', 'N', 11),
+('care.home.mine.guest.title', 'care/home', '내 요청서 — 로그인 전 안내',    '로그인하시면 내 요청서를 여기에서 보실 수 있습니다', 'N', 12),
+('care.home.mine.guest.desc',  'care/home', '내 요청서 — 로그인 전 설명',    '요청서를 쓰시면 조건이 맞는 돌보미를 점수 순으로 찾아 드립니다.', 'N', 13),
+('care.home.mine.cgv.title',   'care/home', '내 요청서 — 돌보미가 요청서 없을 때', '아직 쓰신 요청서가 없습니다', 'N', 14),
+('care.home.mine.cgv.desc',    'care/home', '내 요청서 — 돌보미가 요청서 없을 때 설명', '지금 열려 있는 요청서가 {n}건 있습니다. 직접 보시고 먼저 제안하실 수 있습니다.\n돌봄이 필요하시면 돌보미 회원도 요청서를 쓰실 수 있습니다.', 'Y', 15),
+('care.home.mine.empty.title', 'care/home', '내 요청서 — 요청서 없을 때',    '아직 진행 중인 요청서가 없습니다', 'N', 16),
+('care.home.mine.empty.desc',  'care/home', '내 요청서 — 요청서 없을 때 설명', '요청서를 쓰시면 조건이 맞는 돌보미를 점수와 이유와 함께 찾아 드립니다.', 'N', 17),
+('care.home.cg.title',         'care/home', '돌보미 찾아보기 — 제목',        '돌보미 찾아보기', 'N', 18),
+('care.home.cg.none',          'care/home', '돌보미 찾아보기 — 돌보미 없을 때', '아직 활동 중인 돌보미가 없습니다', 'N', 19),
+('care.home.fit.title',        'care/home', '맞춤 돌보미 — 제목',            '내 돌봄 프로필에 맞는 돌보미', 'N', 20),
+('care.home.fit.none.title',   'care/home', '맞춤 돌보미 — 없을 때',         '지금 조건에 맞게 구직 중인 돌보미가 없습니다', 'N', 21),
+('care.home.fit.none.desc',    'care/home', '맞춤 돌보미 — 없을 때 설명',    '마이페이지에서 돌봄 대상과 활동 지역을 정하시거나, 요청서를 쓰시면 일정까지 맞춰 찾아 드립니다.', 'N', 22),
+('care.home.tag.title',        'care/home', '상황으로 찾아보기 — 제목',      '상황으로 찾아보기', 'N', 23),
+('care.home.tag.none',         'care/home', '상황으로 찾아보기 — 요청서 없을 때', '지금은 모집 중인 요청서가 없습니다.', 'N', 24);
+
+-- 메인 · 커뮤니티 홈 · 통합 검색 (10월 6일 추가)
+INSERT INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`) VALUES
+('main.hero.eyebrow',       'index', '맨 위 작은 글씨',               'CARE & SHARE', 'N', 1),
+('main.hero.title',         'index', '맨 위 큰 제목',                 '돌봄이 필요할 때,\n[[케어쉐어]]에서 찾아보세요.', 'Y', 2),
+('main.hero.desc',          'index', '맨 위 설명',                    '돌봄이 필요한 가족을 위한 사람과 용품을\n한 곳에서 찾고, 경험을 함께 나눌 수 있어요.', 'Y', 3),
+('main.go.title',           'index', '바로가기 — 제목',               '무엇을 찾고 계신가요?', 'N', 4),
+('main.go.desc',            'index', '바로가기 — 설명',               '돌봄이 필요한 상황에 맞는 서비스를 바로 찾아보세요.', 'N', 5),
+('main.go.care.title',      'index', '바로가기 — 돌봄 찾기 제목',     '돌봄 찾기', 'N', 6),
+('main.go.care.desc',       'index', '바로가기 — 돌봄 찾기 설명',     '돌봄 요청서를 작성하거나\n조건에 맞는 돌보미를 찾아보세요.', 'Y', 7),
+('main.go.share.title',     'index', '바로가기 — 용품 찾기 제목',     '용품 찾기', 'N', 8),
+('main.go.share.desc',      'index', '바로가기 — 용품 찾기 설명',     '필요한 복지·돌봄 용품을 검색하고\n대여 가능한 기관을 확인해보세요.', 'Y', 9),
+('main.tag.title',          'index', '상황별로 찾아보기 — 제목',      '상황별로 찾아보기', 'N', 10),
+('main.tag.desc',           'index', '상황별로 찾아보기 — 설명',      '돌봄 상황 태그를 선택하면 관련 정보와 서비스를 확인할 수 있어요.', 'N', 11),
+('main.tag.none',           'index', '상황별로 찾아보기 — 태그 없을 때', '아직 등록된 상황 태그가 없습니다.', 'N', 12),
+('main.now.title',          'index', '찾고 있어요 — 제목',            '케어쉐어에서 찾고 있어요', 'N', 13),
+('main.now.desc',           'index', '찾고 있어요 — 설명',            '돌봄과 용품, 커뮤니티에서 지금 확인할 수 있는 정보를 모았어요.', 'N', 14),
+('main.care.req.title',     'index', 'CARE 칸 — 돌보미에게 맞는 요청서 제목', '나에게 맞는 요청서', 'N', 15),
+('main.care.fit.title',     'index', 'CARE 칸 — 내 요청서에 맞는 돌보미 제목', '내 요청서에 맞는 돌보미', 'N', 16),
+('main.care.fit.none',      'index', 'CARE 칸 — 맞는 돌보미 없을 때', '이 요청서의 조건에 맞는 돌보미를 아직 찾지 못했습니다.\n요일·시간이나 지역을 넓히면 더 많은 돌보미를 만날 수 있습니다.', 'Y', 17),
+('main.care.top.title',     'index', 'CARE 칸 — 추천 돌보미 제목',    '추천 돌보미', 'N', 18),
+('main.care.top.none',      'index', 'CARE 칸 — 돌보미 없을 때',      '지금 구직 중인 돌보미가 없습니다.', 'N', 19),
+('main.share.title',        'index', 'SHARE 칸 — 제목',               '인기 용품', 'N', 20),
+('main.share.none',         'index', 'SHARE 칸 — 용품 없을 때',       '등록된 용품이 없습니다.', 'N', 21),
+('main.qna.title',          'index', 'COMMUNITY 칸 — 제목',           '미해결 질문', 'N', 22),
+('main.qna.none',           'index', 'COMMUNITY 칸 — 질문 없을 때',   '답변을 기다리는 질문이 없습니다.', 'N', 23),
+('main.cmu.title',          'index', '커뮤니티 안내 — 제목',          '커뮤니티에서 함께 나눠요', 'N', 24),
+('main.cmu.desc',           'index', '커뮤니티 안내 — 설명',          '돌봄 경험과 정보를 나누고 필요한 서비스로 바로 이어질 수 있어요.', 'N', 25),
+('main.cmu.info.title',     'index', '커뮤니티 안내 — 돌봄 정보 제목', '돌봄 정보', 'N', 26),
+('main.cmu.info.desc',      'index', '커뮤니티 안내 — 돌봄 정보 설명', '돌봄을 시작하면서 궁금했던 이야기와 실제 경험을 확인해보세요.', 'N', 27),
+('main.cmu.review.title',   'index', '커뮤니티 안내 — 용품 후기 제목', '용품 후기', 'N', 28),
+('main.cmu.review.desc',    'index', '커뮤니티 안내 — 용품 후기 설명', '실제로 대여하고 사용한 용품에 대한 인증 후기를 확인해보세요.', 'N', 29),
+('main.cmu.qna.title',      'index', '커뮤니티 안내 — 질문과 답변 제목', '질문과 답변', 'N', 30),
+('main.cmu.qna.desc',       'index', '커뮤니티 안내 — 질문과 답변 설명', '궁금한 내용을 질문하고 다른 이용자의 답변을 받아보세요.', 'N', 31),
+('community.home.head.title',   'community/home', '맨 위 제목',              '커뮤니티', 'N', 1),
+('community.home.head.desc',    'community/home', '맨 위 설명',              '돌봄을 겪은 분들의 이야기가 모입니다. 궁금한 것을 물어보시고, 겪어 보신 것을 나눠 주세요.', 'N', 2),
+('community.home.mine.title',   'community/home', '맞춤 글 — 제목',          '내 돌봄 상황에 맞춘 글', 'N', 3),
+('community.home.mine.note',    'community/home', '맞춤 글 — 설명',          '마이페이지의 돌봄 프로필에서 고른 대상과 관심 태그로 골랐습니다.', 'N', 4),
+('community.home.recent.title', 'community/home', '최근 글 — 제목',          '최근 글', 'N', 5),
+('community.home.recent.note',  'community/home', '최근 글 — 프로필 없을 때 안내', '마이페이지에서 돌봄 대상과 관심 태그를 정하시면 상황에 맞는 글을 먼저 보여 드립니다.', 'N', 6),
+('community.home.hot.title',    'community/home', '도움이 됐던 글 — 제목',   '도움이 됐던 글', 'N', 7),
+('community.home.noans.title',  'community/home', '답변 기다리는 질문 — 제목', '답변을 기다리는 질문', 'N', 8),
+('community.home.empty',        'community/home', '목록에 글이 없을 때',     '아직 글이 없습니다.', 'N', 9),
+('community.home.write.title',  'community/home', '글쓰기 — 제목',           '글쓰기', 'N', 10),
+('community.home.write.note',   'community/home', '글쓰기 — 안내',           '질문에 답해서 채택되면 신뢰 점수가 올라가고, 돌보미 추천 점수에도 반영됩니다.', 'N', 11),
+('community.home.tag.title',    'community/home', '상황으로 찾기 — 제목',    '상황으로 찾기', 'N', 12),
+('community.home.tag.note',     'community/home', '상황으로 찾기 — 안내',    '태그를 누르시면 같은 상황의 [[열린 요청서]]와 [[관련 복지용구]]도 함께 보실 수 있습니다.', 'N', 13),
+('community.home.rank.title',   'community/home', '답변 많이 하신 분 — 제목', '이번 주 답변을 많이 하신 분', 'N', 14),
+('community.home.rank.none',    'community/home', '답변 많이 하신 분 — 없을 때', '이번 주에는 아직 답변이 없습니다.', 'N', 15),
+('search.head.title',  'search', '맨 위 제목',                 '통합 검색', 'N', 1),
+('search.head.desc',   'search', '맨 위 설명',                 '돌봄 상황, 용품, 커뮤니티 글을 한 번에 찾습니다. 문장으로 적으셔도 상황 태그를 찾아 드립니다.', 'N', 2),
+('search.guide',       'search', '검색 전 안내',               '찾고 싶은 말을 적어 주세요.\n· 용품 이름 — [[휠체어]], [[전동 침대]]\n· 돌봄 상황 — [[치매 초기]], [[퇴원 후]], 또는 [[밤에 잠을 안 주무세요]] 처럼 문장으로\n· 돌보미 — 이름으로는 찾지 않습니다. 돌보미 검색에서 대상·지역·업무로 찾아 주세요', 'Y', 3),
+('search.nothing',     'search', '결과가 없을 때',             '"{q}" 에 맞는 결과가 없습니다.\n다른 말로 적어 보시거나, 짧게 줄여서 찾아 보세요. (예 : "전동 휠체어 대여" → "휠체어")\n돌보미를 찾으신다면 돌보미 검색에서 돌봄 대상·지역·가능 업무로 찾아 주세요. 돌보미는 개인 정보 보호를 위해 이름으로 찾지 않습니다.', 'Y', 4),
+('search.tag.title',   'search', '상황 태그 — 제목',           '상황 태그', 'N', 5),
+('search.tag.none',    'search', '상황 태그 — 없을 때',        '맞는 상황 태그가 없습니다.', 'N', 6),
+('search.item.title',  'search', '용품 — 제목',                '용품', 'N', 7),
+('search.item.none',   'search', '용품 — 없을 때',             '맞는 용품이 없습니다.', 'N', 8),
+('search.board.title', 'search', '커뮤니티 — 제목',            '커뮤니티', 'N', 9),
+('search.board.none',  'search', '커뮤니티 — 없을 때',         '맞는 글이 없습니다.', 'N', 10),
+('search.cg.title',    'search', '돌보미 — 제목',              '돌보미', 'N', 11),
+('search.cg.desc',     'search', '돌보미 — 안내',              '돌보미는 개인 정보 보호를 위해 이름으로 찾지 않습니다.\n돌보미 검색에서 돌봄 대상·지역·가능 업무로 찾아 주세요.', 'Y', 12);
+
+
 -- ════════ 2. 외래키 ════════
 -- ON DELETE 를 지정하지 않는다(기본 RESTRICT). 삭제는 상태 컬럼으로 처리한다.
 ALTER TABLE `member_option` ADD CONSTRAINT `fk_member_option_member_id` FOREIGN KEY (`member_id`) REFERENCES `member`(`member_id`);
