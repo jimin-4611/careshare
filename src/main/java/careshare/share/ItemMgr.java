@@ -373,6 +373,29 @@ public class ItemMgr {
 			pool.freeConnection(con, pstmt);
 		}
 	}
+	
+	/**
+	 * 수리 중인 실물을 수리 완료 처리한다.
+	 * REPAIR 상태인 실물만 AVAILABLE 상태로 변경한다.
+	 */
+	public void completeRepair(int itemNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update item set status = 'AVAILABLE', last_clean_date = curdate() where item_no = ? and status = 'REPAIR'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, itemNo);
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
 
 	/* ── 아래는 쉐어① 이 만든 것. 대여 신청 화면(화면 12)이 쓴다 ── */
 	/* 제품 번호로 제품 정보를 조회한다.*/

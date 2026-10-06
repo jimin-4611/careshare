@@ -91,6 +91,38 @@ if(selProductNo != 0){
 		document.pageFrm.nowPage.value = <%=pagePerBlock%> * (block - 1) + 1;
 		document.pageFrm.submit();
 	}
+	
+	let repairItemNo = 0;
+	let repairProductNo = 0;
+
+	/* 수리·소독 완료 팝업 열기 */
+	function openRepairModal(itemNo, productNo) {
+	    repairItemNo = itemNo;
+	    repairProductNo = productNo;
+
+	    document.getElementById("repairModal").style.display = "flex";
+	}
+
+	/* 수리·소독 완료 팝업 닫기 */
+	function closeRepairModal() {
+	    document.getElementById("repairModal").style.display = "none";
+
+	    repairItemNo = 0;
+	    repairProductNo = 0;
+	}
+
+	/* 수리·소독 완료 처리 */
+	function completeRepair() {
+	    if (repairItemNo <= 0 || repairProductNo <= 0) {
+	        return;
+	    }
+
+	    location.href =
+	        "<%=request.getContextPath()%>/share/itemProc.jsp"
+	        + "?act=repairComplete"
+	        + "&item_no=" + repairItemNo
+	        + "&product_no=" + repairProductNo;
+	}
 </script>
 
 <style>
@@ -107,6 +139,43 @@ if(selProductNo != 0){
 .pname small{font-size:12px;color:#8a9694;display:block;margin-top:2px}
 .act{display:flex;gap:6px;justify-content:flex-end}
 .page-head-inner{display:flex;align-items:flex-end}
+
+/* 수리·소독 완료 팝업 */
+.repair-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .35);
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.repair-box {
+    width: 420px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 24px;
+}
+
+.repair-box h3 {
+    margin: 0 0 6px;
+}
+
+.repair-desc {
+    margin: 0 0 20px;
+    color: var(--sub);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.repair-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
 </style>
 
 <section class="page-head">
@@ -327,15 +396,10 @@ if(selProductNo != 0){
 									href="<%=request.getContextPath()%>/share/rentalManage.jsp?rental_no=<%=rentalInfo[2]%>">
 									반납 처리 
 								</a>
-							<%}else if("CHECKING".equals(item.getStatus())){ %>
-								<a class="btn btn-ghost btn-sm"
-									href="<%=request.getContextPath()%>/share/rentalManage.jsp?item_no=<%=item.getItemNo()%>">
-									점검 완료 </a>
 							<%}else if("REPAIR".equals(item.getStatus())){ %>
-								<a class="btn btn-ghost btn-sm"
-									href="<%=request.getContextPath()%>/share/itemForm.jsp?no=<%=item.getItemNo()%>">
-									수리 완료
-								</a>
+								<button type="button" class="btn btn-ghost btn-sm" onclick="openRepairModal(<%=item.getItemNo()%>, <%=item.getProductNo()%>)">
+									수리·소독 완료
+								</button>
 							<%}else {%>
 								<a class="btn btn-ghost btn-sm"
 									href="<%=request.getContextPath()%>/share/itemForm.jsp?no=<%=item.getItemNo()%>">
@@ -356,4 +420,24 @@ if(selProductNo != 0){
     <input type="hidden" name="category" value="<%=category%>">
 </form>
 </main>
+
+<!-- 수리·소독 완료 모달 -->
+<div id="repairModal" class="repair-modal">
+    <div class="repair-box">
+        <h3>수리·소독 완료 처리</h3>
+        <p class="repair-desc">
+            해당 실물의 수리와 소독이 모두 완료되었습니까?<br>
+            완료 처리 시 대여 가능 상태로 변경됩니다.
+        </p>
+        <div class="repair-actions">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeRepairModal()">
+                취소
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="completeRepair()">
+                완료 처리
+            </button>
+        </div>
+    </div>
+</div>
+
 <%@ include file="/inc/bottom.jsp" %>

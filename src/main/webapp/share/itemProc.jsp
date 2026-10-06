@@ -27,6 +27,48 @@ ProductMgr pmgr = new ProductMgr();
 
 int agencyNo = pmgr.getAgencyNo(memberId);
 
+/* 수리 및 소독 완료 처리 */
+String act = request.getParameter("act");
+
+if ("repairComplete".equals(act)) {
+
+    String itemNoStr = request.getParameter("item_no");
+    String productNoStr = request.getParameter("product_no");
+
+    try {
+        int itemNo = Integer.parseInt(itemNoStr);
+        int productNo = Integer.parseInt(productNoStr);
+
+        /* 현재 로그인한 기관의 제품인지 확인 */
+        ProductBean product = pmgr.getProduct(productNo);
+
+        if (agencyNo > 0
+                && product != null
+                && product.getAgencyNo() == agencyNo) {
+
+            ItemBean item = imgr.getItem(itemNo);
+
+            /* 해당 제품에 속한 실물이며 현재 수리 중인 경우만 처리 */
+            if (item != null
+                    && item.getProductNo() == productNo
+                    && "REPAIR".equals(item.getStatus())) {
+
+                imgr.completeRepair(itemNo);
+            }
+        }
+
+    } catch (Exception e) {
+        /* 잘못된 요청값은 처리하지 않음 */
+    }
+
+    response.sendRedirect(
+        request.getContextPath()
+        + "/share/itemList.jsp?product_no="
+        + productNoStr
+    );
+    return;
+}
+
 /* 파일 업로드 폴더 */
 String itemDir = UploadPath.ITEM;
 
