@@ -58,6 +58,18 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
       rentalErrorMessage = "방문 수령 정보를 모두 입력해 주세요.";
   } else if ("delivery".equals(rentalError)) {
       rentalErrorMessage = "배송 받는 분 이름, 연락처, 주소를 모두 입력해 주세요.";
+  } else if ("input".equals(rentalError)) {
+      rentalErrorMessage = "입력값 또는 상품 정보를 다시 확인해 주세요.";
+  } else if ("date".equals(rentalError)) {
+      rentalErrorMessage = "대여 시작일 또는 방문일을 확인해 주세요.";
+  } else if ("period".equals(rentalError)) {
+      rentalErrorMessage = "선택한 대여 기간을 확인해 주세요.";
+  } else if ("stock".equals(rentalError)) {
+      rentalErrorMessage = "현재 대여 가능한 물품이 없습니다.";
+  } else if ("limited".equals(rentalError)) {
+      rentalErrorMessage = "현재 신뢰 등급에서는 신규 대여 신청이 제한됩니다.";
+  } else if ("caution".equals(rentalError)) {
+      rentalErrorMessage = "주의 등급은 동시에 1건만 대여 신청할 수 있습니다.";
   }
    
    

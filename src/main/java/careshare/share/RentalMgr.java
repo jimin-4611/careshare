@@ -872,6 +872,7 @@ public class RentalMgr {
 	public void insertRental(RentalBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
 		
 		try {
@@ -885,7 +886,7 @@ public class RentalMgr {
 				    + "grade_agree_yn, request_memo, status, reg_date) "
 				    + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', now())";
 			
-			pstmt = con.prepareStatement(sql);
+			pstmt = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
 			
 			pstmt.setInt(1, bean.getProductNo());
 
@@ -912,11 +913,16 @@ public class RentalMgr {
 			pstmt.setString(16, bean.getRequestMemo());
 
 			pstmt.executeUpdate();
+			rs = pstmt.getGeneratedKeys();
+
+			if (rs.next()) {
+				bean.setRentalNo(rs.getInt(1));
+			}
 			
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			pool.freeConnection(con, pstmt, rs);
 		}
 	}
 	
