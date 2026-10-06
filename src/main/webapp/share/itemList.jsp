@@ -222,10 +222,10 @@ if(selProductNo != 0){
     </div>
     
     <div class="tabs">
-	    <a class="tab <%=targetType.equals("") ? "on" : ""%>" href="?target_type=">전체 <%=sum[0]%></a>
-	    <a class="tab <%=targetType.equals("SENIOR") ? "on" : ""%>" href="?target_type=SENIOR">어르신 복구용구 (<%=seniorCount%>)</a>
-    	<a class="tab <%=targetType.equals("DISABLED") ? "on" : ""%>" href="?target_type=DISABLED">장애인 보조기기 (<%=disabledCount%>)</a>
-    	<a class="tab <%=targetType.equals("INFANT") ? "on" : ""%>" href="?target_type=INFANT">영유아 용품 (<%=infantCount%>)</a>
+	    <a class="tab <%=targetType.equals("") ? "on" : ""%>" href="?target_type=">전체 <b>(<%=sum[0]%>)</b></a>
+	    <a class="tab <%=targetType.equals("SENIOR") ? "on" : ""%>" href="?target_type=SENIOR">어르신 복구용구 <b>(<%=seniorCount%>)</b></a>
+    	<a class="tab <%=targetType.equals("DISABLED") ? "on" : ""%>" href="?target_type=DISABLED">장애인 보조기기 <b>(<%=disabledCount%>)</b></a>
+    	<a class="tab <%=targetType.equals("INFANT") ? "on" : ""%>" href="?target_type=INFANT">영유아 용품 <b>(<%=infantCount%>)</b></a>
 	</div>
 
     <table class="list">

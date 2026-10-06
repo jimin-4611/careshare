@@ -558,12 +558,12 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 <main>
   <div class="head2">
     <div class="tabs">
-      <a class="<%= "REQUESTED".equals(st)?"on":"" %>" href="?st=REQUESTED">승인 대기 <b><%=requestedCount%></b></a>
-      <a class="<%= "APPROVED".equals(st)?"on":"" %>" href="?st=APPROVED">수령 대기 <b><%=approvedCount%></b></a>
-      <a class="<%= "RENTED".equals(st)?"on":"" %>"    href="?st=RENTED">대여 중 <b><%=rentedCount%></b></a>
-      <a class="<%= "RETURNED".equals(st)?"on":"" %>"  href="?st=RETURNED">점검 대기 <b><%=returnedCount%></b></a>
-      <a class="<%= "OVERDUE".equals(st)?"on":"" %>" href="?st=OVERDUE">연체 <b><%=overdueCount%></b></a>
-      <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료 <b><%=doneCount%></b></a>
+      <a class="<%= "REQUESTED".equals(st)?"on":"" %>" href="?st=REQUESTED">승인 대기 <b>(<%=requestedCount%>)</b></a>
+      <a class="<%= "APPROVED".equals(st)?"on":"" %>" href="?st=APPROVED">수령 대기 <b>(<%=approvedCount%>)</b></a>
+      <a class="<%= "RENTED".equals(st)?"on":"" %>"    href="?st=RENTED">대여 중 <b>(<%=rentedCount%>)</b></a>
+      <a class="<%= "RETURNED".equals(st)?"on":"" %>"  href="?st=RETURNED">점검 대기 <b>(<%=returnedCount%>)</b></a>
+      <a class="<%= "OVERDUE".equals(st)?"on":"" %>" href="?st=OVERDUE">연체 <b>(<%=overdueCount%>)</b></a>
+      <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료 <b>(<%=doneCount%>)</b></a>
     </div>
     <form class="srch" method="get">
       <input type="hidden" name="st" value="<%=st%>">
