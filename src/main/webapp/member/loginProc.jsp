@@ -24,12 +24,21 @@ if (result == 2) {
 
 	MemberBean bean = mgr.getMember(request.getParameter("member_id"));
 
+	/* 로그인할 때 세션 번호를 새로 바꾼다 (10월 6일 추가).
+	   로그인 전의 번호를 그대로 쓰면, 남이 미리 심어 둔 번호로 로그인되는 일(세션 고정)이 생길 수 있다.
+	   담아 둔 값은 그대로 따라온다. */
+	request.changeSessionId();
+
 	/* 세션에 담는 이름은 top.jsp 가 읽는 것과 똑같이 맞춘다.
 	   하나라도 이름이 다르면 헤더에 로그인 표시가 안 나온다. */
 	session.setAttribute("idKey",   bean.getMemberId());
 	session.setAttribute("typeKey", bean.getMemberType());
 	session.setAttribute("nameKey", bean.getName());
 	session.setAttribute("guKey",   bean.getGu());
+
+	/* 중복 로그인 막기 (10월 6일 추가) — 같은 아이디로 다른 곳에 로그인해 있으면 그쪽을 끊는다.
+	   나중에 로그인한 쪽이 남는다. 자세한 것은 LoginSessionListener */
+	LoginSessionListener.login(bean.getMemberId(), session);
 
 	/* 정지 회원은 로그인은 허용하되, 작성·신청 제한 안내를 먼저 보여 준다. */
 	if ("SUSPENDED".equals(bean.getStatus())) {

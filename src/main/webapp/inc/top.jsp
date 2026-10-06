@@ -21,6 +21,12 @@
      화면들의 import 와 겹치지 않게 하기 위해서다. */
   int unread = login ? new careshare.common.AlarmMgr().getUnreadCount(idKey) : 0;
 
+  /* 다른 곳에서 같은 아이디로 로그인해서 이 브라우저의 로그인이 끊겼는지 (10월 6일 추가, 중복 로그인 막기).
+     브라우저가 보낸 세션 번호가 끊어 낸 번호면 아래에서 한 번 안내한다. 변수 이름은 화면과 겹치지 않게 top 으로 시작한다 */
+  boolean topKicked = !login && request.getRequestedSessionId() != null
+                   && !request.isRequestedSessionIdValid()
+                   && careshare.common.LoginSessionListener.wasKicked(request.getRequestedSessionId());
+
   /* 신고 버튼이 갈 곳 — 글 · 기관 · 매칭 상세 화면에서는 그 대상의 신고 폼으로,
      그 밖의 화면에서는 신고 안내(report.jsp)로 간다. 변수 이름은 각 화면과 겹치지 않게 rpt 로 시작한다. */
   String rptUri  = request.getRequestURI();
@@ -94,3 +100,11 @@
     </div>
   </div>
 </header>
+<% if (topKicked) { %>
+<script>
+/* toast 는 bottom.jsp 에 있어서 화면을 다 읽은 뒤에 부른다 */
+window.addEventListener('DOMContentLoaded', function(){
+  toast('다른 곳에서 같은 아이디로 로그인해 이곳은 로그아웃되었습니다', true);
+});
+</script>
+<% } %>
