@@ -6,6 +6,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* 화면 23 · 후기·질문 관리   담당 : 쉐어 ②
    기능 : MYP-07 / 테이블 : answer, comment, rental, agency
@@ -79,6 +80,8 @@ if (totalReviewPage > 0 && reviewPage > totalReviewPage) {
 
 int reviewStart = (reviewPage - 1) * numPerPage;
 Vector<BoardBean> reviewList = bmgr.listAgencyReviewPage(agencyNo, reviewStart, numPerPage);
+
+PageText pageTxt = new PageText("share/qnamanage", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -110,8 +113,8 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">복지용구 &nbsp;›&nbsp; <b>후기·질문 관리</b></div>
-    <h1>후기와 질문 관리</h1>
-    <p>답변이 빠를수록 기관 평점이 올라갑니다.</p>
+    <h1><%=pageTxt.text("share.qnamanage.head.title")%></h1>
+    <p><%=pageTxt.text("share.qnamanage.head.desc")%></p>
   </div>
 </section>
 
@@ -131,7 +134,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   <% if ("review".equals(tab)) { %>
   <%-- 후기 목록 : 기관이 답글을 단다 --%>
   		<%if(reviewList.size() == 0) {%>
-  				<div class="empty">등록된 후기가 없습니다.</div>
+  				<div class="empty"><%=pageTxt.text("share.qnamanage.review.empty")%></div>
   		<%}else { 
   				for(int i = 0; i < reviewList.size(); i++){
   					BoardBean review = reviewList.get(i);
@@ -202,7 +205,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   <%-- 질문 목록 --%>
   <%if(qlist.size() == 0){ %>
     	<div class="item">
-    		<p class="ic" style="margin: 0">등록된 질문이 없습니다.</p>
+    		<p class="ic" style="margin: 0"><%=pageTxt.text("share.qnamanage.question.empty")%></p>
     	</div>
     <%}else {
     		for(int i = 0; i < qlist.size(); i++){
