@@ -341,9 +341,9 @@ if(selProductNo != 0){
 		          <th style="width:70px">등급</th>
 		          <th style="width:110px">상태</th>
 		          <th style="width:120px">최근 소독일</th>
-		          <th style="width:140px">대여자</th>
-		          <th style="width:140px">반납 예정일</th>
-		          <th style="width:50px;">처리</th>
+		          <th style="width:120px">대여자</th>
+		          <th style="width:120px">반납 예정일</th>
+		          <th style="width:100px;">처리</th>
 		        </tr>
 		      </thead>
 		      <tbody>
