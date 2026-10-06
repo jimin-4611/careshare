@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
@@ -202,6 +203,8 @@ for (RentalBean rbean : rlist) {
         overdueCount++;
     }
 }
+
+PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -550,8 +553,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">복지용구 &nbsp;›&nbsp; <b>신청·반납 처리</b></div>
-    <h1>신청과 반납 처리</h1>
-    <p>승인하실 때 빌려드릴 실물 1대를 고르십니다. 고르신 물품은 바로 대여 중으로 바뀝니다.</p>
+    <h1><%=pageTxt.text("share.rentalmanage.head.title")%></h1>
+    <p><%=pageTxt.text("share.rentalmanage.head.desc")%></p>
   </div>
 </section>
 
@@ -1001,15 +1004,14 @@ if (totalPage > 0) {
 <%}%>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
-    반납일 3일 전과 당일, 그리고 연체된 날에 이용자에게 자동으로 알림이 갑니다(return_alert).
-    자동 알림은 하루에 한 번, 같은 건에 대해 중복해서 보내지 않습니다.
+    <%=pageTxt.text("share.rentalmanage.return.notice")%>
   </p>
   
 <!-- 거절 팝업 -->
 <div id="rejectModal" class="reject-modal">
     <div class="reject-box">
-        <h3>대여 신청 거절</h3>
-        <p>거절 사유를 입력해주세요.</p>
+        <h3><%=pageTxt.text("share.rentalmanage.reject.title")%></h3>
+        <p><%=pageTxt.text("share.rentalmanage.reject.desc")%></p>
         <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
             <input type="hidden" name="act" value="reject">
             <input type="hidden" name="rental_no" id="rejectRentalNo">
@@ -1025,8 +1027,8 @@ if (totalPage > 0) {
 <!-- 점검 처리 팝업 -->
 <div id="checkModal" class="check-modal">
     <div class="check-box">
-        <h3>반납 실물 점검</h3>
-        <p class="check-desc">반납된 실물의 상태를 확인하고 점검 결과를 입력해주세요.</p>
+        <h3><%=pageTxt.text("share.rentalmanage.check.title")%></h3>
+        <p class="check-desc"><%=pageTxt.text("share.rentalmanage.check.desc")%></p>
         <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" 
         	onsubmit="return validateCheck();">
             <input type="hidden" name="act" value="check">
@@ -1069,9 +1071,9 @@ if (totalPage > 0) {
 <!-- 배송 정보 팝업 -->
 <div id="deliveryModal" class="delivery-modal">
     <div class="delivery-box">
-        <h3>배송 정보</h3>
+        <h3><%=pageTxt.text("share.rentalmanage.delivery.title")%></h3>
         <p class="delivery-desc">
-            배송 수령인과 배송지를 확인해주세요.
+            <%=pageTxt.text("share.rentalmanage.delivery.desc")%>
         </p>
 
         <div class="delivery-info">
@@ -1104,8 +1106,8 @@ if (totalPage > 0) {
 <!-- 대여 연장 거절 팝업 -->
 <div id="extendRejectModal" class="reject-modal">
 	<div class="reject-box">
-		<h3>대여 연장 거절</h3>
-		<p>연장 신청을 거절하는 사유를 입력해주세요.</p>
+		<h3><%=pageTxt.text("share.rentalmanage.extend.reject.title")%></h3>
+		<p><%=pageTxt.text("share.rentalmanage.extend.reject.desc")%></p>
 		<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
 			<input type="hidden" name="act" value="extendReject">
 			<input type="hidden" name="rental_no" id="extendRejectRentalNo">
@@ -1121,9 +1123,9 @@ if (totalPage > 0) {
 <!-- 신청 정보 팝업 -->
 <div id="applicantModal" class="applicant-modal">
     <div class="applicant-box">
-        <h3>신청 정보</h3>
+        <h3><%=pageTxt.text("share.rentalmanage.applicant.title")%></h3>
         <p class="applicant-desc">
-            실제 사용자의 정보와 요청사항을 확인해주세요.
+             <%=pageTxt.text("share.rentalmanage.applicant.desc")%>
         </p>
         <div class="applicant-info">
             <div class="applicant-row">

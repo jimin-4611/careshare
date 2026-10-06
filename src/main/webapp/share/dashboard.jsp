@@ -5,6 +5,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* 화면 14 · 기관 대시보드   담당 : 쉐어 ②
    기능 : AGN-03, AGN-04 / 테이블 : agency, product, item, rental, return_alert
@@ -35,6 +36,8 @@ int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
 Vector<ProductBean> plist = pmgr.getProductList(agencyNo); // 물품 현황 리스트
 Vector<RentalBean> rlist = rmgr.getReturnSchedule(agencyNo); // 반납 예정 리스트
 Vector<RentalBean> recentList = rmgr.getRecentRentalList(agencyNo); // 최근 신청 리스트
+
+PageText pageTxt = new PageText("share/dashboard", "ADMIN".equals(session.getAttribute("typeKey")));
 
 %>
 <%@ include file="/inc/top.jsp" %>
@@ -85,29 +88,29 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 <section class="page-head">
   <div class="page-head-inner">
     <h1><%=agency.getAgencyName()%></h1>
-    <p>오늘 처리하실 일과 물품 현황입니다.</p>
+    <p><%=pageTxt.text("share.dashboard.head.desc")%></p>
   </div>
 </section>
 
 <main>
   <div class="kpi">
     <a class="k todo" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=REQUESTED">
-      <div class="lb">승인 기다리는 신청</div>
+      <div class="lb"><%=pageTxt.text("share.dashboard.kpi.requested")%></div>
       <div class="nm"><%=requestedCount%><small>건</small></div>
       <div class="go">지금 처리하기</div>
     </a>
     <a class="k" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED">
-      <div class="lb">오늘 반납 예정</div>
+      <div class="lb"><%=pageTxt.text("share.dashboard.kpi.return")%></div>
       <div class="nm"><%=todayReturnCount%><small>건</small></div>
       <div class="go">반납 처리로 가기</div>
     </a>
     <a class="k alert" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=OVERDUE">
-      <div class="lb">연체</div>
+      <div class="lb"><%=pageTxt.text("share.dashboard.kpi.overdue")%></div>
       <div class="nm"><%=overdueCount%><small>건</small></div>
       <div class="go">연락하기</div>
     </a>
     <a class="k" href="<%=request.getContextPath()%>/share/qnaManage.jsp">
-      <div class="lb">답 없는 질문</div>
+      <div class="lb"><%=pageTxt.text("share.dashboard.kpi.unanswered")%></div>
       <div class="nm"><%=unansweredCount%><small>건</small></div>
       <div class="go">답변하기</div>
     </a>
@@ -115,9 +118,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
   <div class="two">
   	 <div class="panel">
-      	<h2>최근 신청 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp">모두 보기</a></h2>
+      	<h2>
+      		<%=pageTxt.text("share.dashboard.recent.title")%>
+      		<a href="<%=request.getContextPath()%>/share/rentalManage.jsp">모두 보기</a>
+      	</h2>
       	<%if(recentList.isEmpty()){ %>
-      			<div class="empty">최근 대여 신청이 없습니다.</div>
+      			<div class="empty"><%=pageTxt.text("share.dashboard.recent.empty")%></div>
       	<%}else { 
       			for(RentalBean rbean : recentList){
       				String statusName = "";
@@ -201,9 +207,12 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
      </div>
     
 	<div class="panel">
-		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED">모두 보기</a></h2>
+		<h2>
+			<%=pageTxt.text("share.dashboard.return.title")%>
+			<a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED">모두 보기</a>
+		</h2>
 			<%if (rlist.isEmpty()) {%>
-					<div class="empty2">반납 예정인 대여가 없습니다.</div>
+					<div class="empty2"><%=pageTxt.text("share.dashboard.return.empty")%></div>
 			<%} else {
 					for (RentalBean rbean : rlist) {
 			%>
@@ -227,7 +236,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 	</div>
 
   <div class="bar">
-    <h2>물품 현황</h2>
+    <h2><%=pageTxt.text("share.dashboard.item.title")%></h2>
     <%
     for (ProductBean pbean : plist) {
     	int[] itemCount = imgr.getItemStatusCount(pbean.getProductNo());

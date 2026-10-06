@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 15 · 기관 물품 관리      담당 : 쉐어 ②
@@ -91,6 +92,8 @@ Vector<ItemBean> ilist = new Vector<ItemBean>();
 if(selProductNo != 0){
 	ilist = imgr.getItemList(selProductNo);
 }
+
+PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 <script>
@@ -194,8 +197,8 @@ if(selProductNo != 0){
   <div class="page-head-inner">
     <div style="flex:1">
       <div class="crumb">물품 관리 &nbsp;›&nbsp; <b>보유 물품</b></div>
-      <h1>보유 물품 관리</h1>
-      <p>제품은 모델 단위, 실물은 개별 1대입니다. 대여 가능 수량은 실물 상태로 계산됩니다.</p>
+      <h1><%=pageTxt.text("share.itemlist.head.title")%></h1>
+      <p><%=pageTxt.text("share.itemlist.head.desc")%></p>
     </div>
     <a class="btn btn-primary" href="<%=request.getContextPath()%>/share/productForm.jsp">+ 제품 등록</a>
   </div>
@@ -216,8 +219,8 @@ if(selProductNo != 0){
   <div class="sec">
     <div class="sec-head">
       <div>
-        <h2>제품 목록</h2>
-        <p>행을 선택하면 아래에 그 제품의 실물 목록이 표시됩니다.</p>
+        <h2><%=pageTxt.text("share.itemlist.product.title")%></h2>
+        <p><%=pageTxt.text("share.itemlist.product.desc")%></p>
       </div>
     </div>
     
@@ -319,8 +322,8 @@ if(selProductNo != 0){
 	  <div class="sec">
 	    <div class="sec-head">
 	      <div id="item-section">
-	        <h2>실물 목록 — <%=selProductName%></h2>
-	        <p>대여 가능 수량은 이 목록의 상태로 자동 계산됩니다. 사진은 필수입니다.</p>
+	        <h2><%=pageTxt.text("share.itemlist.item.title")%> — <%=selProductName%></h2>
+	        <p><%=pageTxt.text("share.itemlist.item.desc")%></p>
 	      </div>
 	      	<!-- 실물 등록 후 현재 제품 목록 페이지로 돌아오기 위한 정보 전달 -->
 			<a class="btn btn-ghost btn-sm"
@@ -330,8 +333,8 @@ if(selProductNo != 0){
 		  </div>
 	    <%if(ilist.size() == 0){ %>
 	    	<div class="empty">
-	    		<p>등록된 실물이 없습니다.</p>
-	    		<span>이 제품의 실물을 등록해 주세요.</span>
+	    		<p><%=pageTxt.text("share.itemlist.item.empty.title")%></p>
+	    		<span><%=pageTxt.text("share.itemlist.item.empty.desc")%></span>
 	    	</div>
 	    <%} else {%>
 		    <table class="list">
@@ -422,10 +425,9 @@ if(selProductNo != 0){
 <!-- 수리·소독 완료 모달 -->
 <div id="repairModal" class="repair-modal">
     <div class="repair-box">
-        <h3>수리·소독 완료 처리</h3>
+        <h3><%=pageTxt.text("share.itemlist.repair.title")%></h3>
         <p class="repair-desc">
-            해당 실물의 수리와 소독이 모두 완료되었습니까?<br>
-            완료 처리 시 대여 가능 상태로 변경됩니다.
+            <%=pageTxt.text("share.itemlist.repair.desc")%>
         </p>
         <div class="repair-actions">
             <button type="button" class="btn btn-ghost btn-sm" onclick="closeRepairModal()">
