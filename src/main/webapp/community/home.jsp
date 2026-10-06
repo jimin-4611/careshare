@@ -2,6 +2,14 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가)
+	   아래에서 붙이는 boardRows.jspf 도 이 h() 를 쓴다. 조각은 세 번 붙으므로 거기서 선언하면 겹친다 */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+%>
 <%
 /* 화면 17 · 커뮤니티 홈   담당 : 케어 ① (팀장)
    기능 : CMU-01, CMU-09 / 테이블 : board, board_tag, tag, answer
@@ -174,7 +182,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
        AnswerBean a = rank.get(i);
        String who = "CAREGIVER".equals(a.getWriterType()) ? " 돌보미"
                   : "USER".equals(a.getWriterType())      ? " 보호자" : ""; %>
-        <div class="rk"><i class="<%= i < 3 ? "top" : "" %>"><%= i + 1 %></i><span><%= a.getWriterName() %><%= who %></span><b><%= a.getAnswerCount() %></b></div>
+        <div class="rk"><i class="<%= i < 3 ? "top" : "" %>"><%= i + 1 %></i><span><%= h(a.getWriterName()) %><%= who %></span><b><%= a.getAnswerCount() %></b></div>
 <% } %>
       </div>
     </div>

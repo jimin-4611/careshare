@@ -128,6 +128,55 @@ public class RequestMgr {
 		}
 	}
 
+	/**
+	 * 필요한 도움 "기타" 에 직접 적은 말을 넣는다 (10월 6일 추가).
+	 * insertOption 으로 "기타" 줄을 넣은 다음에 부른다. 그 줄의 etc_text 칸에 들어간다.
+	 * 비어 있으면 null 로 둔다.
+	 */
+	public void updateHelpEtc(int requestNo, String etcText) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update request_option set etc_text = ?"
+			    + " where request_no = ? and kind = 'HELP' and code_value = '기타'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, (etcText == null || "".equals(etcText.trim())) ? null : etcText.trim());
+			pstmt.setInt(   2, requestNo);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 필요한 도움 "기타" 에 적은 말. 없으면 빈 문자열 (10월 6일 추가) */
+	public String getHelpEtc(int requestNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		String etc = "";
+
+		try {
+			con = pool.getConnection();
+			sql = "select etc_text from request_option"
+			    + " where request_no = ? and kind = 'HELP' and code_value = '기타'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (rs.next() && rs.getString(1) != null) etc = rs.getString(1);
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return etc;
+	}
+
 	/** 요청서 한 건을 읽는다. 없으면 null */
 	public CareRequestBean getRequest(int requestNo) {
 		Connection con = null;
@@ -391,11 +440,18 @@ public class RequestMgr {
 	 * 취소하지 못하게 아이디와 상태를 함께 본다.
 	 * 진행 중이던 문의(CHAT · OFFERED)는 더 이어갈 수 없으므로 함께 종료한다.
 	 * 추천 결과를 지우는 일은 Proc 에서 RecommendMgr.deleteRecommend 를 불러서 한다.
+	 *
+	 * ★ 대화하던 돌보미에게 "대화 종료" 알림을 남긴다 (기능 설계서 10장, 10월 6일 추가)
+	 *   마이페이지의 취소(requestProc)와 탈퇴(leaveProc) 둘 다 이 메서드를 부르므로 여기 한 곳에 둔다.
+	 *   알림은 같은 연결로 넣는다. AlarmMgr 는 연결을 따로 열어서, 닫기 전에 부르면 연결을 두 개 쓴다.
 	 */
 	public void cancelRequest(int requestNo, String memberId, String reason) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
+		Vector<Integer> linkNos = new Vector<Integer>();       // 닫을 대화방 번호
+		Vector<String>  others  = new Vector<String>();        // 그 대화방의 돌보미
 
 		try {
 			con = pool.getConnection();
@@ -410,16 +466,42 @@ public class RequestMgr {
 			/* 실제로 취소된 경우에만 문의를 닫는다 */
 			if (pstmt.executeUpdate() > 0) {
 				pstmt.close();
+
+				/* 닫기 전에 누구와 대화하고 있었는지 읽어 둔다. 닫고 나면 CLOSED 라 구분이 안 된다 */
+				sql = "select link_no, caregiver_id from care_link"
+				    + " where request_no = ? and status in ('CHAT', 'OFFERED')";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setInt(1, requestNo);
+				rs = pstmt.executeQuery();
+				while (rs.next()) {
+					linkNos.addElement(rs.getInt(1));
+					others.addElement(rs.getString(2));
+				}
+				rs.close();
+				pstmt.close();
+
 				sql = "update care_link set status = 'CLOSED'"
 				    + " where request_no = ? and status in ('CHAT', 'OFFERED')";
 				pstmt = con.prepareStatement(sql);
 				pstmt.setInt(1, requestNo);
 				pstmt.executeUpdate();
+				pstmt.close();
+
+				/* 대화 종료 알림 — 누르면 그 대화방으로 간다. 대화방은 "종료" 로 보인다 */
+				sql = "insert into alarm (member_id, alarm_kind, content, link_url)"
+				    + " values (?, 'MATCH', ?, ?)";
+				pstmt = con.prepareStatement(sql);
+				for (int i = 0; i < others.size(); i++) {
+					pstmt.setString(1, others.get(i));
+					pstmt.setString(2, "대화하던 돌봄 요청서(#" + requestNo + ")를 보호자가 취소하여 대화가 종료되었습니다.");
+					pstmt.setString(3, "/care/chat.jsp?link_no=" + linkNos.get(i));
+					pstmt.executeUpdate();
+				}
 			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			pool.freeConnection(con, pstmt, rs);
 		}
 	}
 

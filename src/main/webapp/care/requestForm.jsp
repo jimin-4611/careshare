@@ -75,6 +75,30 @@ if (editNo != null && !"".equals(editNo)) {
 	if (edit.getGu() != null) myGu = edit.getGu();
 }
 
+/* ── 저장하다 막혀서 돌아온 경우 (10월 6일 추가) ──
+   requestProc 가 값 검사에서 막히면 적은 값을 담아 이 화면으로 forward 한다.
+   그때는 DB 의 값이 아니라 방금 적은 값으로 칸을 다시 채운다 (아래 fillEdit). */
+CareRequestBean back = (CareRequestBean) request.getAttribute("backBean");
+String backErr = (String) request.getAttribute("backErr");
+CareRequestBean fill = (back != null) ? back : edit;      // 칸을 채울 값. 둘 다 없으면 새 요청서
+String fillHelpEtc = "";
+if (back != null) {
+	editHelp    = (Vector<String>) request.getAttribute("backHelp");
+	editTag     = (Vector<String>) request.getAttribute("backTag");
+	fillHelpEtc = (String) request.getAttribute("backHelpEtc");
+	if (back.getGu() != null && !"".equals(back.getGu())) myGu = back.getGu();
+} else if (edit != null) {
+	fillHelpEtc = rMgr.getHelpEtc(edit.getRequestNo());
+}
+
+/* 매칭 신뢰 등급이 제한(LIMITED)이면 새 요청서를 쓸 수 없다 (TRS-04, 기능 설계서 5.3).
+   고치기는 막지 않는다. 이미 낸 요청서를 고치는 것은 새로 쓰는 것이 아니다 */
+if (edit == null && me != null && "LIMITED".equals(me.getMatchGrade())) {
+	out.println("<script>alert('매칭 신뢰 등급이 제한이라 지금은 요청서를 쓰실 수 없습니다. 마이페이지의 신뢰 등급에서 이유를 확인해 주세요.');"
+	          + "location.replace('" + request.getContextPath() + "/mypage/index.jsp?tab=trust');</script>");
+	return;
+}
+
 request.setAttribute("menu",  "care");
 request.setAttribute("title", edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기");
 %>
@@ -146,7 +170,8 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
 </section>
 
 <main>
-  <form class="form-col" id="requestForm" method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp">
+  <%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (10월 6일 수정) --%>
+  <form class="form-col" id="requestForm" method="post" action="<%=request.getContextPath()%>/care/requestProc.jsp" novalidate>
 
     <!-- 1. 돌봄 대상 -->
     <div class="card">
@@ -165,7 +190,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
           <div class="choice" data-value="기타">기타</div>
         </div>
         <div class="etc-input" id="targetEtcWrap">
-          <input class="text-input" id="targetEtc" name="target_etc" placeholder="돌봄 대상을 직접 입력해주세요">
+          <input class="text-input" id="targetEtc" name="target_etc" maxlength="50" placeholder="돌봄 대상을 직접 입력해주세요">
         </div>
       </div>
 
@@ -197,7 +222,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
           <div class="choice" data-value="기타">기타</div>
         </div>
         <div class="etc-input" id="mobilityEtcWrap">
-          <input class="text-input" id="mobilityEtc" name="mobility_etc" placeholder="거동 상태를 직접 입력해주세요">
+          <input class="text-input" id="mobilityEtc" name="mobility_etc" maxlength="50" placeholder="거동 상태를 직접 입력해주세요">
         </div>
       </div>
     </div>
@@ -212,7 +237,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
       <div class="field" style="margin-bottom:0">
         <div class="choice-grid" id="helpGroup"></div>
         <div class="etc-input" id="helpEtcWrap">
-          <input class="text-input" id="helpEtc" name="help_etc" placeholder="필요한 도움을 직접 입력해주세요">
+          <input class="text-input" id="helpEtc" name="help_etc" maxlength="50" placeholder="필요한 도움을 직접 입력해주세요">
         </div>
         <div class="hint">먼저 대상 구분을 선택하면 관련 항목이 표시됩니다.</div>
       </div>
@@ -240,7 +265,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
         </div>
         <div class="field">
           <label class="title">동</label>
-          <input class="text-input" id="dongInput" name="dong" placeholder="예: 우동">
+          <input class="text-input" id="dongInput" name="dong" maxlength="20" placeholder="예: 우동">
         </div>
       </div>
 
@@ -252,7 +277,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
           <div data-value="기타">기타</div>
         </div>
         <div class="etc-input" id="careTypeEtcWrap">
-          <input class="text-input" id="careTypeEtc" name="care_type_etc" placeholder="돌봄 형태를 직접 입력해주세요">
+          <input class="text-input" id="careTypeEtc" name="care_type_etc" maxlength="50" placeholder="돌봄 형태를 직접 입력해주세요">
         </div>
       </div>
 
@@ -302,7 +327,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
       <div class="field">
         <label class="title">시간당 희망 금액</label>
         <div class="amount-row">
-          <input class="text-input" id="amountInput" name="pay" type="number" placeholder="예: 12000">
+          <input class="text-input" id="amountInput" name="pay" type="number" min="0" max="1000000" step="10" placeholder="예: 12000">
           <span class="amount-unit">원 / 시간</span>
         </div>
         <div style="margin-top:10px" class="agree-check">
@@ -332,7 +357,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
 
       <div class="field" style="margin-bottom:0">
         <label class="title">기타 조건</label>
-        <input class="text-input" id="etcCondition" name="etc_condition" placeholder="예: 반려동물 있어요, 비흡연자였으면 해요 등">
+        <input class="text-input" id="etcCondition" name="etc_condition" maxlength="200" placeholder="예: 반려동물 있어요, 비흡연자였으면 해요 등">
       </div>
     </div>
 
@@ -346,7 +371,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
 
       <div class="field" style="margin-bottom:0">
         <label class="title">자유롭게 상황을 설명해주세요<span class="req">*</span></label>
-        <textarea id="situationText" name="situation" rows="5" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
+        <textarea id="situationText" name="situation" rows="5" maxlength="2000" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
 
         <div class="suggest-box">
           <div class="sb-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
@@ -717,12 +742,19 @@ function syncHidden(){
   document.getElementById('hOffer').value    = offerOn ? 'Y' : 'N';
 }
 
-/* 돌봄 형태가 하루면 종료일은 받지 않는다 */
+/* 돌봄 형태가 하루면 종료일과 요일은 받지 않는다.
+   하루 돌봄의 요일은 저장할 때 시작일의 요일로 정해진다 (requestProc, 10월 6일 수정) */
 function syncEndDate(){
   const f = document.getElementById('endDate').closest('.field');
   const one = (state.careType === '하루');
   f.style.visibility = one ? 'hidden' : 'visible';
   if(one) document.getElementById('endDate').value = '';
+  document.getElementById('dayGroup').closest('.field').style.display = one ? 'none' : '';
+  if(one && state.days.size){
+    state.days.clear();
+    [...document.getElementById('dayGroup').children].forEach(c=>c.classList.remove('selected'));
+    syncHidden();
+  }
 }
 
 /* 목록에서 상황 태그 직접 고르기 (MAT-02)
@@ -767,12 +799,28 @@ document.getElementById('requestForm').addEventListener('submit', e=>{
   if(!state.gu)                              miss.push('구');
   if(!state.careType)                        miss.push('돌봄 형태');
   if(!document.getElementById('startDate').value) miss.push('시작일');
+  if(state.careType && state.careType !== '하루' && state.days.size === 0) miss.push('요일');
   if(!startSel.value || !endSel.value)       miss.push('돌봄 시각');
   if(!situationText.value.trim())            miss.push('상황 설명');
   if(miss.length){
     e.preventDefault();
-    toast(miss[0] + ' 항목을 입력해주세요');
+    toast(miss[0] + ' 항목을 입력해주세요', true);
+    return;
   }
+  /* 서버(requestProc)도 같은 것을 본다. 여기서 먼저 알려 주면 다시 왔다 갔다 하지 않는다 (10월 6일 추가) */
+  const sd = document.getElementById('startDate').value, ed = document.getElementById('endDate').value;
+  const today = new Date().toISOString().slice(0, 10);
+  let bad = null;
+  /* 희망 금액 — 10원 단위, 0 ~ 1,000,000원 (지민 님과 정한 기준, 10월 6일) */
+  const amt = document.getElementById('amountInput');
+  const pay = amt.disabled || amt.value === '' ? 0 : Number(amt.value);
+  /* 24시간 돌봄은 받지 않는다. 시작과 종료가 같으면 24시간이므로 막는다 (최대 23시간 30분) */
+  if(startSel.value === endSel.value)  bad = '시작 시각과 종료 시각이 같아요. 돌봄은 최대 23시간 30분까지예요';
+  else if(!Number.isInteger(pay) || pay < 0 || pay > 1000000) bad = '희망 금액은 0원부터 1,000,000원까지 적어 주세요';
+  else if(pay % 10 !== 0)              bad = '희망 금액은 10원 단위로 적어 주세요';
+  else if(sd < today)                  bad = '시작일이 지났어요. 오늘이나 그 뒤 날짜로 골라 주세요';
+  else if(ed && ed < sd)               bad = '종료일이 시작일보다 앞이에요';
+  if(bad){ e.preventDefault(); toast(bad, true); }
 });
 
 /* ---------- 초기화 ---------- */
@@ -784,7 +832,7 @@ document.getElementById('mobilityField').style.display = 'block';
    구를 다시 고르지 않은 채 제출했을 때 "구 항목을 입력해주세요" 가 뜬다. */
 state.gu = document.getElementById('guSel').value;
 
-<% if (edit != null) {
+<% if (fill != null) {
      /* 상황 태그 코드 → 이름 */
      StringBuffer sbTag = new StringBuffer();
      for (int i = 0; i < editTag.size(); i++) {
@@ -798,23 +846,24 @@ state.gu = document.getElementById('guSel').value;
      StringBuffer sbHelp = new StringBuffer();
      for (int i = 0; i < editHelp.size(); i++) sbHelp.append("'").append(js(editHelp.get(i))).append("',");
 %>
-/* ---------- 고치기 : 저장된 값을 채운다 (MAT-03) ---------- */
+/* ---------- 고치기 : 저장된 값을 채운다 (MAT-03) ----------
+   저장하다 막혀서 돌아온 경우에도 이 함수가 방금 적은 값으로 다시 채운다 (fill = back, 10월 6일 수정) */
 (function fillEdit(){
   const E = {
-    target:'<%= js(edit.getTargetType()) %>', targetEtc:'<%= js(edit.getTargetEtc()) %>',
-    age:'<%= js(edit.getAgeRange()) %>', gender:'<%= js(edit.getTargetGender()) %>',
-    mobility:'<%= js(edit.getMobility()) %>', mobilityEtc:'<%= js(edit.getMobilityEtc()) %>',
-    help:[<%= sbHelp %>],
-    dong:'<%= js(edit.getDong()) %>',
-    careType:'<%= js(edit.getCareType()) %>', careTypeEtc:'<%= js(edit.getCareTypeEtc()) %>',
-    startDate:'<%= js(edit.getStartDate()) %>', endDate:'<%= js(edit.getEndDate()) %>',
-    dayBit:'<%= js(edit.getDayBit()) %>',
-    startTime:'<%= edit.getStartTime() == null ? "" : edit.getStartTime().substring(0, 5) %>',
-    endTime:'<%= edit.getEndTime() == null ? "" : edit.getEndTime().substring(0, 5) %>',
-    pay:<%= edit.getPay() %>, payNego:'<%= js(edit.getPayNego()) %>',
-    prefGender:'<%= js(edit.getPrefGender()) %>', prefCert:'<%= js(edit.getPrefCert()) %>',
-    etc:'<%= js(edit.getEtcCondition()) %>', situation:'<%= js(edit.getSituation()) %>',
-    tags:[<%= sbTag %>], offer:'<%= js(edit.getOfferYn()) %>'
+    target:'<%= js(fill.getTargetType()) %>', targetEtc:'<%= js(fill.getTargetEtc()) %>',
+    age:'<%= js(fill.getAgeRange()) %>', gender:'<%= js(fill.getTargetGender()) %>',
+    mobility:'<%= js(fill.getMobility()) %>', mobilityEtc:'<%= js(fill.getMobilityEtc()) %>',
+    help:[<%= sbHelp %>], helpEtc:'<%= js(fillHelpEtc) %>',
+    dong:'<%= js(fill.getDong()) %>',
+    careType:'<%= js(fill.getCareType()) %>', careTypeEtc:'<%= js(fill.getCareTypeEtc()) %>',
+    startDate:'<%= js(fill.getStartDate()) %>', endDate:'<%= js(fill.getEndDate()) %>',
+    dayBit:'<%= js(fill.getDayBit()) %>',
+    startTime:'<%= fill.getStartTime() == null || fill.getStartTime().length() < 5 ? "" : js(fill.getStartTime().substring(0, 5)) %>',
+    endTime:'<%= fill.getEndTime() == null || fill.getEndTime().length() < 5 ? "" : js(fill.getEndTime().substring(0, 5)) %>',
+    pay:<%= fill.getPay() %>, payNego:'<%= js(fill.getPayNego()) %>',
+    prefGender:'<%= js(fill.getPrefGender()) %>', prefCert:'<%= js(fill.getPrefCert()) %>',
+    etc:'<%= js(fill.getEtcCondition()) %>', situation:'<%= js(fill.getSituation()) %>',
+    tags:[<%= sbTag %>], offer:'<%= js(fill.getOfferYn()) %>'
   };
   const pick = (groupId, value) => {
     const el = [...document.getElementById(groupId).children].find(c => c.dataset.value === value);
@@ -829,6 +878,7 @@ state.gu = document.getElementById('guSel').value;
   pick('mobilityGroup', nameOf(MOBILITY_CODE, E.mobility));
   document.getElementById('mobilityEtc').value = E.mobilityEtc; state.mobilityEtc = E.mobilityEtc;
   E.help.forEach(h => pick('helpGroup', h));
+  document.getElementById('helpEtc').value = E.helpEtc;  state.helpEtc = E.helpEtc;
 
   document.getElementById('dongInput').value = E.dong;  state.dong = E.dong;
   pick('careTypeSeg', nameOf(CARETYPE_CODE, E.careType));
@@ -867,6 +917,10 @@ state.gu = document.getElementById('guSel').value;
 <% } %>
 renderManualTags();
 updateSummary();
+<% if (backErr != null) { %>
+/* 저장하다 막힌 이유를 알려 준다. 적은 값은 위에서 다시 채웠다 */
+alert('<%= js(backErr) %>');
+<% } %>
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

@@ -16,13 +16,27 @@
 
 <div class="toast" id="toast"><span class="tick">✓</span><span id="toastText"></span></div>
 <script>
-/* 공통 안내 문구 — toast("저장되었어요") 로 호출한다 */
-function toast(msg){
+/* 공통 안내 문구 — toast("저장되었어요") 로 호출한다.
+   막혔을 때는 toast("이름을 적어 주세요", true) — 주황색 ! 로 바뀌고 조금 더 오래 보인다 (10월 6일 추가) */
+function toast(msg, warn){
   var t = document.getElementById('toast');
   document.getElementById('toastText').textContent = msg;
+  t.classList.toggle('warn', !!warn);
+  t.querySelector('.tick').textContent = warn ? '!' : '✓';
   t.classList.add('show');
   clearTimeout(window.__tt);
-  window.__tt = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+  window.__tt = setTimeout(function(){ t.classList.remove('show'); }, warn ? 2600 : 1800);
+}
+/* 다시 적어야 하는 칸을 알려 준다 — 칸 테두리를 주황색으로, 안내는 토스트로, 커서는 그 칸으로.
+   폼에 novalidate 를 붙이고 submit 에서 부른다. 다시 입력하면 테두리가 돌아온다 (10월 6일 추가) */
+function warnField(el, msg){
+  toast(msg, true);
+  if (!el) return false;
+  el.classList.add('bad');
+  el.focus();
+  el.addEventListener('input',  function(){ el.classList.remove('bad'); }, { once: true });
+  el.addEventListener('change', function(){ el.classList.remove('bad'); }, { once: true });
+  return false;
 }
 </script>
 </body>
