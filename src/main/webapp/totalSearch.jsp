@@ -22,6 +22,9 @@
      용품      — 품목명 · 제조사 · 모델명. 승인된 기관의 물품만.
      커뮤니티  — 글 제목 · 내용. 신고로 가려진 글은 빼고.
    돌보미는 이름으로 찾지 않는다. 개인정보라서, 대신 태그로 열린 요청서를 잇는다.
+   ★ 돌보미를 찾으려는 분은 돌보미 검색(SCH-05, care/caregiverList.jsp)으로 안내한다 (10월 6일 추가)
+     결과 아래 "돌보미" 칸, 결과가 없을 때 안내 문구, 상황 태그 줄의 "경험 있는 돌보미" 버튼.
+     caregiverList 는 exp=태그코드 로 그 상황 경험이 있는 돌보미를 걸러 준다.
    각 영역의 "더 보기" 는 그 영역의 검색 화면으로 검색어를 넘긴다.
    ════════════════════════════════════════════════════════════════ */
 request.setAttribute("menu",  "");
@@ -108,13 +111,16 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
   <div class="help">
     찾고 싶은 말을 적어 주세요.<br>
     · 용품 이름 — <b>휠체어</b>, <b>전동 침대</b><br>
-    · 돌봄 상황 — <b>치매 초기</b>, <b>퇴원 후</b>, 또는 <b>밤에 잠을 안 주무세요</b> 처럼 문장으로
+    · 돌봄 상황 — <b>치매 초기</b>, <b>퇴원 후</b>, 또는 <b>밤에 잠을 안 주무세요</b> 처럼 문장으로<br>
+    · 돌보미 — 이름으로는 찾지 않습니다. <a href="<%=request.getContextPath()%>/care/caregiverList.jsp" style="color:var(--mint-dark)">돌보미 검색</a>에서 대상·지역·업무로 찾아 주세요
   </div>
 
 <% } else if (nothing) { %>
   <div class="help">
     "<b><%= qHtml %></b>" 에 맞는 결과가 없습니다.<br>
-    다른 말로 적어 보시거나, 짧게 줄여서 찾아 보세요. (예 : "전동 휠체어 대여" → "휠체어")
+    다른 말로 적어 보시거나, 짧게 줄여서 찾아 보세요. (예 : "전동 휠체어 대여" → "휠체어")<br>
+    돌보미를 찾으신다면 <a href="<%=request.getContextPath()%>/care/caregiverList.jsp" style="color:var(--mint-dark)">돌보미 검색</a>에서
+    돌봄 대상·지역·가능 업무로 찾아 주세요. 돌보미는 개인 정보 보호를 위해 이름으로 찾지 않습니다.
   </div>
 
 <% } else { %>
@@ -134,6 +140,7 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
         <span class="go">
 <%       if (sit) { %>
           <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/requestList.jsp?tag=<%= t.getTagCode() %>">열린 요청서</a>
+          <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/care/caregiverList.jsp?exp=<%= t.getTagCode() %>">경험 있는 돌보미</a>
 <%       } %>
           <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= t.getTagCode() %>">관련 글</a>
         </span>
@@ -194,6 +201,18 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
         <span class="n"><b><%= b.getHelpfulCount() %></b>도움됨</span>
       </a>
 <%   } %>
+    </div>
+  </div>
+
+  <%-- ═══ 돌보미 — 이름으로 찾지 않고 돌보미 검색으로 안내한다 (SCH-06) ═══ --%>
+  <div class="sec">
+    <div class="sec-h">
+      <h2>돌보미</h2>
+      <a href="<%=request.getContextPath()%>/care/caregiverList.jsp">돌보미 검색으로 가기 ›</a>
+    </div>
+    <div class="help">
+      돌보미는 개인 정보 보호를 위해 이름으로 찾지 않습니다.<br>
+      돌보미 검색에서 돌봄 대상·지역·가능 업무로 찾아 주세요.
     </div>
   </div>
 <% } %>

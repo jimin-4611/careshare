@@ -16,8 +16,10 @@
   String menu = (String)request.getAttribute("menu");
   if (menu == null) menu = "";
 
-  /* 미확인 알림 개수 — AlarmMgr.getUnreadCount(idKey) 로 바꾼다 */
-  int unread = 0;
+  /* 미확인 알림 개수 (NTF-03) — 로그인했을 때만 DB 에서 센다 (10월 6일 연결. 전에는 0 으로 고정이었다)
+     이 파일은 거의 모든 화면에 include 되므로 import 를 붙이지 않고 패키지 이름까지 적는다.
+     화면들의 import 와 겹치지 않게 하기 위해서다. */
+  int unread = login ? new careshare.common.AlarmMgr().getUnreadCount(idKey) : 0;
 
   /* 신고 버튼이 갈 곳 — 글 · 기관 · 매칭 상세 화면에서는 그 대상의 신고 폼으로,
      그 밖의 화면에서는 신고 안내(report.jsp)로 간다. 변수 이름은 각 화면과 겹치지 않게 rpt 로 시작한다. */

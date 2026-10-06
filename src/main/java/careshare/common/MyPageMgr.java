@@ -19,6 +19,9 @@ import careshare.share.ReturnAlertBean;
  *
  * 읽기만 한다. 대여 취소·연장·후기 같은 처리는 쉐어 쪽 Proc 가 맡는다.
  * 예외 하나 — 반납 알림 신청 취소(MYP-04)는 마이페이지 기능이라 여기에 둔다.
+ *
+ * 내 활동(MYP-05)의 답변·댓글 목록도 여기서 읽는다 (10월 6일 추가).
+ * 쓴 글 목록과 숫자는 BoardMgr.listByMember · getActivity 가 이미 읽는다.
  */
 public class MyPageMgr {
 
@@ -261,5 +264,94 @@ public class MyPageMgr {
 		sb.append(name.charAt(0));
 		for (int i = 1; i < name.length(); i++) sb.append("○");
 		return sb.toString();
+	}
+
+	/**
+	 * 내가 쓴 답변 (MYP-05). 최근 것부터 50개.
+	 * 어느 질문에 단 답변인지 알 수 있게 게시글 제목과 상태를 같이 읽는다.
+	 * 숫자(getActivity)와 같은 기준이라 게시글이 지워졌어도 답변은 센다. 화면에서 링크만 뺀다.
+	 */
+	public Vector<MyReplyBean> listMyAnswer(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<MyReplyBean> vlist = new Vector<MyReplyBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select a.answer_no, a.content, a.pick_yn, a.reg_date,"
+			    + "       b.board_no, b.title, b.status"
+			    + "  from answer a"
+			    + "  join board  b on a.board_no = b.board_no"
+			    + " where a.member_id = ?"
+			    + " order by 4 desc, 1 desc"
+			    + " limit 50";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				MyReplyBean bean = new MyReplyBean();
+				bean.setNo(rs.getInt(1));
+				bean.setContent(rs.getString(2));
+				bean.setPickYn(rs.getString(3));
+				bean.setRegDate(rs.getString(4));
+				bean.setBoardNo(rs.getInt(5));
+				bean.setBoardTitle(rs.getString(6));
+				bean.setBoardStatus(rs.getString(7));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/**
+	 * 내가 쓴 댓글 (MYP-05). 최근 것부터 50개.
+	 * 댓글은 게시글(BOARD)이나 답변(ANSWER)에 달린다. 답변에 단 댓글은
+	 * 그 답변이 달린 게시글로 이어 준다. 그래서 answer 를 left join 한 뒤
+	 * 어느 쪽인지에 따라 게시글 번호를 고른다.
+	 */
+	public Vector<MyReplyBean> listMyComment(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<MyReplyBean> vlist = new Vector<MyReplyBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select c.comment_no, c.content, c.target_kind, c.reg_date,"
+			    + "       b.board_no, b.title, b.status"
+			    + "  from comment c"
+			    + "  left join answer a on c.target_kind = 'ANSWER' and c.target_no = a.answer_no"
+			    + "  join board  b"
+			    + "    on b.board_no = (case when c.target_kind = 'ANSWER' then a.board_no else c.target_no end)"
+			    + " where c.member_id = ?"
+			    + " order by 4 desc, 1 desc"
+			    + " limit 50";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				MyReplyBean bean = new MyReplyBean();
+				bean.setNo(rs.getInt(1));
+				bean.setContent(rs.getString(2));
+				bean.setTargetKind(rs.getString(3));
+				bean.setRegDate(rs.getString(4));
+				bean.setBoardNo(rs.getInt(5));
+				bean.setBoardTitle(rs.getString(6));
+				bean.setBoardStatus(rs.getString(7));
+				vlist.addElement(bean);
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
 	}
 }

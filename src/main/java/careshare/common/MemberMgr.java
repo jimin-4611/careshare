@@ -251,50 +251,81 @@ public class MemberMgr {
 	}
 
 	/**
-	 * 탈퇴할 수 있는지 본다. 돌려주는 값은 막는 이유다.
-	 *   0 = 탈퇴할 수 있음
-	 *   1 = 진행 중인 매칭이 있음
-	 *   2 = 반납하지 않은 물품이 있음
-	 * 돌봄이 진행 중인데 회원이 사라지면 상대편이 연락할 길이 없어진다.
-	 * 물품도 빌린 채로 탈퇴하면 기관이 찾을 수 없다.
+	 * 탈퇴를 막는 일들을 한 줄씩 돌려준다. 비어 있으면 탈퇴할 수 있다 (MEM-07).
+	 * 탈퇴 화면(leave.jsp)은 이 목록을 그대로 보여 주고, leaveProc 는 비어 있는지만 본다.
+	 * 두 곳이 같은 메서드를 쓰므로 보여 주는 것과 막는 것이 어긋나지 않는다.
+	 *
+	 * 막는 것 (10월 6일 수정 — 전에는 보호자 매칭 확정과 대여 중·연체만 봤다)
+	 *   1) 보호자로서 매칭이 확정된 요청서
+	 *   2) 돌보미로서 맡은, 매칭이 확정된 돌봄. 돌봄 날에 돌보미가 사라지면 안 된다
+	 *   3) 대여 — 접수(REQUESTED) · 승인(APPROVED) · 대여 중(RENTED) · 연체(OVERDUE).
+	 *      접수·승인 건은 기관이 처리 중이거나 물건을 준비해 둔 상태라 함께 막는다 (형락 결정)
+	 * 모집 중인 요청서는 막지 않는다. leaveProc 가 탈퇴할 때 자동으로 취소한다 (형락 결정).
 	 */
-	public int checkWithdraw(String memberId) {
+	public Vector<String> listWithdrawBlock(String memberId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
-		int reason = 0;
+		Vector<String> vlist = new Vector<String>();
 
 		try {
 			con = pool.getConnection();
 
-			/* 1) 진행 중인 매칭 — 확정됐고 아직 끝나지 않은 요청서 */
-			sql = "select count(*) from care_request"
-			    + " where member_id = ? and status = 'MATCHED'";
+			/* 1) 보호자로서 매칭이 확정된 요청서 */
+			sql = "select request_no from care_request"
+			    + " where member_id = ? and status = 'MATCHED'"
+			    + " order by 1";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
 			rs = pstmt.executeQuery();
-			rs.next();
-			if (rs.getInt(1) > 0) reason = 1;
+			while (rs.next()) {
+				vlist.addElement("돌봄 요청서 #" + rs.getInt(1) + " · 매칭 확정 (돌봄을 마치신 뒤 탈퇴하실 수 있습니다)");
+			}
 			rs.close();
 			pstmt.close();
 
-			/* 2) 반납하지 않은 물품 — 빌려 간 것과 연체된 것 */
-			if (reason == 0) {
-				sql = "select count(*) from rental"
-				    + " where member_id = ? and status in ('RENTED', 'OVERDUE')";
-				pstmt = con.prepareStatement(sql);
-				pstmt.setString(1, memberId);
-				rs = pstmt.executeQuery();
-				rs.next();
-				if (rs.getInt(1) > 0) reason = 2;
+			/* 2) 돌보미로서 맡은 돌봄 */
+			sql = "select request_no from care_request"
+			    + " where caregiver_id = ? and status = 'MATCHED'"
+			    + " order by 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.addElement("맡으신 돌봄 #" + rs.getInt(1) + " · 매칭 확정 (돌봄을 마치신 뒤 탈퇴하실 수 있습니다)");
+			}
+			rs.close();
+			pstmt.close();
+
+			/* 3) 진행 중인 대여 — 품목명과 기관 이름을 같이 보여 준다 */
+			sql = "select r.rental_no, p.item_name, a.agency_name, r.status"
+			    + "  from rental r"
+			    + "  join product p on r.product_no = p.product_no"
+			    + "  join agency  a on p.agency_no  = a.agency_no"
+			    + " where r.member_id = ?"
+			    + "   and r.status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')"
+			    + " order by 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				String st = rs.getString(4);
+				String stName = null;
+				String how = null;
+				if ("REQUESTED".equals(st))     { stName = "승인 대기"; how = "마이페이지 대여 내역에서 신청을 취소하시면 됩니다"; }
+				else if ("APPROVED".equals(st)) { stName = "수령 대기"; how = "기관이 승인한 건이라 기관에 연락해 정리해 주세요"; }
+				else if ("RENTED".equals(st))   { stName = "대여 중";   how = "기관에 반납하신 뒤 탈퇴하실 수 있습니다"; }
+				else                            { stName = "연체";      how = "기관에 반납하신 뒤 탈퇴하실 수 있습니다"; }
+				vlist.addElement("대여 #" + rs.getInt(1) + " · " + rs.getString(2) + " (" + rs.getString(3) + ") · "
+				               + stName + " (" + how + ")");
 			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
-		return reason;
+		return vlist;
 	}
 
 	/**

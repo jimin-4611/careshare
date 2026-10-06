@@ -231,5 +231,24 @@ if (helpHasEtc) mgr.updateHelpEtc(requestNo, helpEtc);
      고친 경우에도 다시 돌린다. makeRecommend 는 옛 결과를 지우고 새로 넣는다. */
 rec.makeRecommend(requestNo);
 
+/* ★ 추천된 돌보미에게 "맞는 요청 등록" 알림 (MAT-04, 기능 설계서 10장. 10월 6일 추가)
+     - 새로 쓴 요청서만 보낸다. 고칠 때마다 보내면 같은 요청서 알림이 여러 번 간다.
+     - 제안 받기를 켠 요청서만 보낸다. 끈 요청서는 돌보미가 제안할 수 없고
+       열린 요청서 목록에도 나오지 않아서, 알림을 받아도 할 수 있는 일이 없다.
+     - listRecommend 는 정지·탈퇴·쉬는 중·제한 등급 돌보미를 이미 뺀다.
+     - 누르면 제안 화면으로 간다. 위쪽에 "이런 요청서입니다" 로 요청서 내용이 나온다. */
+if (!isEdit && "Y".equals(bean.getOfferYn())) {
+	Vector<RecommendBean> recList = rec.listRecommend(requestNo, "score");
+	AlarmMgr aMgr = new AlarmMgr();
+	for (int i = 0; i < recList.size(); i++) {
+		AlarmBean a = new AlarmBean();
+		a.setMemberId(recList.get(i).getCaregiverId());
+		a.setAlarmKind("MATCH");
+		a.setContent("내 조건에 맞는 돌봄 요청서가 새로 올라왔습니다. (" + bean.getGu() + ")");
+		a.setLinkUrl("/care/offer.jsp?request_no=" + requestNo);
+		aMgr.insertAlarm(a);
+	}
+}
+
 response.sendRedirect(request.getContextPath() + "/care/recommend.jsp?request_no=" + requestNo);
 %>
