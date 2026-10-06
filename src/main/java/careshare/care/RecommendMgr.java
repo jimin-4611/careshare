@@ -84,6 +84,8 @@ public class RecommendMgr {
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
 			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
+			/* 추천 이유 문장에는 태그 이름을 쓴다. 코드(S01)가 그대로 화면에 나가지 않게 (10월 6일 수정) */
+			Vector<String> rTagName = getTagName(con, rTag);
 
 			/* 2. 1단계 후보 필터링
 			      승인 완료 · 활동 중 · 돌봄 대상 가능 · 활동 지역 포함 · 제한 등급 제외 */
@@ -155,7 +157,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(cgvId);
 				bean.setScore(score);
-				bean.setReason(makeReason(sched, task, rTag, cExp, rs.getInt("review_count"), rating));
+				bean.setReason(makeReason(sched, task, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
 				list.add(bean);
 			}
 			rs.close();
@@ -272,7 +274,7 @@ public class RecommendMgr {
 
 	/* 추천 이유 문장 — 점수 기여가 큰 항목만 적는다 */
 	private String makeReason(double sched, double task,
-	                          Vector<String> rTag, Vector<String> cExp,
+	                          Vector<String> rTag, Vector<String> rTagName, Vector<String> cExp,
 	                          int reviewCount, double rating) {
 		StringBuffer sb = new StringBuffer();
 		if (sched >= 0.99) sb.append("요청 일정과 모두 일치");
@@ -285,7 +287,7 @@ public class RecommendMgr {
 		for (int i = 0; i < rTag.size(); i++) {
 			if (cExp.contains(rTag.get(i))) {
 				if (sb.length() > 0) sb.append(" · ");
-				sb.append(rTag.get(i)).append(" 돌봄 경험 있음");
+				sb.append(rTagName.get(i)).append(" 돌봄 경험 있음");
 				break;
 			}
 		}
@@ -294,6 +296,22 @@ public class RecommendMgr {
 			sb.append("평점 ").append(rating);
 		}
 		return sb.toString();
+	}
+
+	/* 태그 코드를 이름으로 바꾼다 (10월 6일 추가).
+	   rTag 와 같은 순서로 돌려준다. 이름을 못 찾으면(없는 태그) 코드를 그대로 둔다. */
+	private Vector<String> getTagName(Connection con, Vector<String> codes) throws Exception {
+		Vector<String> v = new Vector<String>();
+		String sql = "select tag_name from tag where tag_code=?";
+		PreparedStatement p = con.prepareStatement(sql);
+		for (int i = 0; i < codes.size(); i++) {
+			p.setString(1, codes.get(i));
+			ResultSet r = p.executeQuery();
+			v.add(r.next() ? r.getString(1) : codes.get(i));
+			r.close();
+		}
+		p.close();
+		return v;
 	}
 
 	/* 요청서 선택 항목 */
@@ -352,7 +370,8 @@ public class RecommendMgr {
 
 		/* 정해 둔 세 가지 말고는 전부 점수 순으로 본다 */
 		if ("star".equals(sort))     order = " order by c.avg_rating desc, r.score desc";
-		else if ("pay".equals(sort)) order = " order by c.pay asc, r.score desc";
+		/* 금액 낮은 순 — 금액을 안 적은(협의) 돌보미는 0원이라 맨 앞에 오므로 뒤로 보낸다 (10월 6일 수정) */
+		else if ("pay".equals(sort)) order = " order by (c.pay is null or c.pay = 0), c.pay asc, r.score desc";
 		else                         order = " order by r.score desc";
 
 		try {
@@ -371,6 +390,12 @@ public class RecommendMgr {
 			    + "   and r.caregiver_id = c.member_id"
 			    + "   and r.direction = 'TO_CAREGIVER'"
 			    + "   and r.request_no = ?"
+			    /* 저장된 추천이라도 지금 정지·탈퇴했거나 쉬는 중·제한 등급인 돌보미는 보이지 않는다 (10월 6일 추가).
+			       추천은 저장해 두고 읽기 때문에, 그 뒤에 상태가 바뀐 돌보미가 남아 있을 수 있다 */
+			    + "   and m.status = 'ACTIVE'"
+			    + "   and c.approve_status = 'APPROVED'"
+			    + "   and c.active_yn = 'Y'"
+			    + "   and m.match_grade != 'LIMITED'"
 			    + order;
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
@@ -424,7 +449,16 @@ public class RecommendMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select count(*) from recommend where request_no = ?";
+			/* listRecommend 와 같은 조건으로 센다. 숫자와 목록이 어긋나지 않게 (10월 6일 수정) */
+			sql = "select count(*) from recommend r, member m, caregiver c"
+			    + " where r.caregiver_id = m.member_id"
+			    + "   and r.caregiver_id = c.member_id"
+			    + "   and r.direction = 'TO_CAREGIVER'"
+			    + "   and r.request_no = ?"
+			    + "   and m.status = 'ACTIVE'"
+			    + "   and c.approve_status = 'APPROVED'"
+			    + "   and c.active_yn = 'Y'"
+			    + "   and m.match_grade != 'LIMITED'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();

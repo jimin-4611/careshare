@@ -3,6 +3,26 @@
 <%@ page import="careshare.care.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.share.ProductBean" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가) */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+	/* "22:00:00","06:00:00" → "22:00 ~ 06:00 (익일)". 끝이 시작보다 이르면 다음 날이다 (기능설계서 3.3) */
+	static String timeRange(String st, String et) {
+		if (st == null || et == null || st.length() < 5 || et.length() < 5) return "";
+		String s = st.substring(0, 5), e = et.substring(0, 5);
+		return s + " ~ " + e + (e.compareTo(s) < 0 ? " (익일)" : "");
+	}
+	/* 기간 — 하루는 그날만, 정기·기타는 시작일 ~ 종료일과 형태 이름 */
+	static String periodText(String type, String typeEtc, String start, String end) {
+		if ("ONEDAY".equals(type)) return start + " 하루";
+		String name = "REGULAR".equals(type) ? "정기"
+		            : (typeEtc == null || "".equals(typeEtc.trim()) ? "기타" : h(typeEtc));
+		return start + (end == null || "".equals(end) ? " 부터" : " ~ " + end) + " · " + name;
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 5 · 추천 목록      담당 : 케어 ① (팀장)
@@ -46,6 +66,10 @@ if (req == null || !req.getMemberId().equals(session.getAttribute("idKey"))) {
 
 Vector<RecommendBean> list = mgr.listRecommend(reqNo, sort);
 int linked = mgr.countLink(reqNo);            // 지금 문의 중인 수 (최대 5)
+/* 동시에 문의할 수 있는 수 — 매칭 신뢰 등급이 주의(CAUTION)면 3명, 아니면 5명.
+   대화를 실제로 막는 ChatMgr · MatchMgr 와 같은 기준이다 (10월 6일 수정) */
+MemberBean me = new MemberMgr().getMember((String) session.getAttribute("idKey"));
+int maxLink = (me != null && "CAUTION".equals(me.getMatchGrade())) ? 3 : 5;
 
 /* 요청서의 필요한 도움·상황 태그는 request_option 에 따로 들어 있다.
    ★ kind 는 HELP 와 SITUATION 두 가지뿐이다 (table.sql 의 request_option 주석).
@@ -152,9 +176,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
   <div class="list-col">
 <% if (linked > 0) { %>
     <div class="limit">
-      한 요청서에서 동시에 문의할 수 있는 돌보미는 <b>최대 5명</b>입니다.
+      한 요청서에서 동시에 문의할 수 있는 돌보미는 <b>최대 <%= maxLink %>명</b>입니다.
       지금 <b><%= linked %>명</b>과 대화 중입니다.
-      <% if (linked >= 5) { %>더 문의하시려면 기존 대화를 하나 끝내 주세요.<% } %>
+      <% if (linked >= maxLink) { %>더 문의하시려면 기존 대화를 하나 끝내 주세요.<% } %>
     </div>
 <% } %>
 
@@ -211,10 +235,10 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
       <% if (pimg != null) { %>
         <img class="av" src="<%=request.getContextPath()%><%= pimg %>" alt="">
       <% } else { %>
-        <div class="av"><%= r.getMaskName().length() > 0 ? r.getMaskName().substring(0, 1) : "?" %></div>
+        <div class="av"><%= r.getMaskName().length() > 0 ? h(r.getMaskName().substring(0, 1)) : "?" %></div>
       <% } %>
       <div class="info">
-        <h4><%= r.getMaskName() %> 돌보미
+        <h4><%= h(r.getMaskName()) %> 돌보미
           <% if ("EXCELLENT".equals(r.getMatchGrade())) { %>
             <span class="badge b-mint">우수</span>
           <% } %>
@@ -222,8 +246,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
         <div class="m">
           <% if ("M".equals(r.getGender())) { %>남성 · <% } %>
           <% if ("F".equals(r.getGender())) { %>여성 · <% } %>
-          <% if (r.getAgeRange() != null) { %><%= r.getAgeRange() %> · <% } %>
-          <%= r.getGu() %>
+          <% if (r.getAgeRange() != null) { %><%= h(r.getAgeRange()) %> · <% } %>
+          <%= h(r.getGu()) %>
           <% if (r.getCareerYear() > 0) { %> · 경력 <%= r.getCareerYear() %>년<% } %>
           <% if (r.getReviewCount() > 0) { %>
              · <b>★ <%= r.getAvgRating() %></b> (후기 <%= r.getReviewCount() %>)
@@ -239,7 +263,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
         </div>
         <div class="why2">
           <% for (int k = 0; k < why.length; k++) { %>
-            <span><%= why[k] %></span>
+            <span><%= h(why[k]) %></span>
           <% } %>
           <% if (r.getResponseRate() > 0) { %>
             <span class="gray">응답률 <%= r.getResponseRate() %>%</span>
@@ -269,11 +293,11 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
              if ("SENIOR".equals(t))        out.print("어르신");
              else if ("DISABLED".equals(t)) out.print("장애인");
              else if ("INFANT".equals(t))   out.print("아이");
-             else                           out.print(req.getTargetEtc() == null ? "기타" : req.getTargetEtc());
-             if (req.getAgeRange() != null) out.print(" (" + req.getAgeRange() + ")");
+             else                           out.print(req.getTargetEtc() == null ? "기타" : h(req.getTargetEtc()));
+             if (req.getAgeRange() != null) out.print(" (" + h(req.getAgeRange()) + ")");
            %></dd>
 
-        <dt>지역</dt><dd><%= req.getGu() %> <%= req.getDong() == null ? "" : req.getDong() %></dd>
+        <dt>지역</dt><dd><%= h(req.getGu()) %> <%= h(req.getDong()) %></dd>
 
         <dt>요일</dt>
         <dd><%
@@ -291,19 +315,17 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
            %></dd>
 
         <dt>시각</dt>
-        <dd><%= req.getStartTime() == null ? "시각 지정 없음"
-                : req.getStartTime().substring(0, 5) + " ~ " + req.getEndTime().substring(0, 5) %></dd>
+        <dd><%= req.getStartTime() == null ? "시각 지정 없음" : timeRange(req.getStartTime(), req.getEndTime()) %></dd>
 
         <dt>기간</dt>
-        <dd><%= req.getStartDate() %>
-            <%= "ONEDAY".equals(req.getCareType()) ? "하루" : "부터 정기" %></dd>
+        <dd><%= periodText(req.getCareType(), req.getCareTypeEtc(), req.getStartDate(), req.getEndDate()) %></dd>
 
         <dt>도움</dt>
         <dd><%
              if (helpList.size() == 0) out.print("지정 없음");
-             for (int h = 0; h < helpList.size(); h++) {
-                 if (h > 0) out.print(", ");
-                 out.print(helpList.get(h));
+             for (int hi = 0; hi < helpList.size(); hi++) {
+                 if (hi > 0) out.print(", ");
+                 out.print(h(helpList.get(hi)));
              }
            %></dd>
 
@@ -313,7 +335,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
              for (int g = 0; g < tagList.size(); g++) {
                  if (g > 0) out.print(", ");
                  String tn = tagName.get(tagList.get(g));
-                 out.print(tn == null ? tagList.get(g) : tn);
+                 out.print(h(tn == null ? tagList.get(g) : tn));
              }
            %></dd>
 
@@ -335,7 +357,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 <%   for (int v = 0; v < sitItem.size(); v++) {
          ProductBean sp = sitItem.get(v); %>
       <a class="it" href="<%=request.getContextPath()%>/share/search.jsp?gu=&keyword=<%= java.net.URLEncoder.encode(sp.getItemName(), "UTF-8") %>">
-        <b><%= sp.getItemName() %></b>
+        <b><%= h(sp.getItemName()) %></b>
         <small><%= sp.getRentalCount() %>회<%= sp.getAgencyCount() > 0 ? " · " + sp.getAgencyCount() + "곳에서 대여 가능" : "" %></small>
       </a>
 <%   } %>

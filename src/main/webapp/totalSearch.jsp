@@ -3,6 +3,13 @@
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가) */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    통합 검색 결과      담당 : 케어 ① (팀장)
@@ -122,7 +129,7 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
          TagBean t = tags.get(i);
          boolean sit = "SITUATION".equals(t.getTagKind()); %>
       <div class="tagrow">
-        <span class="nm">#<%= t.getTagName() %><small><%= sit ? "상황" : "물품" %></small></span>
+        <span class="nm">#<%= h(t.getTagName()) %><small><%= sit ? "상황" : "물품" %></small></span>
         <span style="font-size:13px;color:var(--sub)">관련 글 <%= t.getUseCount() %>개</span>
         <span class="go">
 <%       if (sit) { %>
@@ -151,8 +158,8 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
          ProductBean p = products.get(i); %>
       <a class="row" href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%= p.getAgencyNo() %>">
         <span class="t">
-          <b><%= p.getItemName() %><%= p.getModelName() == null ? "" : " · " + p.getModelName() %></b>
-          <small><%= p.getAgencyName() %> · <%= p.getAgencyGu() %>
+          <b><%= h(p.getItemName()) %><%= p.getModelName() == null ? "" : " · " + h(p.getModelName()) %></b>
+          <small><%= h(p.getAgencyName()) %> · <%= h(p.getAgencyGu()) %>
             &nbsp;|&nbsp; 월 <%= p.getRentFee() == 0 ? "무료" : String.format("%,d", p.getRentFee()) + "원" %>
             <%= "Y".equals(p.getBenefitYn()) ? " &nbsp;|&nbsp; 장기요양 급여 적용" : "" %></small>
         </span>
@@ -180,8 +187,8 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
          String cName = (catMap.get(c) != null) ? catMap.get(c) : c; %>
       <a class="row" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= b.getBoardNo() %>">
         <span class="t">
-          <b><%= b.getTitle() %></b>
-          <small><%= cName %> · <%= b.getWriterName() %> · <%= b.getRegDate().substring(0, 10) %>
+          <b><%= h(b.getTitle()) %></b>
+          <small><%= h(cName) %> · <%= h(b.getWriterName()) %> · <%= b.getRegDate().substring(0, 10) %>
             · 답변 <%= b.getAnswerCount() %> · 댓글 <%= b.getCommentCount() %></small>
         </span>
         <span class="n"><b><%= b.getHelpfulCount() %></b>도움됨</span>
