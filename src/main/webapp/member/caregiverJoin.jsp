@@ -8,6 +8,11 @@
 		if (v == null) return "";
 		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
+	/* 자바스크립트 문자열에 넣을 값 */
+	static String js(String v) {
+		if (v == null) return "";
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+	}
 %>
 <%
 /* ════════════════════════════════════════════════════════════════
@@ -125,8 +130,8 @@ if (err != null) {
 	else if ("target".equals(err))   errMsg = "돌볼 수 있는 대상을 하나 이상 골라 주세요.";
 	else if ("task".equals(err))     errMsg = "할 수 있는 일을 하나 이상 골라 주세요.";
 	else if ("day".equals(err))      errMsg = "가능한 요일을 하나 이상 골라 주세요.";
-	else if ("time".equals(err))     errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요.";
-	else if ("pay".equals(err))      errMsg = "시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요.";
+	else if ("time".equals(err))     errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요. 근무는 최대 23시간 30분까지입니다.";
+	else if ("pay".equals(err))      errMsg = "시간당 희망 금액은 0원부터 1,000,000원까지 10원 단위로 적어 주세요. 안 적으시면 '협의 가능'을 체크해 주세요.";
 	else if ("etc".equals(err))      errMsg = "'그 밖' 또는 '기타'를 골랐다면 내용을 50자 이내로 직접 적어 주세요.";
 	else if ("agree".equals(err))    errMsg = "동의 항목 두 가지를 모두 체크해 주세요.";
 	else if ("save".equals(err))     errMsg = "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
@@ -168,7 +173,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <% if (errMsg != null) { %>
 <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)"><%= errMsg %></div>
 <% } %>
-<form method="post" enctype="multipart/form-data" id="cgvForm"
+<%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (돌봄 요청서와 같은 방식) --%>
+<form method="post" enctype="multipart/form-data" id="cgvForm" novalidate
       action="<%=request.getContextPath()%>/care/caregiverProc.jsp">
 <% if (edit) { %>
   <input type="hidden" name="mode" value="edit">
@@ -252,7 +258,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
         <select name="end_time" id="et"></select>
         <span>까지</span>
       </div>
-      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다. 예 : 22:00 부터 06:00 까지 = 야간 돌봄</p>
+      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다. 예 : 22:00 부터 06:00 까지 = 야간 돌봄. 근무는 최대 23시간 30분까지라 시작과 끝 시각을 같게 할 수 없습니다.</p>
     </div>
   </div>
 
@@ -289,7 +295,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       </div>
       <div class="field">
         <label>시간당 희망 금액 (원)<span class="req">*</span></label>
-        <input type="number" name="pay" min="0" step="1000" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <input type="number" name="pay" min="0" max="1000000" step="10" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <p class="hint">10원 단위로, 최대 1,000,000원까지 적을 수 있습니다.</p>
         <label><input type="checkbox" name="pay_nego" value="Y" <%= "Y".equals(payNego) ? "checked" : "" %>>협의 가능</label>
       </div>
     </div>
@@ -407,38 +414,48 @@ bindEtc('cert', 'ETC', 'certEtc');
   sync();
 })();
 
-/* 보내기 전 검사 — 서버(caregiverProc.jsp)에서도 똑같이 한 번 더 본다 */
+/* 보내기 전 검사 — 서버(caregiverProc.jsp)에서도 똑같이 한 번 더 본다.
+   막히면 하단 토스트로 알리고 그 칸을 주황색으로 표시한다 (toast · warnField 는 bottom.jsp, 돌봄 요청서와 같다) */
 var HAS_OLD_CERT = <%= hasOldCert %>;
 document.getElementById('cgvForm').addEventListener('submit', function(e){
   var f = this;
   function checked(n){ return f.querySelectorAll('input[name=' + n + ']:checked').length; }
   function val(n){ return (f.elements[n] ? f.elements[n].value : '').trim(); }
-  function fail(msg){ e.preventDefault(); alert(msg); }
+  function fail(el, msg){ e.preventDefault(); warnField(el, msg); }      // el 이 null 이면 토스트만
 
-  if (checked('target') === 0)   return fail('돌볼 수 있는 대상을 하나 이상 골라 주세요.');
-  if (checked('task') === 0)     return fail('할 수 있는 일을 하나 이상 골라 주세요.');
-  if (checked('day') === 0)      return fail('가능한 요일을 하나 이상 골라 주세요.');
-  if (f.start_time.value === f.end_time.value) return fail('시작과 끝 시각을 다르게 해 주세요.');
+  if (checked('target') === 0)   return fail(null, '돌볼 수 있는 대상을 하나 이상 골라 주세요');
+  if (checked('task') === 0)     return fail(null, '할 수 있는 일을 하나 이상 골라 주세요');
+  if (checked('day') === 0)      return fail(null, '가능한 요일을 하나 이상 골라 주세요');
+  /* 24시간 근무는 받지 않는다. 시작과 끝이 같으면 24시간이므로 막는다 (최대 23시간 30분) */
+  if (f.start_time.value === f.end_time.value) return fail(f.end_time, '시작 시각과 종료 시각이 같아요. 근무는 최대 23시간 30분까지예요');
   var r = checked('region');
-  if (r === 0 || r > 3)          return fail('활동 지역은 1개 이상 3개 이하로 골라 주세요.');
+  if (r === 0 || r > 3)          return fail(null, '활동 지역은 1개 이상 3개 이하로 골라 주세요');
 
   var etcs = [['target','ETC','target_etc'], ['task','기타','task_etc'], ['cert','ETC','cert_etc']];
   for (var k = 0; k < etcs.length; k++) {
     var on = f.querySelector('input[name=' + etcs[k][0] + '][value="' + etcs[k][1] + '"]:checked');
-    if (on && val(etcs[k][2]) === '') return fail("'그 밖' 또는 '기타'를 골랐다면 내용을 직접 적어 주세요.");
+    if (on && val(etcs[k][2]) === '') return fail(f.elements[etcs[k][2]], "'그 밖' 또는 '기타'를 골랐다면 내용을 직접 적어 주세요");
   }
 
-  if (val('pay') === '' && !f.pay_nego.checked) return fail("시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요.");
+  /* 희망 금액 — 10원 단위, 0 ~ 1,000,000원 */
+  var raw = val('pay'), pay = raw === '' ? 0 : Number(raw);
+  if (raw === '' && !f.pay_nego.checked) return fail(f.pay, "시간당 희망 금액을 적거나 '협의 가능'을 체크해 주세요");
+  if (!Number.isInteger(pay) || pay < 0 || pay > 1000000) return fail(f.pay, '희망 금액은 0원부터 1,000,000원까지 적어 주세요');
+  if (pay % 10 !== 0)            return fail(f.pay, '희망 금액은 10원 단위로 적어 주세요');
 
   var limit = 5 * 1024 * 1024;
   var photo = f.photo.files[0], cert = f.certFile.files[0];
-  if (photo && (photo.size > limit || photo.type.indexOf('image/') !== 0)) return fail('프로필 사진은 5MB 이하의 이미지만 올릴 수 있습니다.');
+  if (photo && (photo.size > limit || photo.type.indexOf('image/') !== 0)) return fail(f.photo, '프로필 사진은 5MB 이하의 이미지만 올릴 수 있습니다');
   if (cert && (cert.size > limit || !(cert.type.indexOf('image/') === 0 || cert.type === 'application/pdf')))
-    return fail('자격증 사본은 5MB 이하의 이미지 또는 PDF 만 올릴 수 있습니다.');
-  if (checked('cert') > 0 && !cert && !HAS_OLD_CERT) return fail('보유 자격이 있으면 자격증 사본을 올려 주세요.');
+    return fail(f.certFile, '자격증 사본은 5MB 이하의 이미지 또는 PDF 만 올릴 수 있습니다');
+  if (checked('cert') > 0 && !cert && !HAS_OLD_CERT) return fail(f.certFile, '보유 자격이 있으면 자격증 사본을 올려 주세요');
 
-  if (f.agree1 && (!f.agree1.checked || !f.agree2.checked)) return fail('동의 항목 두 가지를 모두 체크해 주세요.');
+  if (f.agree1 && (!f.agree1.checked || !f.agree2.checked)) return fail(null, '동의 항목 두 가지를 모두 체크해 주세요');
 });
+<% if (errMsg != null) { %>
+/* 서버에서 막혀 돌아온 경우에도 같은 하단 토스트로 한 번 더 알린다 (toast 는 페이지 맨 아래에서 정의된다) */
+window.addEventListener('load', function(){ toast('<%=js(errMsg)%>', true); });
+<% } %>
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

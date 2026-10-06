@@ -123,12 +123,18 @@ if (days != null) {
 	}
 }
 String dayBit = new String(bits);
-if ("0000000".equals(dayBit)) {
+if ("ONEDAY".equals(careType)) {
+	// 하루 공고는 요일을 받지 않는다. 시작일의 요일 하나만 켠다 (요청서의 하루 돌봄과 같다)
+	char[] one = {'0', '0', '0', '0', '0', '0', '0'};
+	one[LocalDate.parse(startDate).getDayOfWeek().getValue() - 1] = '1';      // 월=0 … 일=6
+	dayBit = new String(one);
+} else if ("0000000".equals(dayBit)) {
 	response.sendRedirect(back + "day");
 	return;
 }
 
-// 시각 — 30분 단위. 끝이 시작보다 이르면 자정을 넘는 것이므로 같을 때만 막는다
+// 시각 — 30분 단위. 끝이 시작보다 이르면 자정을 넘는 것이므로 같을 때만 막는다.
+// 같으면 24시간 근무가 되므로 받지 않는다 (최대 23시간 30분)
 String startTime = request.getParameter("start_time");
 String endTime   = request.getParameter("end_time");
 String tp = "([01][0-9]|2[0-3]):(00|30):00";
@@ -137,7 +143,7 @@ if (startTime == null || endTime == null || !startTime.matches(tp) || !endTime.m
 	return;
 }
 
-// 금액 — 안 적었다면 협의 가능이어야 한다
+// 금액 — 0 ~ 1,000,000원, 10원 단위. 안 적었다면 협의 가능이어야 한다
 int pay = 0;
 try {
 	String payStr = request.getParameter("pay");
@@ -147,7 +153,7 @@ try {
 	return;
 }
 String payNego = "Y".equals(request.getParameter("pay_nego")) ? "Y" : "N";
-if (pay < 0 || (pay == 0 && !"Y".equals(payNego))) {
+if (pay < 0 || pay > 1000000 || pay % 10 != 0 || (pay == 0 && !"Y".equals(payNego))) {
 	response.sendRedirect(back + "pay");
 	return;
 }

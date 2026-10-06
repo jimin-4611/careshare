@@ -8,6 +8,11 @@
 		if (v == null) return "";
 		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
 	}
+	/* 자바스크립트 문자열에 넣을 값 */
+	static String js(String v) {
+		if (v == null) return "";
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+	}
 %>
 <%
 /* 화면 9 · 구직 공고 등록   담당 : 케어 ②
@@ -86,8 +91,8 @@ if (err != null) {
 	else if ("date".equals(err))  errMsg = "가능 기간을 다시 확인해 주세요. 종료일은 시작일보다 늦거나 같아야 하고, 이미 지난 날짜는 쓸 수 없습니다.";
 	else if ("type".equals(err))  errMsg = "돌봄 형태를 골라 주세요. 기타를 고르셨다면 내용을 50자 이내로 적어 주세요.";
 	else if ("day".equals(err))   errMsg = "가능한 요일을 하나 이상 골라 주세요.";
-	else if ("time".equals(err))  errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요.";
-	else if ("pay".equals(err))   errMsg = "시간당 금액을 적거나 '협의 가능'을 골라 주세요.";
+	else if ("time".equals(err))  errMsg = "가능한 시각을 30분 단위로 고르고, 시작과 끝을 다르게 해 주세요. 근무는 최대 23시간 30분까지입니다.";
+	else if ("pay".equals(err))   errMsg = "시간당 금액은 0원부터 1,000,000원까지 10원 단위로 적어 주세요. 안 적으시면 '협의 가능'을 골라 주세요.";
 	else if ("save".equals(err))  errMsg = "저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 	else                          errMsg = "입력한 내용을 다시 확인해 주세요.";
 }
@@ -178,7 +183,8 @@ for (JobPostBean p : myPost) {
     <span>공고는 동시에 1개만 올릴 수 있습니다. 위 공고를 고치거나 마감한 뒤에 새로 올려 주세요.</span>
   </div>
 <% } else { %>
-<form method="post" id="jobForm" action="<%=request.getContextPath()%>/care/jobProc.jsp">
+<%-- novalidate : 브라우저 기본 말풍선을 끄고, 아래 submit 검사가 하단 토스트로 알려 준다 (돌봄 요청서와 같은 방식) --%>
+<form method="post" id="jobForm" action="<%=request.getContextPath()%>/care/jobProc.jsp" novalidate>
   <input type="hidden" name="act" value="<%= edit != null ? "update" : "insert" %>">
 <% if (edit != null) { %>
   <input type="hidden" name="post_no" value="<%=edit.getPostNo()%>">
@@ -208,7 +214,8 @@ for (JobPostBean p : myPost) {
   <div class="form-sec">
     <h2>가능한 요일과 시각<span class="req">*</span></h2>
     <p class="sh">돌보미 등록에 적으신 값이 기본으로 들어갑니다. 이 공고에서만 다르게 하실 수 있습니다.</p>
-    <div class="field">
+    <%-- 형태가 하루면 이 칸을 숨긴다. 요일은 저장할 때 시작일의 요일로 정해진다 (jobProc.jsp) --%>
+    <div class="field" id="dayField">
       <label>요일</label>
       <div class="day-grid">
 <% for (int d = 0; d < 7; d++) { %>
@@ -222,7 +229,7 @@ for (JobPostBean p : myPost) {
         <select name="start_time" id="st"></select><span>부터</span>
         <select name="end_time" id="et"></select><span>까지</span>
       </div>
-      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다(야간 돌봄).</p>
+      <p class="hint">끝나는 시각이 시작보다 이르면 자정을 넘은 것으로 봅니다(야간 돌봄). 근무는 최대 23시간 30분까지라 시작과 끝 시각을 같게 할 수 없습니다.</p>
     </div>
   </div>
 
@@ -231,7 +238,8 @@ for (JobPostBean p : myPost) {
     <div class="row">
       <div class="field">
         <label>시간당 금액 (원)</label>
-        <input type="number" name="pay" id="pay" min="0" step="1000" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <input type="number" name="pay" id="pay" min="0" max="1000000" step="10" placeholder="예 : 15000" value="<%= pay > 0 ? String.valueOf(pay) : "" %>">
+        <p class="hint">10원 단위로, 최대 1,000,000원까지 적을 수 있습니다.</p>
       </div>
       <div class="field">
         <label>협의 여부</label>
@@ -296,22 +304,38 @@ for (JobPostBean p : myPost) {
     box.classList.toggle('on', v==='ETC');
     if (v==='ONEDAY') ed.value = sd.value;
     ed.readOnly = (v==='ONEDAY');
+    /* 하루면 요일 칸을 숨기고, 체크해 둔 값은 남겨 둔 채 보내지 않는다(disabled). 다시 정기로 바꾸면 그대로 돌아온다 */
+    document.getElementById('dayField').style.display = (v==='ONEDAY') ? 'none' : '';
+    document.querySelectorAll('input[name=day]').forEach(function(c){ c.disabled = (v==='ONEDAY'); });
   }
   types.forEach(function(r){ r.addEventListener('change', sync); });
   sd.addEventListener('change', sync);
   sync();
 
-  /* 보내기 전 검사 — 서버(jobProc.jsp)에서도 똑같이 한 번 더 본다 */
+  /* 보내기 전 검사 — 서버(jobProc.jsp)에서도 똑같이 한 번 더 본다.
+     막히면 하단 토스트로 알리고 그 칸을 주황색으로 표시한다 (toast · warnField 는 bottom.jsp, 돌봄 요청서와 같다) */
   document.getElementById('jobForm').addEventListener('submit', function(e){
     var f=this;
-    function fail(msg){ e.preventDefault(); alert(msg); }
-    if (!f.start_date.value || !f.end_date.value || f.end_date.value < f.start_date.value) return fail('가능 기간을 다시 확인해 주세요.');
-    if (f.querySelectorAll('input[name=day]:checked').length===0) return fail('가능한 요일을 하나 이상 골라 주세요.');
-    if (f.start_time.value===f.end_time.value) return fail('시작과 끝 시각을 다르게 해 주세요.');
+    function fail(el, msg){ e.preventDefault(); warnField(el, msg); }
+    var today=new Date().toISOString().slice(0,10);
+    if (!f.start_date.value) return fail(f.start_date, '시작일을 골라 주세요');
+    if (!f.end_date.value) return fail(f.end_date, '종료일을 골라 주세요');
+    if (f.end_date.value < f.start_date.value) return fail(f.end_date, '종료일이 시작일보다 앞이에요');
+    if (f.end_date.value < today) return fail(f.end_date, '종료일이 지났어요. 오늘이나 그 뒤 날짜로 골라 주세요');
     var t=document.querySelector('input[name=care_type]:checked');
-    if (t && t.value==='ETC' && f.care_type_etc.value.trim()==='') return fail('돌봄 형태를 직접 적어 주세요.');
-    if (f.pay.value==='' && f.pay_nego.value!=='Y') return fail("시간당 금액을 적거나 '협의 가능'을 골라 주세요.");
+    if (t && t.value==='ETC' && f.care_type_etc.value.trim()==='') return fail(f.care_type_etc, '돌봄 형태를 직접 적어 주세요');
+    if (!(t && t.value==='ONEDAY') && f.querySelectorAll('input[name=day]:checked').length===0) return fail(null, '요일 항목을 입력해주세요');
+    /* 24시간 근무는 받지 않는다. 시작과 끝이 같으면 24시간이므로 막는다 (최대 23시간 30분) */
+    if (f.start_time.value===f.end_time.value) return fail(f.end_time, '시작 시각과 종료 시각이 같아요. 근무는 최대 23시간 30분까지예요');
+    var raw=f.pay.value, pay=raw==='' ? 0 : Number(raw);
+    if (raw==='' && f.pay_nego.value!=='Y') return fail(f.pay, "시간당 금액을 적거나 '협의 가능'을 골라 주세요");
+    if (!Number.isInteger(pay) || pay<0 || pay>1000000) return fail(f.pay, '시간당 금액은 0원부터 1,000,000원까지 적어 주세요');
+    if (pay % 10 !== 0) return fail(f.pay, '시간당 금액은 10원 단위로 적어 주세요');
   });
+<% if (errMsg != null) { %>
+  /* 서버에서 막혀 돌아온 경우에도 같은 하단 토스트로 한 번 더 알린다 (toast 는 페이지 맨 아래에서 정의된다) */
+  window.addEventListener('load', function(){ toast('<%=js(errMsg)%>', true); });
+<% } %>
 })();
 </script>
 
