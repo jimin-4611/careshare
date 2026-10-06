@@ -231,13 +231,13 @@ if(selProductNo != 0){
     <table class="list">
     	<thead>
 	        <tr>
-	          <th>제품</th>
-	          <th>분류</th>
-	          <th>모델 · 규격</th>
-	          <th class="r">월 대여료</th>
-	          <th class="c">급여</th>
-	          <th class="c">보유 / 가능</th>
-	          <th class="r">관리</th>
+	          <th style="width: 100px">제품</th>
+	          <th style="width: 100px">분류</th>
+	          <th style="width: 200px">모델 · 규격</th>
+	          <th style="width: 100px">월 대여료</th>
+	          <th style="width: 100px">급여</th>
+	          <th style="width: 100px">보유 / 가능</th>
+	          <th style="width: 50px">관리</th>
 	        </tr>
       </thead>
       <tbody>
@@ -259,20 +259,20 @@ if(selProductNo != 0){
 		        </td>
 		        <td><%=pbean.getCategory()%></td>
 		        <td><%=pbean.getModelName()%> · <%=pbean.getSpec()%></td>
-		        <td class="r">
+		        <td>
 		            <b><%=String.format("%,d", pbean.getRentFee())%>원</b>
 		        </td>
-		        <td class="c">
+		        <td>
 		            <span class="badge <%= "Y".equals(pbean.getBenefitYn()) ? "b-yellow" : "b-gray" %>">
 		                <%= "Y".equals(pbean.getBenefitYn()) ? "적용" : "미적용" %>
 		            </span>
 		        </td>
-		        <td class="c"><%=itemCount[0]%>대 / 
+		        <td><%=itemCount[0]%>대 / 
 		        	<b><span style="color:var(--mint-dark); font-weight:700;">
 						<%=itemCount[1]%>대
     				</span></b>
     			</td>
-		        <td class="r">
+		        <td>
 		            <div class="act">
 		            		<!-- 제품 행 클릭과 동일한 선택 상태를 사용 -->
 							<a class="btn btn-ghost btn-sm"
@@ -337,13 +337,13 @@ if(selProductNo != 0){
 		    <table class="list">
 		      <thead>
 		        <tr>
-		          <th style="width:120px">관리번호</th>
-		          <th style="width:70px"  class="c">등급</th>
-		          <th style="width:110px" class="c">상태</th>
+		          <th style="width:130px">관리번호</th>
+		          <th style="width:70px">등급</th>
+		          <th style="width:110px">상태</th>
 		          <th style="width:120px">최근 소독일</th>
 		          <th style="width:140px">대여자</th>
-		          <th style="width:120px">반납 예정일</th>
-		          <th class="r">처리</th>
+		          <th style="width:140px">반납 예정일</th>
+		          <th style="width:50px;">처리</th>
 		        </tr>
 		      </thead>
 		      <tbody>
@@ -382,12 +382,12 @@ if(selProductNo != 0){
 				%>
 					<tr>
 						<td><b><%=item.getMgmtNo()%></b></td>
-						<td class="c"><span class="badge b-mint"><%=grade%></span></td>
-						<td class="c"><span class="badge"><%=status%></span></td>
+						<td><span class="badge b-mint"><%=grade%></span></td>
+						<td><span class="badge"><%=status%></span></td>
 						<td><%=item.getLastCleanDate()%></td>
-						<td class="c"><%=rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-"%></td>
-						<td class="c"><%=rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-" %></td>
-						<td class="r">
+						<td><%=rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-"%></td>
+						<td><%=rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-" %></td>
+						<td>
 							<div class="act">
 							<%if("RENTED".equals(item.getStatus()) && rentalInfo != null && rentalInfo[2] != null){ %>
 								<a class="btn btn-ghost btn-sm"
