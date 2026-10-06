@@ -117,7 +117,7 @@ public class RentalBean {
 	public void setUserAge(int userAge) {this.userAge = userAge;}
 	public int getUserWeight() {return userWeight;}
 	public void setUserWeight(int userWeight) {this.userWeight = userWeight;}
-
+	
 	/* 대여 연장 */
 	public int getExtDays() {return extDays;}
 	public void setExtDays(int extDays) {this.extDays = extDays;}
@@ -125,5 +125,5 @@ public class RentalBean {
 	public void setExtStatus(String extStatus) {this.extStatus = extStatus;}
 	public String getExtRejectReason() {return extRejectReason;}
 	public void setExtRejectReason(String extRejectReason) {this.extRejectReason = extRejectReason;}
-	}
 
+}

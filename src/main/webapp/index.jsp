@@ -73,9 +73,15 @@ if (session.getAttribute("idKey") != null && "CAREGIVER".equals(session.getAttri
 	             (myCgv == null ? null : myCgv.getDayBit()), null, myCgvId, 0, 1);
 }
 
-/* 보여 줄 요청서도 없고 맞는 돌보미도 없으면, 예전처럼 전체에서 한 명 고른다.
+/* 보여 줄 요청서도 없고 맞는 돌보미도 없으면 돌보미 한 명을 고른다.
+   보호자면 돌봄 프로필(마이페이지에서 정한 돌봄 대상·지역)에 맞는 돌보미를 먼저 찾는다 — 돌봄 찾기 홈(care/home.jsp)과 같은 기준.
+   맞는 사람이 없거나 비로그인이면 예전처럼 전체에서 고른다 (10월 6일 수정 — 전에는 돌봄 프로필을 고쳐도 메인이 그대로였다).
    보호자가 요청서를 골랐는데 맞는 돌보미가 없을 때는 고르지 않는다 (다른 사람을 "맞는 돌보미" 로 보이면 안 된다) */
-if (fitReq.size() == 0 && topCgv.size() == 0 && selReq == null) topCgv = recMgr.listForProfile(null, 1);
+if (fitReq.size() == 0 && topCgv.size() == 0 && selReq == null) {
+	if ("USER".equals(session.getAttribute("typeKey")))
+		topCgv = recMgr.listForProfile((String) session.getAttribute("idKey"), 1);
+	if (topCgv.size() == 0) topCgv = recMgr.listForProfile(null, 1);
+}
 
 Vector<ProductBean> hotItem = new TotalSearchMgr().listPopularProduct(1);
 Vector<BoardBean>   openQna = new BoardMgr().listNoAnswer(3);

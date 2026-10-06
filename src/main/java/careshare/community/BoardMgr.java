@@ -646,14 +646,17 @@ public class BoardMgr {
 	/* ═══════════════════════════════════════════════════════════════
 	   게시글 목록 (CMU-02, CMU-03, CMU-11, CMU-12) — 화면 18   담당 : 케어 ②
 	   분류 · 태그 · 지역 · 검색(제목/내용/글쓴이/태그) · 정렬을 한 번에 건다.
-	   가려진 글(HIDDEN)은 나오지 않고, 고정 글(PINNED)은 어느 정렬이든 맨 위에 둔다.
+	   가려진 글(HIDDEN)은 나오지 않고, 고정 글(PINNED = 공지)은 어느 정렬이든 맨 위에 둔다.
+	   공지는 분류 조건을 받지 않는다 — 어느 분류 탭을 봐도 공지는 맨 위에 나온다.
+	   notice 가 true 이면 공지만 모아서 본다.
 	   ═══════════════════════════════════════════════════════════════ */
 
 	/** 목록 조건 where 절. 값은 params 에 순서대로 담는다. field : title / content / writer / tag, 없으면 제목+내용 */
 	private String whereBoard(String cat, String tag, String gu, String sort, String field, String keyword,
-	                          java.util.List<String> params) {
+	                          boolean notice, java.util.List<String> params) {
 		String w = " where b.status not in ('HIDDEN', 'DELETED')";
-		if (cat != null && !"".equals(cat)) { w += " and b.category = ?"; params.add(cat); }
+		if (notice) w += " and b.status = 'PINNED'";
+		if (cat != null && !"".equals(cat)) { w += " and (b.category = ? or b.status = 'PINNED')"; params.add(cat); }
 		if (tag != null && !"".equals(tag)) {
 			w += " and exists (select 1 from board_tag x where x.board_no = b.board_no and x.tag_code = ?)";
 			params.add(tag);
@@ -676,6 +679,11 @@ public class BoardMgr {
 
 	/** 조건에 맞는 글 수 */
 	public int countBoard(String cat, String tag, String gu, String sort, String field, String keyword) {
+		return countBoard(cat, tag, gu, sort, field, keyword, false);
+	}
+
+	/** notice 가 true 이면 공지만 센다 */
+	public int countBoard(String cat, String tag, String gu, String sort, String field, String keyword, boolean notice) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -686,7 +694,7 @@ public class BoardMgr {
 			con = pool.getConnection();
 			java.util.List<String> params = new java.util.ArrayList<String>();
 			sql = "select count(*) from board b join member m on b.member_id = m.member_id"
-			    + whereBoard(cat, tag, gu, sort, field, keyword, params);
+			    + whereBoard(cat, tag, gu, sort, field, keyword, notice, params);
 			pstmt = con.prepareStatement(sql);
 			for (int i = 0; i < params.size(); i++) pstmt.setString(i + 1, params.get(i));
 			rs = pstmt.executeQuery();
@@ -706,6 +714,12 @@ public class BoardMgr {
 	 */
 	public Vector<BoardBean> listBoard(String cat, String tag, String gu, String sort, String field, String keyword,
 	                                   int start, int cnt) {
+		return listBoard(cat, tag, gu, sort, field, keyword, false, start, cnt);
+	}
+
+	/** notice 가 true 이면 공지만 가져온다 */
+	public Vector<BoardBean> listBoard(String cat, String tag, String gu, String sort, String field, String keyword,
+	                                   boolean notice, int start, int cnt) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -716,7 +730,7 @@ public class BoardMgr {
 			con = pool.getConnection();
 			java.util.List<String> params = new java.util.ArrayList<String>();
 			sql = LIST_SQL.replace(" from board b", ", (b.status = 'PINNED') as pinned from board b")
-			    + whereBoard(cat, tag, gu, sort, field, keyword, params);
+			    + whereBoard(cat, tag, gu, sort, field, keyword, notice, params);
 			if ("helpful".equals(sort))   sql += " order by 16 desc, 14 desc, 9 desc";
 			else if ("hit".equals(sort))  sql += " order by 16 desc, 7 desc, 9 desc";
 			else if ("noans".equals(sort)) sql += " order by 16 desc, 12, 9 desc";
@@ -1106,6 +1120,31 @@ public class BoardMgr {
 	    }
 	}
 	
+	/**
+	 * 공지로 올리거나 내린다 (관리자). 공지 = status 'PINNED', 내리면 'NORMAL'.
+	 * 작성자 본인 글만, 그리고 NORMAL ↔ PINNED 사이에서만 바꾼다 — 가려진 글(HIDDEN)·지운 글(DELETED)·
+	 * 해결된 질문(SOLVED) 같은 다른 상태는 건드리지 않는다.
+	 */
+	public void setNotice(int boardNo, String memberId, boolean notice) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    String sql = null;
+
+	    try {
+	        con = pool.getConnection();
+	        sql = "update board set status = ? where board_no = ? and member_id = ? and status in ('NORMAL', 'PINNED')";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, notice ? "PINNED" : "NORMAL");
+	        pstmt.setInt(2, boardNo);
+	        pstmt.setString(3, memberId);
+	        pstmt.executeUpdate();
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt);
+	    }
+	}
+
 	/**
 	 * 게시글에 등록된 태그 코드 조회
 	 */

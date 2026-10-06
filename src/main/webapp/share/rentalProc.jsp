@@ -125,59 +125,54 @@
 	        int rentalNo = Integer.parseInt(rentalNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        /* 10월 6일 병합 충돌 정리 (팀장)
+	           쉐어① 쪽(로그인한 기관이 그 물품의 기관인지 확인 · 알림 200자 제한)을 기준으로 두고
+	           쉐어② 쪽의 "품목명이 들어간 거절 알림" 을 합쳤다. 바로 위 승인(approve)과 같은 방식이다. */
 	        RentalBean rental = rmgr.getRental(rentalNo);
-	        String agencyMemberId = (String)session.getAttribute("idKey");
-	        AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+            String agencyMemberId = (String)session.getAttribute("idKey");
+            AgencyBean loginAgency = new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+            if (rental == null || loginAgency == null) {
+                response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+                return;
+            }
+            ProductBean product = new ProductMgr().getProduct(rental.getProductNo());
+            if (product == null
+                    || loginAgency.getAgencyNo() != product.getAgencyNo()) {
+                response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
+                return;
+            }
+            if (rental != null && "REQUESTED".equals(rental.getStatus())) {
+                rmgr.rejectRental(rentalNo, reason.trim());
 
-	        if (rental == null || loginAgency == null) {
-	            response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
-	            return;
-	        }
+                RentalBean updated = rmgr.getRental(rentalNo);
+                if (updated != null && "REJECTED".equals(updated.getStatus())
+                        && updated.getMemberId() != null && !"".equals(updated.getMemberId())) {
+                    /* 알림에 품목명을 넣는다 (10월 6일 병합 — 주희 님 쪽 문구를 살렸다) */
+                    String content = "'" + product.getItemName() + "' 대여 신청이 거절되었습니다.";
+                    String rejectReason = updated.getRejectReason();
+                    if (rejectReason != null && !"".equals(rejectReason.trim())) {
+                        String prefix = " 사유: ";
+                        /* alarm.content 는 200자까지다. 품목명이 길면 사유를 그만큼 줄인다 */
+                        int length = 200 - content.length() - prefix.length();
+                        if (length > 0) {
+                            if (rejectReason.trim().length() > length) {
+                                rejectReason = rejectReason.trim().substring(0, length);
+                            } else {
+                                rejectReason = rejectReason.trim();
+                            }
+                            content += prefix + rejectReason;
+                        }
+                    }
 
-	        ProductBean product = new ProductMgr().getProduct(rental.getProductNo());
+                    AlarmBean alarm = new AlarmBean();
+                    alarm.setMemberId(updated.getMemberId());
+                    alarm.setAlarmKind("RENTAL");
+                    alarm.setContent(content);
+                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+                    new AlarmMgr().insertAlarm(alarm);
+                }
+            }
 
-	        if (product == null
-	                || loginAgency.getAgencyNo() != product.getAgencyNo()) {
-	            response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
-	            return;
-	        }
-
-	        if ("REQUESTED".equals(rental.getStatus())) {
-	            rmgr.rejectRental(rentalNo, reason.trim());
-
-	            RentalBean updated = rmgr.getRental(rentalNo);
-
-	            if (updated != null
-	                    && "REJECTED".equals(updated.getStatus())
-	                    && updated.getMemberId() != null
-	                    && !"".equals(updated.getMemberId())) {
-
-	                String content = "물품 대여 신청이 거절되었습니다.";
-	                String rejectReason = updated.getRejectReason();
-
-	                if (rejectReason != null && !"".equals(rejectReason.trim())) {
-	                    String prefix = " 사유: ";
-	                    int length = 200 - content.length() - prefix.length();
-
-	                    if (rejectReason.trim().length() > length) {
-	                        rejectReason = rejectReason.trim().substring(0, length);
-	                    } else {
-	                        rejectReason = rejectReason.trim();
-	                    }
-
-	                    content += prefix + rejectReason;
-	                }
-
-	                AlarmBean alarm = new AlarmBean();
-	                alarm.setMemberId(updated.getMemberId());
-	                alarm.setAlarmKind("RENTAL");
-	                alarm.setContent(content);
-	                alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
-
-	                new AlarmMgr().insertAlarm(alarm);
-	            }
-	        }
-	        
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
 	    }
@@ -499,7 +494,6 @@ try {
 	return;
 }
 
-
 /* 3. 기본값 검증 */
 if (productNo <= 0 ||
 	startDate == null || startDate.equals("") ||
@@ -697,7 +691,7 @@ bean.setUserName(userName);
 bean.setUserRelation(userRelation);
 bean.setUserPhone(userPhone);
 
-// age, weight 추가
+//age, weight 추가
 bean.setUserAge(userAge);
 bean.setUserWeight(userWeight);
 
