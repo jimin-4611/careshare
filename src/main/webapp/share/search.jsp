@@ -39,8 +39,7 @@ if (session.getAttribute("idKey") != null) {
 	hasCareGrade = loginMember != null
 			&& "Y".equals(loginMember.getCareGradeYn());
 }
-boolean prioritizeBenefit = hasCareGrade
-		&& ("어르신 복지용구".equals(category) || "SENIOR".equals(category));
+boolean prioritizeBenefit = hasCareGrade;
 
 // 페이지 번호를 숫자로 변환하고, 값이 없거나 잘못된 경우 첫 페이지로 처리한다.
 int nowPage = 1;
@@ -232,6 +231,22 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           <option value="자세 유지"
               <%="자세 유지".equals(category) ? "selected" : ""%>>
             자세 유지
+          </option>
+          <option value="수유 · 이유"
+              <%="수유 · 이유".equals(category) ? "selected" : ""%>>
+            수유 · 이유
+          </option>
+          <option value="아기 이동"
+              <%="아기 이동".equals(category) ? "selected" : ""%>>
+            아기 이동
+          </option>
+          <option value="아기 위생"
+              <%="아기 위생".equals(category) ? "selected" : ""%>>
+            아기 위생
+          </option>
+          <option value="의사소통 · 학습 보조"
+              <%="의사소통 · 학습 보조".equals(category) ? "selected" : ""%>>
+            의사소통 · 학습 보조
           </option>
         </select>
       </div>
@@ -483,36 +498,11 @@ document.getElementById('resetBtn').addEventListener('click', function(){
   window.location.href = '<%=request.getContextPath()%>/share/search.jsp';
 });
 
-// 모달을 닫고 새로고침해을 때 모달이 다시 뜨도록 막음 (10월 2일 추가)
-function closeRentalModal() {
-    document.getElementById('rentalSuccessModal').style.display = 'none';
-
-    history.replaceState(
-        null,
-        '',
-        '<%=request.getContextPath()%>/share/search.jsp'
-    );
-}
-</script>
-
-<!--  10월 2일 추가, rentalForm에서 대여 신청 완료시 모달이 뜸 -->
 <% if ("ok".equals(rentalResult)) { %>
-
-<div id="rentalSuccessModal" class="rental-modal-bg">
-    <div class="rental-modal">
-        <h3>대여 신청 완료</h3>
-
-        <p>
-            대여 신청이 접수되었습니다.<br>
-            기관 확인 후 승인 여부를 알려드립니다.
-        </p>
-
-        <button type="button" class="btn btn-primary"
-                onclick="closeRentalModal()">
-            확인
-        </button>
-    </div>
-</div>
+// (10월 2일 수정)
+alert('대여 신청이 완료되었습니다.');
+history.replaceState(null, '', '<%=request.getContextPath()%>/share/search.jsp');
 <% } %>
+</script>
 
 <%@ include file="/inc/bottom.jsp" %>

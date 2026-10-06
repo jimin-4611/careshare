@@ -93,7 +93,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
       <div class="nm"><%=requestedCount%><small>건</small></div>
       <div class="go">지금 처리하기</div>
     </a>
-    <a class="k" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURNED">
+    <a class="k" href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED">
       <div class="lb">오늘 반납 예정</div>
       <div class="nm"><%=todayReturnCount%><small>건</small></div>
       <div class="go">반납 처리로 가기</div>
@@ -158,7 +158,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
      </div>
     
 	<div class="panel">
-		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RETURNED">모두 보기</a></h2>
+		<h2>반납 예정 <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED">모두 보기</a></h2>
 			<%if (rlist.isEmpty()) {%>
 					<div class="empty2">반납 예정인 대여가 없습니다.</div>
 			<%} else {
