@@ -11,6 +11,22 @@
 		if (v == null) return "";
 		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
 	}
+	/* 제안·요청 안내 메시지를 { 제목, 본문 } 으로 나눈다. 안내 메시지가 아니면 null.
+	   "[제안] 수정됨 · 기간 · 금액" 은 제목 "제안 수정됨", 본문 "기간 · 금액" 이 된다 */
+	static String[] markNote(String c) {
+		if (c == null) return null;
+		String kind;
+		if (c.startsWith("[제안]")) kind = "제안";
+		else if (c.startsWith("[돌봄 요청]")) kind = "돌봄 요청";
+		else return null;
+		String body = c.substring(c.indexOf(']') + 1).trim();
+		if (body.startsWith("수정됨")) {
+			kind += " 수정됨";
+			body = body.substring(3).trim();
+			if (body.startsWith("·")) body = body.substring(1).trim();
+		}
+		return new String[] { kind, body };
+	}
 	static String dayLabel(String d) {            // 2026-09-29 → 2026년 9월 29일
 		try {
 			String[] p = d.split("-");
@@ -25,7 +41,7 @@
    테이블 : care_link, chat_message
    ── 연결 1개 = 요청서 1개 + 돌보미 1명. 문의로 시작하든 제안으로 시작하든 같은 행을 쓴다.
    ── 보호자와 돌보미만 들어온다. 대화방 목록은 "매칭 대화방"(chatList.jsp) 에서 본다.
-   ── 메시지는 새로고침 없이 보내고(chatSend.jsp) 3초마다 새 메시지와 읽음 표시를 확인한다(chatPoll.jsp).
+   ── 메시지는 새로고침 없이 보내고(chatSend.jsp) 1.5초마다 새 메시지와 읽음 표시를 확인한다(chatPoll.jsp).
    ── 상대 이름은 확정되기 전(취소된 뒤 포함)에는 가려서 보이고, 종료된 대화에는 메시지를 보낼 수 없다.
    ════════════════════════════════════════════════════════════════ */
 
@@ -104,7 +120,7 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 .rm-head .st{margin-left:auto;display:flex;gap:8px;align-items:center}
 .rm-sub{padding:11px 20px;background:var(--bg);font-size:13px;color:var(--sub);border-bottom:1px solid var(--line)}
 .rm-sub b{color:var(--text)}
-.msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.msgs{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:20px;display:flex;flex-direction:column;gap:12px}
 .msg{max-width:72%;display:flex;align-items:flex-end;gap:6px}
 .msg .bub{padding:11px 15px;border-radius:16px;font-size:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .msg .meta{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none}
@@ -116,14 +132,19 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 .msg.you .meta{align-items:flex-start}
 .msg.you .bub{background:#f0f4f3;color:var(--text);border-bottom-left-radius:5px}
 .sys{align-self:center;font-size:12px;color:#8a9694;background:var(--bg);padding:7px 14px;border-radius:var(--r-pill)}
-.offer{align-self:flex-start;max-width:78%;border:1px solid #bfe4dc;background:var(--mint-soft);border-radius:16px;padding:16px 18px}
-.offer h4{margin:0 0 10px;font-size:14px;color:var(--mint-dark)}
-.offer dl{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;font-size:13px;margin:0 0 12px}
-.offer dt{color:#5a8a80}
-.offer dd{margin:0;font-weight:700}
-.offer p{font-size:13px;color:#555;margin:0 0 12px;white-space:pre-wrap}
-.offer .ob{display:flex;gap:8px}
-.offer .ob .btn-sm{flex:1}
+.note{align-self:stretch;margin:6px 0}
+.note .ln{display:flex;align-items:center;gap:10px;color:var(--mint-dark);font-size:12px;font-weight:700}
+.note .ln:before,.note .ln:after{content:"";flex:1;height:1px;background:#9fd6cb}
+.note .tx{text-align:center;padding:9px 12px;color:#44544f;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.note .end{height:1px;background:#9fd6cb}
+.pin{flex:none;margin:0 16px 8px;border:1px solid #bfe4dc;background:var(--mint-soft);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:14px}
+.pin .l{flex:1;min-width:0}
+.pin h4{margin:0 0 3px;font-size:13px;color:var(--mint-dark);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pin h4 span{font-size:12px;font-weight:400}
+.pin .d{font-size:13px}
+.pin .d b{font-weight:700}
+.pin .m{font-size:12px;color:#5b6b68;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.pin .ob{flex:none;display:flex;flex-direction:column;gap:6px}
 .tools{padding:10px 16px 0;display:flex;align-items:center;gap:10px}
 .tools small{font-size:12px;color:#9ba7a4}
 .send{padding:12px 16px 14px;display:flex;gap:10px}
@@ -180,8 +201,7 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
     </div>
 
     <div class="rm-sub">
-      요청서 <b>#<%=link.getRequestNo()%> · <%=h(link.getGu())%> · <%= link.getStartTime() == null ? "" : h(link.getStartTime().substring(0, 5)) %>~<%= link.getEndTime() == null ? "" : h(link.getEndTime().substring(0, 5)) %></b>
-      &nbsp;|&nbsp; <%= disclosed ? "매칭이 확정되어 실명과 연락처가 공개되었습니다" : "매칭 확정 전에는 실명과 연락처가 공개되지 않습니다" %>
+      <%= disclosed ? "매칭이 확정되어 실명과 연락처가 공개되었습니다" : "매칭 확정 전에는 실명과 연락처가 공개되지 않습니다" %>
     </div>
 
     <div class="msgs" id="msgs">
@@ -198,6 +218,16 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 <%    }
       String timeStr = (reg != null && reg.length() >= 16) ? reg.substring(11, 16) : "";
       boolean unreadOne = isMe && unreadMine.contains(Integer.valueOf(m.getMsgNo()));
+      String[] note = markNote(m.getContent());
+      if (note != null) {                                  // 제안·요청 안내는 말풍선이 아니라 위아래 구분선으로 보여 준다
+%>
+      <div class="note" data-no="<%=m.getMsgNo()%>">
+        <div class="ln"><%=h(note[0])%> · <%= isMe ? "나" : h(partnerLabel) %> · <%=timeStr%></div>
+        <div class="tx"><%=h(note[1])%></div>
+        <div class="end"></div>
+      </div>
+<%    continue;
+      }
 %>
       <div class="msg <%=isMe ? "me" : "you"%>" data-no="<%=m.getMsgNo()%>">
 <%    if (isMe) { %>
@@ -210,31 +240,33 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
       </div>
 <%  } %>
 
-<%  if (offered) { %>
-      <div class="offer">
-        <h4><%= iAmReceiver ? (caregiverSent ? "돌보미가 제안을 보냈습니다" : "보호자가 돌봄 요청을 보냈습니다")
-                            : (caregiverSent ? "보호자에게 제안을 전송했습니다" : "돌보미에게 돌봄 요청을 전송했습니다") %></h4>
-        <dl>
-          <dt>기간</dt><dd><%=link.getOfferStart()%><%= link.getOfferEnd() == null ? " 부터" : " ~ " + link.getOfferEnd() %></dd>
-          <dt>시간당 금액</dt><dd><%= link.getOfferPay() > 0 ? String.format("%,d", link.getOfferPay()) + "원" : "금액 협의" %></dd>
-        </dl>
-<%    if (link.getOfferMsg() != null && !"".equals(link.getOfferMsg())) { %>
-        <p><%=h(link.getOfferMsg())%></p>
-<%    } %>
-        <div class="ob">
-<%    if (iAmReceiver) { %>
-          <button type="button" class="btn btn-primary btn-sm" onclick="askYn('accept')">수락하기</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="askYn('reject')">거절</button>
-<%    } else if (canEditOffer) { %>
-          <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/offer.jsp?link_no=<%=linkNo%>&mode=edit">제안 수정</a>
-          <span style="font-size:12px;color:var(--mint-dark);font-weight:700;align-self:center">상대방의 수락을 기다리고 있습니다.</span>
-<%    } else { %>
-          <span style="font-size:12px;color:var(--mint-dark);font-weight:700;">상대방의 수락을 기다리고 있습니다.</span>
-<%    } %>
-        </div>
-      </div>
-<%  } %>
     </div>
+
+<%-- 지금 오간 제안은 입력창 바로 위에 고정한다. 항상 가장 최근 제안만 보여 준다 --%>
+<%  if (offered) { %>
+    <div class="pin">
+      <div class="l">
+        <h4><%= iAmReceiver ? (caregiverSent ? "돌보미가 제안을 보냈습니다" : "보호자가 돌봄 요청을 보냈습니다")
+                            : (caregiverSent ? "보호자에게 제안을 전송했습니다" : "돌보미에게 돌봄 요청을 전송했습니다") %>
+          <% if (!iAmReceiver) { %><span>상대방의 수락을 기다리고 있습니다</span><% } %></h4>
+        <div class="d"><b><%=link.getOfferStart()%><%= link.getOfferEnd() == null ? " 부터" : " ~ " + link.getOfferEnd() %></b>
+          · 시간당 <b><%= link.getOfferPay() > 0 ? String.format("%,d", link.getOfferPay()) + "원" : "금액 협의" %></b></div>
+<%    if (link.getOfferMsg() != null && !"".equals(link.getOfferMsg())) { %>
+        <div class="m" title="<%=h(link.getOfferMsg())%>"><%=h(link.getOfferMsg().replace("\n", " "))%></div>
+<%    } %>
+      </div>
+<%    if (iAmReceiver) { %>
+      <div class="ob">
+        <button type="button" class="btn btn-primary btn-sm" onclick="askYn('accept')">수락하기</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="askYn('reject')">거절</button>
+      </div>
+<%    } else if (canEditOffer) { %>
+      <div class="ob">
+        <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/offer.jsp?link_no=<%=linkNo%>&mode=edit">제안 수정</a>
+      </div>
+<%    } %>
+    </div>
+<%  } %>
 
 <%  if (offerChk >= 0) { %>
     <div class="tools">
@@ -283,6 +315,7 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 var BASE = '<%=js(ctx)%>';
 var LINK = <%=linkNo%>;
 var ME = '<%=js(myId)%>';
+var PARTNER = '<%=js(partnerLabel)%>';
 var ENDED = <%=ended%>;
 var DISCLOSED = <%=disclosed%>;
 var KIND = '<%=js(kindWord)%>';
@@ -302,9 +335,24 @@ function dayLabel(d) {
   return parseInt(p[0], 10) + '년 ' + parseInt(p[1], 10) + '월 ' + parseInt(p[2], 10) + '일';
 }
 
-/* 메시지를 말풍선으로 붙인다. 내용은 textContent 로만 넣어서 HTML 로 해석되지 않는다 */
+/* "[제안] 수정됨 · 기간 · 금액" → { 제목: '제안 수정됨', 본문: '기간 · 금액' }. 안내 메시지가 아니면 null (서버의 markNote 와 같다) */
+function markNote(c) {
+  var kind;
+  if (c.indexOf('[제안]') === 0) kind = '제안';
+  else if (c.indexOf('[돌봄 요청]') === 0) kind = '돌봄 요청';
+  else return null;
+  var body = c.substring(c.indexOf(']') + 1).trim();
+  if (body.indexOf('수정됨') === 0) {
+    kind += ' 수정됨';
+    body = body.substring(3).trim();
+    if (body.indexOf('·') === 0) body = body.substring(1).trim();
+  }
+  return { kind: kind, body: body };
+}
+
+/* 메시지를 말풍선으로 붙인다(제안·요청 안내는 위아래 구분선). 내용은 textContent 로만 넣어서 HTML 로 해석되지 않는다 */
 function addMsg(m, mine, unread) {
-  if (box.querySelector('.msg[data-no="' + m.msg_no + '"]')) return;           // 이미 있는 메시지
+  if (box.querySelector('[data-no="' + m.msg_no + '"]')) return;           // 이미 있는 메시지
   if (m.date && m.date !== lastDate) {
     var d = document.createElement('div');
     d.className = 'sys';
@@ -312,6 +360,26 @@ function addMsg(m, mine, unread) {
     d.textContent = dayLabel(m.date);
     box.appendChild(d);
     lastDate = m.date;
+  }
+  var note = markNote(m.content || '');
+  if (note) {
+    var nt = document.createElement('div');
+    nt.className = 'note';
+    nt.setAttribute('data-no', m.msg_no);
+    var ln = document.createElement('div');
+    ln.className = 'ln';
+    ln.textContent = note.kind + ' · ' + (mine ? '나' : PARTNER) + ' · ' + (m.time || '');
+    var tx = document.createElement('div');
+    tx.className = 'tx';
+    tx.textContent = note.body;
+    var end = document.createElement('div');
+    end.className = 'end';
+    nt.appendChild(ln);
+    nt.appendChild(tx);
+    nt.appendChild(end);
+    box.appendChild(nt);
+    if (m.msg_no > lastMsgNo) lastMsgNo = m.msg_no;
+    return;
   }
   var row = document.createElement('div');
   row.className = 'msg ' + (mine ? 'me' : 'you');
@@ -375,7 +443,7 @@ if (form && !ENDED) {
   });
 }
 
-/* 3초마다 새 메시지 · 상대가 읽은 표시 · 상태 변화(제안 수정·수락·종료 등)를 확인한다 (MAT-16) */
+/* 1.5초마다 새 메시지 · 상대가 읽은 표시 · 상태 변화(제안 수정·수락·종료 등)를 확인한다 (MAT-16) */
 setInterval(function() {
   fetch(BASE + '/care/chatPoll.jsp?link_no=' + LINK + '&last_no=' + lastMsgNo, { credentials: 'same-origin' })
     .then(function(r) { return r.json(); })
@@ -383,7 +451,7 @@ setInterval(function() {
       if (!data) return;
       var added = false;
       (data.msgs || []).forEach(function(m) {
-        if (box.querySelector('.msg[data-no="' + m.msg_no + '"]')) { if (m.msg_no > lastMsgNo) lastMsgNo = m.msg_no; return; }
+        if (box.querySelector('[data-no="' + m.msg_no + '"]')) { if (m.msg_no > lastMsgNo) lastMsgNo = m.msg_no; return; }
         addMsg(m, m.sender_id === ME, m.sender_id === ME);
         added = true;
       });
@@ -400,7 +468,7 @@ setInterval(function() {
       else if (data.ended && !ENDED) location.reload();
     })
     .catch(function() {});
-}, 3000);
+}, 1500);
 
 /* 수락·거절 확인 팝업 */
 var pendingAct = '';
