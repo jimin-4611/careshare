@@ -10,6 +10,8 @@
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.BoardMgr" %>
 <%@ page import="careshare.common.UploadPath" %>
+<%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.share.AgencyMgr" %>
 
 <%
 	String idKey = (String)session.getAttribute("idKey");
@@ -21,8 +23,8 @@
 		return;
 	}
 	
-	/* 게시글 작성은 이용자만 가능 */
-	   if (!"USER".equals(typeKey)) {
+	/* 게시글 작성은 이용자와 돌보미만 가능 */
+	   if (!"USER".equals(typeKey) && !"CAREGIVER".equals(typeKey)) {
 	      response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	      return;
 	   }
@@ -340,8 +342,28 @@
 		bean.setSatisfaction(satisfaction);
 	}
 	
-	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr)) {
-		bean.setAgencyNo(Integer.parseInt(agencyNoStr));
+	if ("QNA".equals(category)) {
+		if (agencyNoStr == null || "".equals(agencyNoStr.trim())) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		int agencyNo = 0;
+		try {
+			agencyNo = Integer.parseInt(agencyNoStr);
+		} catch (NumberFormatException e) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		AgencyMgr agencyMgr = new AgencyMgr();
+		AgencyBean agency = agencyMgr.getAgency(agencyNo);
+		if (agency == null) {
+			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+			return;
+		}
+
+		bean.setAgencyNo(agencyNo);
 	}
 	
 	mgr.insertBoard(bean);

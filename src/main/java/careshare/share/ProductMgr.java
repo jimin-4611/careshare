@@ -280,6 +280,37 @@ public class ProductMgr {
 			pool.freeConnection(con, pstmt);
 		}
 	}
+
+	/**
+	 * 제품에 연결된 공개 이용 후기의 평균 만족도를 다시 계산한다.
+	 */
+	public void updateAvgSatisfaction(int productNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update product set avg_satisfaction = ("
+					+ "select ifnull(round(avg(b.satisfaction), 1), 0.0) "
+					+ "from board b "
+					+ "join rental r on b.rental_no = r.rental_no "
+					+ "where b.category = 'REVIEW' "
+					+ "and b.status not in ('HIDDEN', 'DELETED') "
+					+ "and r.product_no = ?) "
+					+ "where product_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, productNo);
+			pstmt.setInt(2, productNo);
+			pstmt.executeUpdate();
+
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
 	
 	/**
 	 * 기관의 제품 및 실물 현황을 조회

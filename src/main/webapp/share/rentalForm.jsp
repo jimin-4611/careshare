@@ -31,6 +31,23 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
  if (product != null) {
      agency = agencyMgr.getAgency(product.getAgencyNo());
 
+     String loginId = (String) session.getAttribute("idKey");
+     String loginType = (String) session.getAttribute("typeKey");
+     boolean agencyOwner = agency != null
+             && loginId != null
+             && loginId.equals(agency.getMemberId());
+
+     if (agency == null || (!"APPROVED".equals(agency.getApproveStatus())
+             && !"ADMIN".equals(loginType) && !agencyOwner)) {
+%>
+<script>
+alert('승인되지 않은 기관입니다.');
+location.replace('<%=request.getContextPath()%>/share/search.jsp');
+</script>
+<%
+         return;
+     }
+
      int[] itemCount = itemMgr.getItemCount(productNo);
      able = itemCount[1];
    }

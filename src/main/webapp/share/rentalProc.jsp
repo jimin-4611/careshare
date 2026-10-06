@@ -217,6 +217,12 @@ if (memberId == null) {
 	return;
 }
 
+if (!"USER".equals(session.getAttribute("typeKey"))
+		&& !"CAREGIVER".equals(session.getAttribute("typeKey"))) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 
 /* 2. 기본 파라미터 받기 */
 int productNo = 0;

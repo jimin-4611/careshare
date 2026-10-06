@@ -40,6 +40,14 @@ try {
 	return;
 }
 
+ProductMgr productMgr = new ProductMgr();
+ProductBean product = productMgr.getProduct(productNo);
+
+if (product == null || product.getAgencyNo() != agencyNo) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 ReturnAlertMgr returnAlertMgr = new ReturnAlertMgr();
 ItemMgr itemMgr = new ItemMgr();
 
@@ -59,5 +67,5 @@ response.sendRedirect(
 	+ agencyNo
 );
 
-return;
+
 %>
