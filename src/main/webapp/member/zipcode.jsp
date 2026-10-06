@@ -1,6 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 검색어에 스크립트를 넣어도 실행되지 않게 (10월 6일 추가) */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 2 딸림 · 우편번호 찾기 (작은 창)   담당 : 케어 ① (팀장)
@@ -51,7 +58,7 @@ body{background:#fff;min-width:0}
      케어쉐어는 부산광역시 안에서만 이용하실 수 있습니다.</p>
 
   <form class="zform" method="get">
-    <input type="text" name="dong" value="<%= searched ? dong : "" %>"
+    <input type="text" name="dong" value="<%= searched ? h(dong) : "" %>"
            placeholder="예 : 좌동, 대연동, 명륜동" autofocus>
     <button type="submit" class="btn btn-primary">찾기</button>
   </form>
@@ -71,8 +78,9 @@ body{background:#fff;min-width:0}
         ZipcodeBean z = list.get(i);
         String addr = z.getArea1() + " " + z.getArea2() + " " + z.getArea3();
   %>
-    <div class="zrow" onclick="pick('<%= z.getZipcode() %>','<%= addr %>')">
-      <b><%= z.getZipcode() %></b><span><%= addr %></span>
+    <%-- 값은 data- 칸에 넣고 pick(this) 로 읽는다. 주소에 따옴표가 있어도 스크립트가 깨지지 않는다 (10월 6일 수정) --%>
+    <div class="zrow" data-zip="<%= h(z.getZipcode()) %>" data-addr="<%= h(addr) %>" onclick="pick(this)">
+      <b><%= h(z.getZipcode()) %></b><span><%= h(addr) %></span>
     </div>
   <% } %>
   </div>
@@ -82,9 +90,9 @@ body{background:#fff;min-width:0}
 <script>
 /* 고른 줄을 부모 화면(회원가입 · 기관 등록)으로 넘기고 창을 닫는다.
    부모 화면에 setZip(우편번호, 주소) 함수가 있어야 한다. */
-function pick(zip, addr){
+function pick(row){
   if (opener && typeof opener.setZip === 'function') {
-    opener.setZip(zip, addr);
+    opener.setZip(row.getAttribute('data-zip'), row.getAttribute('data-addr'));
   }
   window.close();
 }

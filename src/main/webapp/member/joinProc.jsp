@@ -1,5 +1,12 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="careshare.common.*" %>
+<%!
+	/* 막혔을 때 이유를 알리고 가입 화면으로 되돌린다 (10월 6일 추가).
+	   history.back() 이라 적어 둔 값이 그대로 남는다. 비밀번호 칸만 브라우저가 비운다 */
+	static String back(String msg) {
+		return "<script>alert('" + msg + "'); history.back();</script>";
+	}
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    회원가입 처리      담당 : 케어 ① (팀장)
@@ -8,11 +15,45 @@
    한글이 깨지면 EncodingFilter 가 걸려 있는지 확인한다.
    careshare.common.EncodingFilter 에 @WebFilter("/*") 가 붙어 있어서
    여기서 setCharacterEncoding 을 따로 부르지 않아도 된다.
+
+   ★ 저장 전에 값을 서버에서 한 번 더 본다 (10월 6일 추가)
+     화면의 required 나 중복 확인은 건너뛸 수 있다. 칸 길이를 넘으면 저장이 실패하는데,
+     예전에는 실패해도 "가입이 끝났습니다" 로 넘어갔다. 막히면 이유를 알리고 되돌린다.
    ════════════════════════════════════════════════════════════════ */
 
 MemberMgr mgr = new MemberMgr();
 
 String memberId = request.getParameter("member_id");
+String passwd   = request.getParameter("passwd");
+String name     = request.getParameter("name")  == null ? "" : request.getParameter("name").trim();
+String phone    = request.getParameter("phone") == null ? "" : request.getParameter("phone").trim();
+String email    = request.getParameter("email") == null ? "" : request.getParameter("email").trim();
+String zipcode  = request.getParameter("zipcode");
+String address2 = request.getParameter("address2");
+String tEtc     = request.getParameter("target_etc");
+
+/* 필수 값과 칸 길이 (member 표 : 아이디 20 · 이름 30 · 연락처 20 · 이메일 50 · 주소 100) */
+String err = null;
+if (memberId == null || !memberId.matches("[A-Za-z0-9_]{4,20}"))
+	err = "아이디는 영문·숫자 4~20자로 적어 주세요.";
+else if (passwd == null || passwd.length() < 4 || passwd.length() > 50)
+	err = "비밀번호는 4~50자로 적어 주세요.";
+else if (name.length() == 0 || name.length() > 30)
+	err = "이름을 적어 주세요. (30자까지)";
+else if (!phone.matches("[0-9-]{9,20}"))
+	err = "전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678";
+else if (email.length() > 50 || (email.length() > 0 && email.indexOf('@') < 1))
+	err = "이메일 주소를 다시 확인해 주세요.";
+else if (zipcode != null && zipcode.length() > 5)
+	err = "주소 찾기로 주소를 다시 넣어 주세요.";
+else if (address2 != null && address2.length() > 100)
+	err = "상세 주소는 100자까지 적을 수 있습니다.";
+else if (tEtc != null && tEtc.length() > 50)
+	err = "돌봄 대상 기타는 50자까지 적을 수 있습니다.";
+if (err != null) {
+	out.println(back(err));
+	return;
+}
 
 /* 화면에서 중복 확인을 했더라도 여기서 한 번 더 본다.
    화면의 확인은 건너뛸 수 있기 때문이다. */
@@ -30,9 +71,9 @@ MemberBean bean = new MemberBean();
 bean.setMemberId(memberId);
 bean.setPasswd(request.getParameter("passwd"));          // 평문을 넣는다. Mgr 안에서 sha2 로 바뀐다
 bean.setMemberType(type);
-bean.setName(request.getParameter("name"));
-bean.setPhone(request.getParameter("phone"));
-bean.setEmail(request.getParameter("email"));
+bean.setName(name);
+bean.setPhone(phone);
+bean.setEmail("".equals(email) ? null : email);
 bean.setZipcode(request.getParameter("zipcode"));
 bean.setAddr1(request.getParameter("address1"));
 bean.setAddr2(request.getParameter("address2"));
@@ -50,7 +91,20 @@ if (addr1 != null) {
 }
 bean.setGu(gu);
 
+/* 주소는 부산 16개 구·군 안이어야 한다 (MEM-01). 구를 못 뽑으면 지역 추천·필터에서 빠진다 */
+if ("".equals(gu)) {
+	out.println(back("주소 찾기로 부산광역시 안의 주소를 넣어 주세요."));
+	return;
+}
+
 mgr.insertMember(bean);
+
+/* 정말 들어갔는지 본다. insertMember 는 실패해도 알려 주지 않으므로,
+   방금 적은 비밀번호로 로그인이 되는지로 확인한다 (같은 아이디로 동시에 가입한 경우도 여기서 걸린다) */
+if (mgr.loginMember(memberId, passwd) != 2) {
+	out.println(back("가입하지 못했습니다. 잠시 뒤 다시 눌러 주세요."));
+	return;
+}
 
 /* 보호자가 고른 돌봄 대상 (MEM-06) */
 if ("USER".equals(type)) {

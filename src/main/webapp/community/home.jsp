@@ -2,6 +2,14 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가)
+	   아래에서 붙이는 boardRows.jspf 도 이 h() 를 쓴다. 조각은 세 번 붙으므로 거기서 선언하면 겹친다 */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+%>
 <%
 /* 화면 17 · 커뮤니티 홈   담당 : 케어 ① (팀장)
    기능 : CMU-01, CMU-09 / 테이블 : board, board_tag, tag, answer
@@ -32,6 +40,12 @@ Vector<BoardCategoryBean> catList = mgr.getCategoryList();
 
 /* 아래에서 세 번 붙이는 boardRows.jspf 가 줄마다 분류 이름을 찾는 데 쓴다 */
 request.setAttribute("catMap", mgr.getCategoryMap());
+
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 6일 수정, 돌봄 찾기 홈과 같은 방식).
+     관리자로 들어오면 오른쪽 아래 "문구 고치기" 로 화면에서 바로 고친다 (inc/bottom.jsp).
+     boardRows.jspf 의 "아직 글이 없습니다" 도 여기 pageTxt 를 쓴다.
+     게시판 분류 카드(질문·겪은 이야기·정보·물품 후기)는 이미 board_category 표에서 읽는다. */
+PageText pageTxt = new PageText("community/home", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -85,8 +99,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1>커뮤니티</h1>
-    <p>돌봄을 겪은 분들의 이야기가 모입니다. 궁금한 것을 물어보시고, 겪어 보신 것을 나눠 주세요.</p>
+    <h1><%= pageTxt.text("community.home.head.title") %></h1>
+    <p><%= pageTxt.text("community.home.head.desc") %></p>
   </div>
 </section>
 
@@ -103,15 +117,15 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
     <div class="mcol">
       <div class="sec">
         <div class="sec-h">
-          <h2><%= custom ? "내 돌봄 상황에 맞춘 글" : "최근 글" %></h2>
+          <h2><%= pageTxt.text(custom ? "community.home.mine.title" : "community.home.recent.title") %></h2>
           <a href="<%=request.getContextPath()%>/community/list.jsp?sort=new">더 보기</a>
         </div>
 <% if (custom) { %>
         <p style="margin:-6px 0 12px;font-size:13px;color:var(--sub)">
-          마이페이지의 돌봄 프로필에서 고른 대상과 관심 태그로 골랐습니다.</p>
+          <%= pageTxt.text("community.home.mine.note") %></p>
 <% } else if (loginId != null) { %>
         <p style="margin:-6px 0 12px;font-size:13px;color:var(--sub)">
-          마이페이지에서 돌봄 대상과 관심 태그를 정하시면 상황에 맞는 글을 먼저 보여 드립니다.
+          <%= pageTxt.text("community.home.recent.note") %>
           <a href="<%=request.getContextPath()%>/mypage/index.jsp?tab=profile" style="color:var(--mint-dark)">돌봄 프로필 정하기</a></p>
 <% } %>
         <div class="plist">
@@ -122,7 +136,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
       <div class="sec">
         <div class="sec-h">
-          <h2>도움이 됐던 글</h2>
+          <h2><%= pageTxt.text("community.home.hot.title") %></h2>
           <a href="<%=request.getContextPath()%>/community/list.jsp?sort=helpful">더 보기</a>
         </div>
         <div class="plist">
@@ -133,7 +147,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
       <div class="sec">
         <div class="sec-h">
-          <h2>답변을 기다리는 질문</h2>
+          <h2><%= pageTxt.text("community.home.noans.title") %></h2>
           <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QNA&sort=noans">더 보기</a>
         </div>
         <div class="plist">
@@ -145,36 +159,36 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
     <div class="scol">
       <div class="box">
-        <h3>글쓰기</h3>
+        <h3><%= pageTxt.text("community.home.write.title") %></h3>
         <a class="btn btn-primary" style="width:100%"
            href="<%=request.getContextPath()%>/community/write.jsp">글 쓰기</a>
         <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:11px 0 0">
-          질문에 답해서 채택되면 신뢰 점수가 올라가고, 돌보미 추천 점수에도 반영됩니다.
+          <%= pageTxt.text("community.home.write.note") %>
         </p>
       </div>
 
       <div class="box">
-        <h3>상황으로 찾기</h3>
+        <h3><%= pageTxt.text("community.home.tag.title") %></h3>
         <div class="tg2">
 <% for (int i = 0; i < tags.size(); i++) { TagBean t = tags.get(i); %>
           <a href="<%=request.getContextPath()%>/community/list.jsp?tag=<%= t.getTagCode() %>"><%= t.getTagName() %> <small><%= t.getUseCount() %></small></a>
 <% } %>
         </div>
         <div class="link-note">
-          태그를 누르시면 같은 상황의 <b>열린 요청서</b>와 <b>관련 복지용구</b>도 함께 보실 수 있습니다.
+          <%= pageTxt.text("community.home.tag.note") %>
         </div>
       </div>
 
       <div class="box">
-        <h3>이번 주 답변을 많이 하신 분</h3>
+        <h3><%= pageTxt.text("community.home.rank.title") %></h3>
 <% if (rank.size() == 0) { %>
-        <p style="font-size:13px;color:#9ba7a4;margin:0">이번 주에는 아직 답변이 없습니다.</p>
+        <p style="font-size:13px;color:#9ba7a4;margin:0"><%= pageTxt.text("community.home.rank.none") %></p>
 <% }
    for (int i = 0; i < rank.size(); i++) {
        AnswerBean a = rank.get(i);
        String who = "CAREGIVER".equals(a.getWriterType()) ? " 돌보미"
                   : "USER".equals(a.getWriterType())      ? " 보호자" : ""; %>
-        <div class="rk"><i class="<%= i < 3 ? "top" : "" %>"><%= i + 1 %></i><span><%= a.getWriterName() %><%= who %></span><b><%= a.getAnswerCount() %></b></div>
+        <div class="rk"><i class="<%= i < 3 ? "top" : "" %>"><%= i + 1 %></i><span><%= h(a.getWriterName()) %><%= who %></span><b><%= a.getAnswerCount() %></b></div>
 <% } %>
       </div>
     </div>

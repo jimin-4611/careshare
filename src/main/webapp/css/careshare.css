@@ -241,6 +241,8 @@ table.list td.r{text-align:right}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast .tick{width:20px;height:20px;border-radius:50%;background:var(--mint);
   display:grid;place-items:center;font-size:12px;flex-shrink:0}
+/* 막혔을 때의 안내 — toast("문구", true) 로 부른다. 동그라미가 주황색 ! 로 바뀐다 (10월 6일 추가) */
+.toast.warn .tick{background:#e0684f;font-weight:800}
 
 /* ══════════ 푸터 (bottom.jsp) ══════════ */
 footer{background:#253633;color:#aebbb8;padding:28px 0;margin-top:40px}
@@ -344,3 +346,9 @@ footer .team{font-size:12px;color:#879592;text-align:right;line-height:1.7}
   background:#fdf1ee;border:1px solid #f1cdc0;color:#a8512e;
   border-radius:var(--r-sm);padding:13px 16px;font-size:14px;margin-bottom:18px;line-height:1.6;
 }
+
+/* ── 다시 적어야 하는 칸 (10월 6일 추가) ──
+   warnField(칸, "문구") 가 붙인다. 다시 입력하기 시작하면 떨어진다.
+   브라우저 기본 말풍선("이 입력란을 작성하세요") 대신 쓴다. 기본 말풍선은 모양을 바꿀 수 없다. */
+input.bad,input.bad:focus,select.bad,select.bad:focus,textarea.bad,textarea.bad:focus{
+  border-color:#e0684f;box-shadow:0 0 0 3px rgba(224,104,79,.12)}

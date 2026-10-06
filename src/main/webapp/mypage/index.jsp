@@ -4,6 +4,26 @@
 <%@ page import="careshare.care.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.community.*" %>
+<%!
+	/* 화면에 찍기 전에 HTML 특수문자를 바꾼다. 다른 회원·기관이 적은 글자로 스크립트가 실행되지 않게 (10월 6일 추가) */
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+	/* "22:00:00","06:00:00" → "22:00 ~ 06:00 (익일)". 끝이 시작보다 이르면 다음 날이다 (기능설계서 3.3) */
+	static String timeRange(String st, String et) {
+		if (st == null || et == null || st.length() < 5 || et.length() < 5) return "";
+		String s = st.substring(0, 5), e = et.substring(0, 5);
+		return s + " ~ " + e + (e.compareTo(s) < 0 ? " (익일)" : "");
+	}
+	/* 기간 — 하루는 그날만, 정기·기타는 시작일 ~ 종료일과 형태 이름 */
+	static String periodText(String type, String typeEtc, String start, String end) {
+		if ("ONEDAY".equals(type)) return start + " 하루";
+		String name = "REGULAR".equals(type) ? "정기"
+		            : (typeEtc == null || "".equals(typeEtc.trim()) ? "기타" : h(typeEtc));
+		return start + (end == null || "".equals(end) ? " 부터" : " ~ " + end) + " · " + name;
+	}
+%>
 <%
 /* 화면 22 · 마이페이지 (보호자)   담당 : 케어 ① (팀장)
    기능 : MYP-01 ~ MYP-05, MYP-08, MYP-09, MYP-11, MEM-05 ~ MEM-07, MAT-03
@@ -48,11 +68,20 @@ Vector<TagBean>          sitTags  = new Vector<TagBean>();
 Vector<TagBean>          itemTags = new Vector<TagBean>();
 int[] act   = new int[5];
 int[] trust = new int[4];
+/* 내 활동의 작은 칸 — post(쓴 글, 처음) / answer(쓴 답변) / comment(쓴 댓글) (10월 6일 추가) */
+String sub = request.getParameter("sub");
+if (!"answer".equals(sub) && !"comment".equals(sub)) sub = "post";
+Vector<MyReplyBean> replies = new Vector<MyReplyBean>();
 
 if ("match".equals(tab))  links   = pMgr.listMatch(myId);
 if ("rental".equals(tab) || "review".equals(tab)) rentals = pMgr.listRental(myId);
 if ("alert".equals(tab))  alerts  = pMgr.listAlert(myId);
-if ("post".equals(tab)) { posts = bMgr.listByMember(myId); act = bMgr.getActivity(myId); }
+if ("post".equals(tab)) {
+	act = bMgr.getActivity(myId);
+	if ("answer".equals(sub))       replies = pMgr.listMyAnswer(myId);
+	else if ("comment".equals(sub)) replies = pMgr.listMyComment(myId);
+	else                            posts   = bMgr.listByMember(myId);
+}
 if ("trust".equals(tab))  trust   = pMgr.getTrustCount(myId);
 if ("profile".equals(tab)) {
 	myTarget = mgr.getOption(myId, "TARGET");
@@ -76,6 +105,12 @@ if (msg != null) {
 	else if ("c0".equals(msg)) { msgText = "취소하지 못했습니다. 모집 중인 요청서만 취소할 수 있습니다."; msgOk = false; }
 	else if ("e0".equals(msg)) { msgText = "모집 중인 본인의 요청서만 고칠 수 있습니다."; msgOk = false; }
 	else if ("e1".equals(msg)) { msgText = "본인이 쓰신 요청서의 추천 결과만 보실 수 있습니다."; msgOk = false; }
+	/* 회원 정보 저장이 서버 검사에서 막힌 경우 (updateProc, 10월 6일 추가) */
+	else if ("v1".equals(msg)) { msgText = "이름을 적어 주세요. (30자까지)"; msgOk = false; }
+	else if ("v2".equals(msg)) { msgText = "전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678"; msgOk = false; }
+	else if ("v3".equals(msg)) { msgText = "이메일 주소를 다시 확인해 주세요."; msgOk = false; }
+	else if ("v4".equals(msg)) { msgText = "상세 주소는 100자까지 적을 수 있습니다."; msgOk = false; }
+	else if ("v5".equals(msg)) { msgText = "주소 다시 찾기로 부산광역시 안의 주소를 골라 주세요."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
@@ -134,8 +169,9 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <main>
   <div class="side">
     <div class="me">
-      <div class="av"><%= me.getName().substring(0, 1) %></div>
-      <h3><%= me.getName() %>
+      <%-- 이름이 비어 있는 옛 자료가 있어도 화면이 멈추지 않게 (10월 6일 수정) --%>
+      <div class="av"><%= me.getName() == null || me.getName().length() == 0 ? "?" : h(me.getName().substring(0, 1)) %></div>
+      <h3><%= h(me.getName()) %>
 <% if ("EXCELLENT".equals(me.getMatchGrade()) || "EXCELLENT".equals(me.getRentGrade())) { %>
         <span class="badge b-mint" style="font-size:11px;vertical-align:middle">우수</span>
 <% } %></h3>
@@ -178,10 +214,11 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <div class="form-sec">
       <h2>회원 정보</h2>
       <p class="sh">아이디와 회원 유형은 바꿀 수 없습니다.</p>
-      <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp">
+      <%-- novalidate : 브라우저 기본 말풍선 대신 공통 토스트로 알려 준다 (아래 checkInfo, 10월 6일 수정) --%>
+      <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp" novalidate onsubmit="return checkInfo(this)">
         <div class="rw">
           <div class="field"><label>아이디</label>
-            <input type="text" value="<%= me.getMemberId() %>" readonly style="background:#f6f9f8"></div>
+            <input type="text" value="<%= h(me.getMemberId()) %>" readonly style="background:#f6f9f8"></div>
           <div class="field"><label>회원 유형</label>
             <input type="text" readonly style="background:#f6f9f8" value="<%
               if      ("CAREGIVER".equals(me.getMemberType())) out.print("돌보미");
@@ -191,18 +228,27 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
             %>"></div>
         </div>
         <div class="rw" style="margin-top:14px">
-          <div class="field"><label>이름</label><input type="text" name="name" value="<%= me.getName() %>" required></div>
-          <div class="field"><label>전화번호</label><input type="text" name="phone" value="<%= me.getPhone() %>" required></div>
+          <div class="field"><label>이름</label><input type="text" name="name" value="<%= h(me.getName()) %>" required></div>
+          <div class="field"><label>전화번호</label><input type="text" name="phone" value="<%= h(me.getPhone()) %>" required></div>
         </div>
         <div class="field" style="margin-top:14px">
-          <label>이메일</label><input type="email" name="email" value="<%= me.getEmail() == null ? "" : me.getEmail() %>">
+          <label>이메일</label><input type="email" name="email" value="<%= h(me.getEmail()) %>">
         </div>
         <div class="field" style="margin-top:14px">
           <label>주소</label>
-          <input type="text" readonly style="background:#f6f9f8"
-                 value="<%= me.getAddr1() == null ? "" : me.getAddr1() %>">
-          <input type="text" name="addr2" style="margin-top:8px"
-                 value="<%= me.getAddr2() == null ? "" : me.getAddr2() %>">
+          <%-- 주소 다시 찾기 (MEM-05, 10월 6일 추가). 가입 화면과 같은 주소 찾기 창을 쓴다.
+               고르면 setZip 이 아래 두 숨은 칸을 채운다. 비어 있으면 updateProc 가 주소를 그대로 둔다 --%>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="addr1View" readonly style="background:#f6f9f8;flex:1"
+                   value="<%= h(me.getAddr1()) %>">
+            <button type="button" class="btn btn-ghost" style="flex:none" onclick="openZip()">주소 다시 찾기</button>
+          </div>
+          <input type="hidden" name="zipcode" id="zip" value="">
+          <input type="hidden" name="addr1"   id="addr1" value="">
+          <input type="text" name="addr2" id="addr2" maxlength="100" style="margin-top:8px"
+                 placeholder="상세 주소 (동·호수)" value="<%= h(me.getAddr2()) %>">
+          <p id="zipNote" style="display:none;margin:8px 0 0;font-size:12px;color:var(--mint-dark)">
+            새 주소를 골랐습니다. 상세 주소를 확인하신 뒤 저장을 눌러 주세요.</p>
         </div>
         <%-- 등급 보유 여부 (MEM-05). 용품 찾기에서 급여 적용 기관을 먼저 보여 주는 데 쓴다 (SCH-04).
              설계서가 "동의 시에만 저장" 이라고 해서 안내 문구를 같이 둔다 --%>
@@ -223,7 +269,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
     <div class="form-sec">
       <h2>비밀번호 바꾸기</h2>
-      <form method="post" action="<%=request.getContextPath()%>/member/passwdProc.jsp">
+      <form method="post" action="<%=request.getContextPath()%>/member/passwdProc.jsp" novalidate onsubmit="return checkPw(this)">
         <div class="field"><label>지금 비밀번호</label><input type="password" name="oldpw"></div>
         <div class="rw" style="margin-top:14px">
           <div class="field"><label>새 비밀번호</label><input type="password" name="newpw"></div>
@@ -233,9 +279,39 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       </form>
     </div>
 
+    <script>
+    /* 보내기 전에 본다. 걸린 칸 하나만 공통 토스트와 칸 테두리로 알려 준다 (10월 6일 추가)
+       서버(updateProc · passwdProc)도 같은 규칙으로 한 번 더 본다 */
+    function checkInfo(f){
+      if (!f.elements['name'].value.trim())                          return warnField(f.elements['name'], '이름을 적어 주세요.');
+      if (!/^[0-9-]{9,20}$/.test(f.elements['phone'].value.trim()))  return warnField(f.elements['phone'], '전화번호를 숫자와 - 로 적어 주세요. 예 : 010-1234-5678');
+      if (f.elements['email'].value.trim() && f.elements['email'].value.indexOf('@') < 1) return warnField(f.elements['email'], '이메일 주소를 다시 확인해 주세요.');
+      return true;
+    }
+    /* 주소 찾기 창 (member/zipcode.jsp). 고른 줄을 setZip 으로 돌려준다 — 가입 화면과 같다 */
+    function openZip(){
+      window.open('<%=request.getContextPath()%>/member/zipcode.jsp', 'zip',
+                  'width=520,height=560,scrollbars=yes');
+    }
+    function setZip(zip, addr){
+      document.getElementById('zip').value       = zip;
+      document.getElementById('addr1').value     = addr;
+      document.getElementById('addr1View').value = addr;
+      document.getElementById('addr2').value     = '';       // 예전 상세 주소는 새 주소와 맞지 않는다
+      document.getElementById('zipNote').style.display = 'block';
+      document.getElementById('addr2').focus();
+    }
+    function checkPw(f){
+      if (!f.oldpw.value)                 return warnField(f.oldpw,  '지금 비밀번호를 적어 주세요.');
+      if (f.newpw.value.length < 4)       return warnField(f.newpw,  '새 비밀번호는 네 자 이상이어야 합니다.');
+      if (f.newpw.value !== f.newpw2.value) return warnField(f.newpw2, '새 비밀번호 두 칸이 서로 다릅니다.');
+      return true;
+    }
+    </script>
+
     <div class="form-sec">
       <h2>회원 탈퇴</h2>
-      <p class="sh">진행 중인 매칭이나 반납하지 않은 물품이 있으면 탈퇴하실 수 없습니다.
+      <p class="sh">진행 중인 매칭이나 대여(승인 대기·수령 대기·대여 중·연체)가 있으면 탈퇴하실 수 없습니다.
         쓰신 글과 후기는 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</p>
       <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴</a>
     </div>
@@ -270,7 +346,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <label><input type="checkbox" name="target" value="ETC" id="tgEtc"<%= tSet.contains("ETC") ? " checked" : "" %>><span>그 밖</span></label>
       </div>
       <div class="field" id="tgEtcWrap" style="margin-top:12px;display:<%= tSet.contains("ETC") ? "block" : "none" %>">
-        <input type="text" name="target_etc" maxlength="50" value="<%= tEtc %>" placeholder="어떤 분인지 적어 주세요">
+        <input type="text" name="target_etc" maxlength="50" value="<%= h(tEtc) %>" placeholder="어떤 분인지 적어 주세요">
       </div>
     </div>
 
@@ -292,13 +368,13 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <label style="font-size:13px;color:var(--sub)">상황 태그</label>
       <div class="choice-grid" style="margin:8px 0 14px">
 <% for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); %>
-        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= t.getTagName() %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= t.getTagName() %></span></label>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
 <% } %>
       </div>
       <label style="font-size:13px;color:var(--sub)">물품 태그</label>
       <div class="choice-grid" style="margin:8px 0 14px">
 <% for (int i = 0; i < itemTags.size(); i++) { TagBean t = itemTags.get(i); %>
-        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= t.getTagName() %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= t.getTagName() %></span></label>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
 <% } %>
       </div>
       <label style="font-size:13px;color:var(--sub)">알림 받기 — 이 태그의 새 글이 올라오면 알려 드립니다</label>
@@ -420,18 +496,18 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge <%= cls %>"><%= txt %></span>
-      <span class="t"><b><%= r.getItemName() %> · <%= r.getAgencyName() %></b>
+      <span class="t"><b><%= h(r.getItemName()) %> · <%= h(r.getAgencyName()) %></b>
         <small><%= start %> ~ <%= due %> (<%= r.getPeriodDays() %>일)
           &nbsp;|&nbsp; 월 대여료 <%= String.format("%,d", r.getRentFee()) %>원
 <%       if (left.length() > 0) { %><br><%= left %><% } %>
-<%       if ("REJECTED".equals(st) && r.getRejectReason() != null) { %><br>거절 사유 : <%= r.getRejectReason() %><% } %>
+<%       if ("REJECTED".equals(st) && r.getRejectReason() != null) { %><br>거절 사유 : <%= h(r.getRejectReason()) %><% } %>
         </small></span>
       <span class="a">
 <%       if ("REQUESTED".equals(st)) { %>
         <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/rentalProc.jsp?rental_no=<%= r.getRentalNo() %>&act=cancel"
            onclick="return confirm('대여 신청을 취소하시겠습니까?')">신청 취소</a>
 <%       } else if ("RENTED".equals(st)) { %>
-        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/extendProc.jsp?rental_no=<%= r.getRentalNo() %>">연장</a>
+        <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/share/extendForm.jsp?rental_no=<%= r.getRentalNo() %>">연장</a>
 <%       } else if ("RETURNED".equals(st) && r.getReviewCount() == 0) { %>
         <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
 <%       } %>
@@ -451,7 +527,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge b-yellow">돌봄 후기</span>
-      <span class="t"><b>돌봄이 끝났습니다 · <%= q.getGu() %></b>
+      <span class="t"><b>돌봄이 끝났습니다 · <%= h(q.getGu()) %></b>
         <small>시작 <%= q.getStartDate() %><%= q.getDoneDate() == null ? "" : " &nbsp;|&nbsp; 완료 " + q.getDoneDate().substring(0, 10) %></small></span>
       <span class="a">
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/matchDetail.jsp?request_no=<%= q.getRequestNo() %>">평점·후기 쓰기</a>
@@ -465,7 +541,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge b-yellow">물품 후기</span>
-      <span class="t"><b><%= r.getItemName() %> · <%= r.getAgencyName() %></b>
+      <span class="t"><b><%= h(r.getItemName()) %> · <%= h(r.getAgencyName()) %></b>
         <small>반납 <%= r.getReturnDate() == null ? "" : r.getReturnDate().substring(0, 10) %> &nbsp;|&nbsp; 인증 후기로 올라갑니다</small></span>
       <span class="a">
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?rental_no=<%= r.getRentalNo() %>">후기 쓰기</a>
@@ -487,7 +563,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge <%= a.getAvailableCount() > 0 ? "b-mint" : "b-gray" %>"><%= a.getAvailableCount() > 0 ? "지금 가능" : "기다리는 중" %></span>
-      <span class="t"><b><%= a.getItemName() %> · <%= a.getAgencyName() %></b>
+      <span class="t"><b><%= h(a.getItemName()) %> · <%= h(a.getAgencyName()) %></b>
         <small>신청 <%= a.getRegDate().substring(0, 10) %>
           <%= a.getAvailableCount() > 0 ? " &nbsp;|&nbsp; 지금 " + a.getAvailableCount() + "대를 빌리실 수 있습니다" : "" %></small></span>
       <span class="a">
@@ -510,7 +586,47 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <div><b><%= act[3] %></b><small>받은 도움됐어요</small></div>
       <div><b><%= act[4] %></b><small>채택된 답변</small></div>
     </div>
-<%   if (posts.size() == 0) { %>
+    <%-- 쓴 글 · 답변 · 댓글을 골라 본다 (MYP-05, 10월 6일 추가). .tabs 는 공통 CSS --%>
+    <div class="tabs">
+      <a class="<%= "post".equals(sub) ? "on" : "" %>"    href="?tab=post">쓴 글<span class="n"><%= act[0] %></span></a>
+      <a class="<%= "answer".equals(sub) ? "on" : "" %>"  href="?tab=post&sub=answer">쓴 답변<span class="n"><%= act[1] %></span></a>
+      <a class="<%= "comment".equals(sub) ? "on" : "" %>" href="?tab=post&sub=comment">쓴 댓글<span class="n"><%= act[2] %></span></a>
+    </div>
+<% if (!"post".equals(sub)) {
+     boolean isAns = "answer".equals(sub);
+     if (replies.size() == 0) { %>
+    <div class="nonebox">아직 쓰신 <%= isAns ? "답변" : "댓글" %>이 없습니다.<br>
+      <a href="<%=request.getContextPath()%>/community/list.jsp" style="color:var(--mint-dark)">커뮤니티 둘러보기</a></div>
+<%   }
+     for (int i = 0; i < replies.size(); i++) {
+         MyReplyBean r = replies.get(i);
+         String bst = r.getBoardStatus();
+         boolean gone = "DELETED".equals(bst) || "HIDDEN".equals(bst);     // 지워졌거나 가려진 글은 열 수 없다
+         String body = r.getContent() == null ? "" : r.getContent().replace("\r", "").replace("\n", " ");
+         if (body.length() > 80) body = body.substring(0, 80) + "…";
+         String badgeCls, badgeTxt;
+         if (isAns) { boolean picked = "Y".equals(r.getPickYn());
+                      badgeCls = picked ? "b-mint" : "b-gray";  badgeTxt = picked ? "채택됨" : "답변"; }
+         else       { badgeCls = "b-gray"; badgeTxt = "ANSWER".equals(r.getTargetKind()) ? "답변에 댓글" : "글에 댓글"; }
+%>
+    <div class="mrow">
+      <span class="badge <%= badgeCls %>"><%= badgeTxt %></span>
+      <span class="t"><b><%= h(body) %></b>
+        <small><%= r.getRegDate() == null ? "" : r.getRegDate().substring(0, 10) %> &nbsp;|&nbsp;
+          <%= gone ? ("DELETED".equals(bst) ? "지워진 글" : "가려진 글") : "글 : " + h(r.getBoardTitle()) %></small></span>
+<%       if (!gone) { %>
+      <span class="a">
+        <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= r.getBoardNo() %>">글 보기</a>
+      </span>
+<%       } %>
+    </div>
+<%   }
+     int all = isAns ? act[1] : act[2];
+     if (all > replies.size()) { %>
+    <p style="font-size:13px;color:var(--sub);text-align:center">최근 <%= replies.size() %>개만 보여 드립니다.</p>
+<%   }
+   } else {
+     if (posts.size() == 0) { %>
     <div class="nonebox">아직 쓰신 글이 없습니다.<br>
       <a href="<%=request.getContextPath()%>/community/write.jsp" style="color:var(--mint-dark)">첫 글 쓰기</a></div>
 <%   }
@@ -524,7 +640,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge <%= hidden ? "b-danger" : "b-mint" %>"><%= hidden ? "가려짐" : cName %></span>
-      <span class="t"><b><%= b.getTitle() %></b>
+      <span class="t"><b><%= h(b.getTitle()) %></b>
         <small><%= b.getRegDate().substring(0, 10) %> &nbsp;|&nbsp; 조회 <%= b.getHit() %>
           &nbsp;|&nbsp; 답변 <%= b.getAnswerCount() %> &nbsp;|&nbsp; 댓글 <%= b.getCommentCount() %>
           &nbsp;|&nbsp; 도움됨 <%= b.getHelpfulCount() %></small></span>
@@ -533,7 +649,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= b.getBoardNo() %>">보기</a>
       </span>
     </div>
-<%   } %>
+<%   }
+   } %>
 
   <% } else if ("match".equals(tab)) { %>
     <%-- ═══ 문의·매칭 내역 (MYP-09) ═══ --%>
@@ -566,9 +683,9 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <div class="mrow">
       <span class="badge <%= cls %>"><%= txt %></span>
-      <span class="t"><b><%= l.getCaregiverName() %> 돌보미 · <%= tName %> 돌봄 · <%= l.getGu() %></b>
+      <span class="t"><b><%= h(l.getCaregiverName()) %> 돌보미 · <%= tName %> 돌봄 · <%= h(l.getGu()) %></b>
         <small><%= sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString() %>
-          &nbsp;<%= l.getStartTime() == null ? "" : l.getStartTime().substring(0, 5) + " ~ " + l.getEndTime().substring(0, 5) %>
+          &nbsp;<%= timeRange(l.getStartTime(), l.getEndTime()) %>
           &nbsp;|&nbsp; <%= "CAREGIVER".equals(l.getStartedBy()) ? "돌보미가 먼저 제안" : "내가 먼저 문의" %>
 <%       if (l.getOfferPay() > 0) { %> &nbsp;|&nbsp; 제안 금액 시간당 <%= String.format("%,d", l.getOfferPay()) %>원<% } %>
 <%       if (l.getUnreadCount() > 0) { %><br><b style="display:inline;font-size:13px;color:var(--mint-dark)">새 메시지 <%= l.getUnreadCount() %>개</b><% } %>
@@ -621,17 +738,15 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
            if      ("SENIOR".equals(tt))   out.print("어르신");
            else if ("DISABLED".equals(tt)) out.print("장애인");
            else if ("INFANT".equals(tt))   out.print("아이");
-           else out.print(q.getTargetEtc() == null ? "기타" : q.getTargetEtc());
-           out.print(" 돌봄 · " + q.getGu());
+           else out.print(q.getTargetEtc() == null ? "기타" : h(q.getTargetEtc()));
+           out.print(" 돌봄 · " + h(q.getGu()));
          %></b>
         <small>
           <%= sbDay.length() == 0 ? "요일 지정 없음" : sbDay.toString() %>
-          &nbsp;<%= q.getStartTime() == null ? ""
-                  : q.getStartTime().substring(0, 5) + " ~ " + q.getEndTime().substring(0, 5) %>
-          &nbsp;|&nbsp; <%= q.getStartDate() %>
-          <%= "ONEDAY".equals(q.getCareType()) ? "하루" : "부터 정기" %>
+          &nbsp;<%= timeRange(q.getStartTime(), q.getEndTime()) %>
+          &nbsp;|&nbsp; <%= periodText(q.getCareType(), q.getCareTypeEtc(), q.getStartDate(), q.getEndDate()) %>
           &nbsp;|&nbsp; <%= q.getPay() > 0 ? String.format("%,d", q.getPay()) + "원" : "협의" %>
-<%        if ("CANCELED".equals(st) && q.getCancelReason() != null) { %><br>취소 사유 : <%= q.getCancelReason() %><% } %>
+<%        if ("CANCELED".equals(st) && q.getCancelReason() != null) { %><br>취소 사유 : <%= h(q.getCancelReason()) %><% } %>
         </small>
       </span>
       <span class="a">
