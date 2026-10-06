@@ -17,9 +17,9 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 	return;
 }
 
-/* 검색 조건 */
-String category = request.getParameter("category");
-if (category == null) category = "";
+/* 대상 유형 검색 조건 */
+String targetType = request.getParameter("target_type");
+if (targetType == null) targetType = "";
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
 
@@ -29,7 +29,7 @@ ItemMgr imgr = new ItemMgr();
 
 String memberId = (String)session.getAttribute("idKey");
 int agencyNo = pmgr.getAgencyNo(memberId);
-int totalRecord = pmgr.getProductCount(agencyNo, category);
+int totalRecord = pmgr.getProductCount(agencyNo, targetType);
 
 int numPerPage = 5;
 int pagePerBlock = 5;
@@ -44,9 +44,21 @@ totalPage = (int)Math.ceil((double)totalRecord / numPerPage);
 totalBlock = (int)Math.ceil((double)totalPage / pagePerBlock);
 nowBlock = (int)Math.ceil((double)nowPage / pagePerBlock);
 
-Vector<ProductBean> plist = pmgr.getProductList(agencyNo, category, start, numPerPage);
+Vector<ProductBean> plist = pmgr.getProductList(agencyNo, targetType, start, numPerPage);
 int[] sum = pmgr.getSummary(agencyNo);
-Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
+
+Map<String, Integer> targetTypeCount = pmgr.getTargetTypeCount(agencyNo);
+
+int seniorCount = targetTypeCount.get("SENIOR") != null
+        ? targetTypeCount.get("SENIOR") : 0;
+
+int disabledCount = targetTypeCount.get("DISABLED") != null
+        ? targetTypeCount.get("DISABLED") : 0;
+
+int infantCount = targetTypeCount.get("INFANT") != null
+        ? targetTypeCount.get("INFANT") : 0;
+
+int totalTargetCount = seniorCount + disabledCount + infantCount;
 
 int selProductNo = 0;
 String productNoParam = request.getParameter("product_no");
@@ -91,6 +103,38 @@ if(selProductNo != 0){
 		document.pageFrm.nowPage.value = <%=pagePerBlock%> * (block - 1) + 1;
 		document.pageFrm.submit();
 	}
+	
+	let repairItemNo = 0;
+	let repairProductNo = 0;
+
+	/* 수리·소독 완료 팝업 열기 */
+	function openRepairModal(itemNo, productNo) {
+	    repairItemNo = itemNo;
+	    repairProductNo = productNo;
+
+	    document.getElementById("repairModal").style.display = "flex";
+	}
+
+	/* 수리·소독 완료 팝업 닫기 */
+	function closeRepairModal() {
+	    document.getElementById("repairModal").style.display = "none";
+
+	    repairItemNo = 0;
+	    repairProductNo = 0;
+	}
+
+	/* 수리·소독 완료 처리 */
+	function completeRepair() {
+	    if (repairItemNo <= 0 || repairProductNo <= 0) {
+	        return;
+	    }
+
+	    location.href =
+	        "<%=request.getContextPath()%>/share/itemProc.jsp"
+	        + "?act=repairComplete"
+	        + "&item_no=" + repairItemNo
+	        + "&product_no=" + repairProductNo;
+	}
 </script>
 
 <style>
@@ -107,6 +151,43 @@ if(selProductNo != 0){
 .pname small{font-size:12px;color:#8a9694;display:block;margin-top:2px}
 .act{display:flex;gap:6px;justify-content:flex-end}
 .page-head-inner{display:flex;align-items:flex-end}
+
+/* 수리·소독 완료 팝업 */
+.repair-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .35);
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.repair-box {
+    width: 420px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 24px;
+}
+
+.repair-box h3 {
+    margin: 0 0 6px;
+}
+
+.repair-desc {
+    margin: 0 0 20px;
+    color: var(--sub);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.repair-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
 </style>
 
 <section class="page-head">
@@ -131,7 +212,7 @@ if(selProductNo != 0){
     <div class="warn"><b><%=sum[4]%></b><span>점검·수리 중</span></div>
   </div>
 
-  <!-- ═══ 제품 목록 ═══ -->
+  <!--  제품 목록 -->
   <div class="sec">
     <div class="sec-head">
       <div>
@@ -141,36 +222,22 @@ if(selProductNo != 0){
     </div>
     
     <div class="tabs">
-		<%
-			int totalCategoryCount = 0;
-			for (int count : categoryCount.values()) {
-				totalCategoryCount += count;
-			}
-		%>
-			<a class="tab <%=category.equals("") ? "on" : ""%>"
-				href="?category="> 전체 <%=totalCategoryCount%>
-			</a>
-		<%for (Map.Entry<String, Integer> entry : categoryCount.entrySet()) {
-				String categoryName = entry.getKey();
-				int count = entry.getValue();
-		%>
-				<a class="tab <%=category.equals(categoryName) ? "on" : ""%>"
-					href="?category=<%=java.net.URLEncoder.encode(categoryName, "UTF-8")%>">
-					<%=categoryName%> <%=count%>
-				</a>
-		<%}%>
+	    <a class="tab <%=targetType.equals("") ? "on" : ""%>" href="?target_type=">전체 <%=sum[0]%></a>
+	    <a class="tab <%=targetType.equals("SENIOR") ? "on" : ""%>" href="?target_type=SENIOR">어르신 복구용구 (<%=seniorCount%>)</a>
+    	<a class="tab <%=targetType.equals("DISABLED") ? "on" : ""%>" href="?target_type=DISABLED">장애인 보조기기 (<%=disabledCount%>)</a>
+    	<a class="tab <%=targetType.equals("INFANT") ? "on" : ""%>" href="?target_type=INFANT">영유아 용품 (<%=infantCount%>)</a>
 	</div>
 
     <table class="list">
     	<thead>
 	        <tr>
-	          <th>제품</th>
-	          <th>분류</th>
-	          <th>모델 · 규격</th>
-	          <th class="r">월 대여료</th>
-	          <th class="c">급여</th>
-	          <th class="c">보유 / 가능</th>
-	          <th class="r">관리</th>
+	          <th style="width: 100px">제품</th>
+	          <th style="width: 100px">분류</th>
+	          <th style="width: 200px">모델 · 규격</th>
+	          <th style="width: 100px">월 대여료</th>
+	          <th style="width: 100px">급여</th>
+	          <th style="width: 100px">보유 / 가능</th>
+	          <th style="width: 50px">관리</th>
 	        </tr>
       </thead>
       <tbody>
@@ -181,7 +248,7 @@ if(selProductNo != 0){
 		%>
 			<!-- 제품 행 클릭 시 해당 제품의 실물 목록을 표시하고 현재 페이지 유지 -->
 		    <tr class="<%=sel ? "on" : ""%>"
-		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section'">
+		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&target_type=<%=targetType%>&nowPage=<%=nowPage%>#item-section'">
 		        <td>
 		            <div class="pname">
 		                <span>
@@ -192,24 +259,24 @@ if(selProductNo != 0){
 		        </td>
 		        <td><%=pbean.getCategory()%></td>
 		        <td><%=pbean.getModelName()%> · <%=pbean.getSpec()%></td>
-		        <td class="r">
+		        <td>
 		            <b><%=String.format("%,d", pbean.getRentFee())%>원</b>
 		        </td>
-		        <td class="c">
+		        <td>
 		            <span class="badge <%= "Y".equals(pbean.getBenefitYn()) ? "b-yellow" : "b-gray" %>">
 		                <%= "Y".equals(pbean.getBenefitYn()) ? "적용" : "미적용" %>
 		            </span>
 		        </td>
-		        <td class="c"><%=itemCount[0]%>대 / 
+		        <td><%=itemCount[0]%>대 / 
 		        	<b><span style="color:var(--mint-dark); font-weight:700;">
 						<%=itemCount[1]%>대
     				</span></b>
     			</td>
-		        <td class="r">
+		        <td>
 		            <div class="act">
 		            		<!-- 제품 행 클릭과 동일한 선택 상태를 사용 -->
 							<a class="btn btn-ghost btn-sm"
-								href="<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section"
+								href="<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&target_type=<%=targetType%>&nowPage=<%=nowPage%>#item-section"
 								onclick="event.stopPropagation();"> 실물 관리 
 							</a> 
 							<a
@@ -257,7 +324,7 @@ if(selProductNo != 0){
 	      </div>
 	      	<!-- 실물 등록 후 현재 제품 목록 페이지로 돌아오기 위한 정보 전달 -->
 			<a class="btn btn-ghost btn-sm"
-				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>&nowPage=<%=nowPage%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>">
+				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>&nowPage=<%=nowPage%>&target_type=<%=targetType%>">
 				+ 실물 추가 (묶음 등록)
 			</a>
 		  </div>
@@ -270,13 +337,13 @@ if(selProductNo != 0){
 		    <table class="list">
 		      <thead>
 		        <tr>
-		          <th style="width:120px">관리번호</th>
-		          <th style="width:70px"  class="c">등급</th>
-		          <th style="width:110px" class="c">상태</th>
+		          <th style="width:130px">관리번호</th>
+		          <th style="width:70px">등급</th>
+		          <th style="width:110px">상태</th>
 		          <th style="width:120px">최근 소독일</th>
 		          <th style="width:140px">대여자</th>
-		          <th style="width:120px">반납 예정일</th>
-		          <th class="r">처리</th>
+		          <th style="width:140px">반납 예정일</th>
+		          <th style="width:50px;">처리</th>
 		        </tr>
 		      </thead>
 		      <tbody>
@@ -315,27 +382,22 @@ if(selProductNo != 0){
 				%>
 					<tr>
 						<td><b><%=item.getMgmtNo()%></b></td>
-						<td class="c"><span class="badge b-mint"><%=grade%></span></td>
-						<td class="c"><span class="badge"><%=status%></span></td>
+						<td><span class="badge b-mint"><%=grade%></span></td>
+						<td><span class="badge"><%=status%></span></td>
 						<td><%=item.getLastCleanDate()%></td>
-						<td class="c"><%=rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-"%></td>
-						<td class="c"><%=rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-" %></td>
-						<td class="r">
+						<td><%=rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-"%></td>
+						<td><%=rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-" %></td>
+						<td>
 							<div class="act">
 							<%if("RENTED".equals(item.getStatus()) && rentalInfo != null && rentalInfo[2] != null){ %>
 								<a class="btn btn-ghost btn-sm"
 									href="<%=request.getContextPath()%>/share/rentalManage.jsp?rental_no=<%=rentalInfo[2]%>">
 									반납 처리 
 								</a>
-							<%}else if("CHECKING".equals(item.getStatus())){ %>
-								<a class="btn btn-ghost btn-sm"
-									href="<%=request.getContextPath()%>/share/rentalManage.jsp?item_no=<%=item.getItemNo()%>">
-									점검 완료 </a>
 							<%}else if("REPAIR".equals(item.getStatus())){ %>
-								<a class="btn btn-ghost btn-sm"
-									href="<%=request.getContextPath()%>/share/itemForm.jsp?no=<%=item.getItemNo()%>">
-									수리 완료
-								</a>
+								<button type="button" class="btn btn-ghost btn-sm" onclick="openRepairModal(<%=item.getItemNo()%>, <%=item.getProductNo()%>)">
+									수리·소독 완료
+								</button>
 							<%}else {%>
 								<a class="btn btn-ghost btn-sm"
 									href="<%=request.getContextPath()%>/share/itemForm.jsp?no=<%=item.getItemNo()%>">
@@ -353,7 +415,27 @@ if(selProductNo != 0){
 	<%}%>
 	<form name="pageFrm" method="get">
     <input type="hidden" name="nowPage" value="<%=nowPage%>">
-    <input type="hidden" name="category" value="<%=category%>">
+    <input type="hidden" name="target_type" value="<%=targetType%>">
 </form>
 </main>
+
+<!-- 수리·소독 완료 모달 -->
+<div id="repairModal" class="repair-modal">
+    <div class="repair-box">
+        <h3>수리·소독 완료 처리</h3>
+        <p class="repair-desc">
+            해당 실물의 수리와 소독이 모두 완료되었습니까?<br>
+            완료 처리 시 대여 가능 상태로 변경됩니다.
+        </p>
+        <div class="repair-actions">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeRepairModal()">
+                취소
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="completeRepair()">
+                완료 처리
+            </button>
+        </div>
+    </div>
+</div>
+
 <%@ include file="/inc/bottom.jsp" %>
