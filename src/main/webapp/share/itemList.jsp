@@ -17,9 +17,9 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 	return;
 }
 
-/* 검색 조건 */
-String category = request.getParameter("category");
-if (category == null) category = "";
+/* 대상 유형 검색 조건 */
+String targetType = request.getParameter("target_type");
+if (targetType == null) targetType = "";
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
 
@@ -29,7 +29,7 @@ ItemMgr imgr = new ItemMgr();
 
 String memberId = (String)session.getAttribute("idKey");
 int agencyNo = pmgr.getAgencyNo(memberId);
-int totalRecord = pmgr.getProductCount(agencyNo, category);
+int totalRecord = pmgr.getProductCount(agencyNo, targetType);
 
 int numPerPage = 5;
 int pagePerBlock = 5;
@@ -44,9 +44,21 @@ totalPage = (int)Math.ceil((double)totalRecord / numPerPage);
 totalBlock = (int)Math.ceil((double)totalPage / pagePerBlock);
 nowBlock = (int)Math.ceil((double)nowPage / pagePerBlock);
 
-Vector<ProductBean> plist = pmgr.getProductList(agencyNo, category, start, numPerPage);
+Vector<ProductBean> plist = pmgr.getProductList(agencyNo, targetType, start, numPerPage);
 int[] sum = pmgr.getSummary(agencyNo);
-Map<String, Integer> categoryCount = pmgr.getCategoryCount(agencyNo);
+
+Map<String, Integer> targetTypeCount = pmgr.getTargetTypeCount(agencyNo);
+
+int seniorCount = targetTypeCount.get("SENIOR") != null
+        ? targetTypeCount.get("SENIOR") : 0;
+
+int disabledCount = targetTypeCount.get("DISABLED") != null
+        ? targetTypeCount.get("DISABLED") : 0;
+
+int infantCount = targetTypeCount.get("INFANT") != null
+        ? targetTypeCount.get("INFANT") : 0;
+
+int totalTargetCount = seniorCount + disabledCount + infantCount;
 
 int selProductNo = 0;
 String productNoParam = request.getParameter("product_no");
@@ -200,7 +212,7 @@ if(selProductNo != 0){
     <div class="warn"><b><%=sum[4]%></b><span>점검·수리 중</span></div>
   </div>
 
-  <!-- ═══ 제품 목록 ═══ -->
+  <!--  제품 목록 -->
   <div class="sec">
     <div class="sec-head">
       <div>
@@ -210,24 +222,10 @@ if(selProductNo != 0){
     </div>
     
     <div class="tabs">
-		<%
-			int totalCategoryCount = 0;
-			for (int count : categoryCount.values()) {
-				totalCategoryCount += count;
-			}
-		%>
-			<a class="tab <%=category.equals("") ? "on" : ""%>"
-				href="?category="> 전체 <%=totalCategoryCount%>
-			</a>
-		<%for (Map.Entry<String, Integer> entry : categoryCount.entrySet()) {
-				String categoryName = entry.getKey();
-				int count = entry.getValue();
-		%>
-				<a class="tab <%=category.equals(categoryName) ? "on" : ""%>"
-					href="?category=<%=java.net.URLEncoder.encode(categoryName, "UTF-8")%>">
-					<%=categoryName%> <%=count%>
-				</a>
-		<%}%>
+	    <a class="tab <%=targetType.equals("") ? "on" : ""%>" href="?target_type=">전체 <%=sum[0]%></a>
+	    <a class="tab <%=targetType.equals("SENIOR") ? "on" : ""%>" href="?target_type=SENIOR">어르신 복구용구 (<%=seniorCount%>)</a>
+    	<a class="tab <%=targetType.equals("DISABLED") ? "on" : ""%>" href="?target_type=DISABLED">장애인 보조기기 (<%=disabledCount%>)</a>
+    	<a class="tab <%=targetType.equals("INFANT") ? "on" : ""%>" href="?target_type=INFANT">영유아 용품 (<%=infantCount%>)</a>
 	</div>
 
     <table class="list">
@@ -250,7 +248,7 @@ if(selProductNo != 0){
 		%>
 			<!-- 제품 행 클릭 시 해당 제품의 실물 목록을 표시하고 현재 페이지 유지 -->
 		    <tr class="<%=sel ? "on" : ""%>"
-		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section'">
+		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&target_type=<%=targetType%>&nowPage=<%=nowPage%>#item-section'">
 		        <td>
 		            <div class="pname">
 		                <span>
@@ -278,7 +276,7 @@ if(selProductNo != 0){
 		            <div class="act">
 		            		<!-- 제품 행 클릭과 동일한 선택 상태를 사용 -->
 							<a class="btn btn-ghost btn-sm"
-								href="<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>&nowPage=<%=nowPage%>#item-section"
+								href="<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&target_type=<%=targetType%>&nowPage=<%=nowPage%>#item-section"
 								onclick="event.stopPropagation();"> 실물 관리 
 							</a> 
 							<a
@@ -326,7 +324,7 @@ if(selProductNo != 0){
 	      </div>
 	      	<!-- 실물 등록 후 현재 제품 목록 페이지로 돌아오기 위한 정보 전달 -->
 			<a class="btn btn-ghost btn-sm"
-				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>&nowPage=<%=nowPage%>&category=<%=java.net.URLEncoder.encode(category, "UTF-8")%>">
+				href="<%=request.getContextPath()%>/share/itemForm.jsp?product_no=<%=selProductNo%>&nowPage=<%=nowPage%>&target_type=<%=targetType%>">
 				+ 실물 추가 (묶음 등록)
 			</a>
 		  </div>
@@ -417,7 +415,7 @@ if(selProductNo != 0){
 	<%}%>
 	<form name="pageFrm" method="get">
     <input type="hidden" name="nowPage" value="<%=nowPage%>">
-    <input type="hidden" name="category" value="<%=category%>">
+    <input type="hidden" name="target_type" value="<%=targetType%>">
 </form>
 </main>
 
