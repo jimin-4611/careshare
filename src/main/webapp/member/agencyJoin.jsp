@@ -227,8 +227,8 @@ if(publicList == null || branchList == null) {
         <label for="bizFile">사업자등록증 사본<span class="req">*</span></label>
         <div class="file-box">
           <input type="file" name="bizFile" id="bizFile"
-                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled>
-          <p>PDF·JPG·PNG 파일, 5MB 이하</p>
+                 accept=".pdf,application/pdf" disabled>
+          <p>PDF 파일, 5MB 이하</p>
         </div>
       </div>
     </div>

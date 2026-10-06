@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Vector;
 
 import careshare.common.DBConnectionMgr;
+import careshare.common.UploadFileBean;
 
 public class AgencyMgr {
 	private DBConnectionMgr pool;
@@ -296,6 +297,77 @@ public class AgencyMgr {
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
+	}
+
+	/** RENTAL 기관 신청의 사업자등록증을 기관 번호와 회원 ID에 함께 연결한다. */
+	public void insertRentalCertificateFile(UploadFileBean bean, String memberId, int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+		int insertCount = 0;
+
+		try {
+			if(bean == null || memberId == null || "".equals(memberId)
+					|| agencyNo <= 0 || bean.getSavedName() == null || "".equals(bean.getSavedName())) {
+				throw new IllegalArgumentException("사업자등록증 정보를 확인할 수 없습니다.");
+			}
+			con = pool.getConnection();
+			sql = "insert into upload_file "
+					+ "(use_kind, target_no, member_id, origin_name, saved_name, file_size) "
+					+ "values (?, ?, ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "CERT");
+			pstmt.setInt(2, agencyNo);
+			pstmt.setString(3, memberId);
+			pstmt.setString(4, bean.getOriginName());
+			pstmt.setString(5, bean.getSavedName());
+			pstmt.setInt(6, bean.getFileSize());
+			insertCount = pstmt.executeUpdate();
+			if(insertCount != 1) {
+				throw new IllegalStateException("사업자등록증 정보를 저장하지 못했습니다.");
+			}
+		} catch(Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("사업자등록증 정보를 저장하지 못했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/** 관리자 기관 승인 화면에서 RENTAL 기관이 제출한 가장 최근 사업자등록증을 조회한다. */
+	public UploadFileBean getRentalCertificateFile(int agencyNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		UploadFileBean bean = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "select * from upload_file "
+					+ "where use_kind = ? and target_no = ? and member_id = ? "
+					+ "order by file_no desc limit 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, "CERT");
+			pstmt.setInt(2, agencyNo);
+			pstmt.setString(3, memberId);
+			rs = pstmt.executeQuery();
+			if(rs.next()) {
+				bean = new UploadFileBean();
+				bean.setFileNo(rs.getInt("file_no"));
+				bean.setUseKind(rs.getString("use_kind"));
+				bean.setTargetNo(rs.getInt("target_no"));
+				bean.setOriginName(rs.getString("origin_name"));
+				bean.setSavedName(rs.getString("saved_name"));
+				bean.setFileSize(rs.getInt("file_size"));
+				bean.setRegDate(rs.getString("reg_date"));
+			}
+		} catch(Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return bean;
 	}
 
 	/** 회원당 기관은 하나이므로 신청 성공 여부와 중복 신청을 이 조회로 확인한다. */

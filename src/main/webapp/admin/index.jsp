@@ -117,6 +117,7 @@ int memberStart = (memberNowPage - 1) * memberPageSize;
 
 // 승인 대기 기관 목록 조회 (10월2일21시수정)
 Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING", start, pageSize);
+AgencyMgr agencyFileMgr = new AgencyMgr();
 // 승인 대기 돌보미 목록 조회 (10월2일21시수정)
 Vector<CaregiverBean> waitCaregiver = mgr.listCaregiver("PENDING", caregiverStart, caregiverPageSize);
 // 회원 관리 목록 조회 (10월2일21시수정)
@@ -578,16 +579,20 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <thead><tr>
         <th style="width:56px">번호</th><th>기관명</th><th style="width:130px">사업자번호</th>
         <th style="width:110px">대표자</th><th>주소</th><th style="width:100px">신청일</th>
-        <th style="width:230px">처리</th>
+        <th style="width:100px">증빙파일</th><th style="width:230px">처리</th>
       </tr></thead>
       <tbody>
       <% if (waitAgency.size() == 0) { %>
       <tr>
-        <td colspan="7" class="empty">승인 대기 중인 기관이 없습니다.</td>
+        <td colspan="8" class="empty">승인 대기 중인 기관이 없습니다.</td>
       </tr>
       <% } else {
            for (int i = 0; i < waitAgency.size(); i++) {
              AgencyBean bean = waitAgency.get(i);
+             UploadFileBean certFile = null;
+             if ("RENTAL".equals(bean.getAgencyType()) && bean.getMemberId() != null) {
+               certFile = agencyFileMgr.getRentalCertificateFile(bean.getAgencyNo(), bean.getMemberId());
+             }
       %>
       <tr>
         <td><%=bean.getAgencyNo()%></td>
@@ -595,6 +600,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td><%=bean.getBizNo()%></td><td>-</td>
         <td><%=bean.getAddr1()%><span class="sm"><%=bean.getAddr2()%></span></td>
         <td><%=bean.getRegDate()%></td>
+        <td>
+        <% if (certFile != null) { %>
+          <a class="btn btn-ghost btn-sm" target="_blank" href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=java.net.URLEncoder.encode(certFile.getSavedName(), "UTF-8")%>">PDF 확인</a>
+        <% } else { %>
+          <span class="sm">첨부 없음</span>
+        <% } %>
+        </td>
         <td>
           <form method="post" action="<%=request.getContextPath()%>/admin/agencyProc.jsp" class="act2">
             <input type="hidden" name="agency_no" value="<%=bean.getAgencyNo()%>">

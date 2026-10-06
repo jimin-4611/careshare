@@ -2,6 +2,8 @@
 <%@page import="java.io.FileInputStream"%>
 <%@page import="careshare.common.MemberBean"%>
 <%@page import="careshare.common.MemberMgr"%>
+<%@page import="careshare.common.UploadFileBean"%>
+<%@page import="careshare.common.UploadPath"%>
 <%@page import="careshare.share.AgencyBean"%>
 <%@page import="careshare.share.AgencyMgr"%>
 <%@page import="com.oreilly.servlet.multipart.DefaultFileRenamePolicy"%>
@@ -9,15 +11,14 @@
 <%@page contentType="text/html; charset=UTF-8"%>
 <%!
 	private boolean hasAllowedExtension(String fileName) {
-		// 업로드 파일명이 허용된 확장자로 끝나는지 확인해 파일 형식 검사의 첫 단계로 사용한다.
+		// 사업자등록증은 PDF만 받는다.
 		if(fileName == null) return false;
 		String lowerName = fileName.toLowerCase();
-		return lowerName.endsWith(".pdf") || lowerName.endsWith(".jpg")
-				|| lowerName.endsWith(".jpeg") || lowerName.endsWith(".png");
+		return lowerName.endsWith(".pdf");
 	}
 
 	private boolean hasAllowedSignature(File file, String fileName) {
-		// 파일 확장자만 믿지 않고 실제 파일 헤더를 읽어 PDF·JPG·PNG 형식인지 다시 확인한다.
+		// 파일 확장자만 믿지 않고 실제 파일 헤더를 읽어 PDF인지 다시 확인한다.
 		FileInputStream input = null;
 		byte[] header = new byte[8];
 		int length = 0;
@@ -29,16 +30,6 @@
 			if(lowerName.endsWith(".pdf")) {
 				return length >= 4 && header[0] == 0x25 && header[1] == 0x50
 						&& header[2] == 0x44 && header[3] == 0x46;
-			}
-			if(lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")) {
-				return length >= 3 && (header[0] & 0xff) == 0xff
-						&& (header[1] & 0xff) == 0xd8 && (header[2] & 0xff) == 0xff;
-			}
-			if(lowerName.endsWith(".png")) {
-				return length >= 8 && (header[0] & 0xff) == 0x89 && header[1] == 0x50
-						&& header[2] == 0x4e && header[3] == 0x47
-						&& header[4] == 0x0d && header[5] == 0x0a
-						&& header[6] == 0x1a && header[7] == 0x0a;
 			}
 		} catch (Exception e) {
 			// 파일 헤더를 읽는 중 문제가 생기면 안전하게 유효하지 않은 파일로 처리한다.
@@ -57,11 +48,8 @@
 	}
 
 	private boolean hasAllowedContentType(String contentType) {
-		// 브라우저가 전달한 MIME 타입도 허용된 문서·이미지 형식인지 확인한다.
-		return "application/pdf".equals(contentType)
-				|| "image/jpeg".equals(contentType)
-				|| "image/pjpeg".equals(contentType)
-				|| "image/png".equals(contentType);
+		// 브라우저가 전달한 MIME 타입도 PDF인지 확인한다.
+		return "application/pdf".equals(contentType);
 	}
 
 	private void deleteUpload(File file) {
@@ -114,17 +102,11 @@
 		throw new ServletException("기관 신청 이력을 확인하지 못했습니다.", e);
 	}
 
-	String savePath = application.getRealPath("/upload");
-	if(savePath == null) {
-		// 실제 업로드 경로를 얻지 못하면 파일을 안전하게 저장할 수 없으므로 서버 오류를 반환한다.
-		response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-				"업로드 경로를 확인할 수 없습니다.");
-		return;
-	}
+	String savePath = UploadPath.CERT;
 
 	File uploadDir = new File(savePath);
 	if(!uploadDir.exists() && !uploadDir.mkdirs()) {
-		// 업로드 폴더가 없을 때 생성하고, 생성에 실패하면 파일 처리 자체를 중단한다.
+		// 기존 CERT 업로드 폴더가 없을 때 생성하고, 생성에 실패하면 파일 처리 자체를 중단한다.
 		response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
 				"업로드 폴더를 준비하지 못했습니다.");
 		return;
@@ -188,7 +170,7 @@
 		} else if(!hasAllowedExtension(bizFileOriginName)
 				|| !hasAllowedContentType(bizFileContentType)
 				|| !hasAllowedSignature(bizFile, bizFileOriginName)) {
-			errorMessage = "사업자등록증은 PDF, JPG, PNG 파일만 첨부할 수 있습니다.";
+			errorMessage = "사업자등록증은 PDF 파일만 첨부할 수 있습니다.";
 		}
 	} else if(errorMessage == null && bizFile != null) {
 		errorMessage = "사업자등록증은 일반 렌탈 업체만 첨부할 수 있습니다.";
@@ -425,6 +407,32 @@
 				}
 			} catch (RuntimeException e) {
 				errorMessage = "이미 신청된 회원이거나 사업자등록번호입니다.";
+			}
+		}
+	}
+
+	if(errorMessage == null && "RENTAL".equals(agencyType)) {
+		// 기관 저장이 확인된 뒤 PDF를 기존 CERT 폴더로 이름을 바꿔 보관하고 upload_file에 연결한다.
+		AgencyBean appliedAgency = mgr.getAgencyByMemberId(memberId);
+		String savedName = UploadPath.savedName(bizFileOriginName);
+		File savedFile = new File(UploadPath.CERT, savedName);
+
+		if(appliedAgency == null || appliedAgency.getAgencyNo() <= 0) {
+			errorMessage = "저장된 기관 정보를 확인할 수 없습니다.";
+		} else if(savedFile.exists() || !bizFile.renameTo(savedFile)) {
+			errorMessage = "사업자등록증 파일을 저장하지 못했습니다.";
+		} else {
+			UploadFileBean fileBean = new UploadFileBean();
+			fileBean.setUseKind("CERT");
+			fileBean.setTargetNo(appliedAgency.getAgencyNo());
+			fileBean.setOriginName(bizFileOriginName);
+			fileBean.setSavedName(savedName);
+			fileBean.setFileSize((int)savedFile.length());
+			try {
+				mgr.insertRentalCertificateFile(fileBean, memberId, appliedAgency.getAgencyNo());
+			} catch(RuntimeException e) {
+				deleteUpload(savedFile);
+				errorMessage = "사업자등록증 정보를 저장하지 못했습니다. 다시 확인해 주세요.";
 			}
 		}
 	}
