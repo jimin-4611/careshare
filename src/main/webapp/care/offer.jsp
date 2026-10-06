@@ -158,6 +158,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 <% if (sits.size() > 0) { %>
       <dt>상황 태그</dt><dd class="chips"><% for (String code : sits) { if (tagName.get(code) != null) { %><span class="sit"><%=h(tagName.get(code))%></span><% } } %></dd>
 <% } %>
+      <dt>상황 설명</dt><dd style="white-space:pre-wrap;line-height:1.6"><%= (q.getSituation() != null && !"".equals(q.getSituation().trim())) ? h(q.getSituation()) : "<span style=\"color:#9ba7a4\">없음</span>" %></dd>
     </dl>
   </div>
 

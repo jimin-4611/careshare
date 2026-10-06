@@ -34,8 +34,10 @@
 <%
 /* 화면 9-2 · 열린 요청서 찾기   담당 : 케어 ②
    기능 : CGV-04, CGV-08, MAT-07 / 테이블 : care_request, request_option, tag
-   ── 돌보미가 보는 화면. 보호자의 실명과 상세 주소는 나오지 않는다(구·동 단위까지만).
-   ── 모집 중이면서 제안 받기(offer_yn)가 켜진 요청서만 나온다. */
+   ── 로그인한 보호자·돌보미(승인 상태 무관)·관리자가 볼 수 있다. 비회원은 로그인으로, 기관은 홈으로 보낸다.
+      제안하기는 승인된 돌보미만 가능하다. 그 밖의 사람이 누르면 팝업으로 안내하고, 쉬는 중인 돌보미는 팝업에서 바로 활동 중으로 바꿀 수 있다.
+   ── 보호자의 실명과 상세 주소는 나오지 않는다(구·동 단위까지만).
+   ── 모집 중이면서 제안 받기(offer_yn)가 켜진 요청서만 나온다. 내가 쓴 요청서는 빠진다. */
 request.setAttribute("menu",  "care");
 request.setAttribute("title", "열린 요청서");
 
@@ -49,32 +51,32 @@ if (myId == null) {
 	    + "/member/login.jsp?url=" + java.net.URLEncoder.encode(back, "UTF-8"));
 	return;
 }
-if (!"CAREGIVER".equals((String) session.getAttribute("typeKey"))) {
+String myType = (String) session.getAttribute("typeKey");
+if (!"USER".equals(myType) && !"CAREGIVER".equals(myType) && !"ADMIN".equals(myType)) {    // 기관은 볼 수 없다
 	response.sendRedirect(request.getContextPath() + "/care/home.jsp");
 	return;
 }
-String[] ap = new MemberMgr().getApprove(myId, "CAREGIVER");
-if (!"APPROVED".equals(ap[0])) {
-	response.sendRedirect(request.getContextPath() + "/index.jsp?approve=" + ap[0]);
-	return;
-}
+
+/* 제안하기를 누를 수 있는 사람 : ok(승인된 돌보미, 활동 중) / rest(승인됐지만 쉬는 중) / no(그 밖) */
+CaregiverMgr cMgr = new CaregiverMgr();
+CaregiverBean me = "CAREGIVER".equals(myType) ? cMgr.getCaregiver(myId) : null;
+String offerMode = "no";
+if (me != null && "APPROVED".equals(me.getApproveStatus())) offerMode = "Y".equals(me.getActiveYn()) ? "ok" : "rest";
 
 String region  = request.getParameter("region");
 String target  = request.getParameter("target");
 String reqType = request.getParameter("req_type");
-String fit     = request.getParameter("fit");
+String fit     = (me == null) ? null : request.getParameter("fit");        // 내 조건은 돌보미에게만 있다
 String tag     = request.getParameter("tag");
 String sort    = request.getParameter("sort");
-/* 정렬 : match(나에게 맞는 순, 처음 들어오면 이것) / new / pay / near */
-if (!"pay".equals(sort) && !"near".equals(sort) && !"new".equals(sort)) sort = "match";
+/* 정렬 : new(최신 순, 처음 들어오면 이것) / match(나에게 맞는 순) / pay */
+if (!"pay".equals(sort) && !"match".equals(sort)) sort = "new";
 
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e) {}
 final int PER = 10;
 
 /* "내 조건과 맞는 것만" — 내 활동 지역·돌볼 수 있는 대상·가능 요일이 겹치는 요청서만 */
-CaregiverMgr cMgr = new CaregiverMgr();
-CaregiverBean me = cMgr.getCaregiver(myId);
 String fitId  = "Y".equals(fit) ? myId : null;
 String fitDay = (me == null) ? null : me.getDayBit();
 
@@ -160,6 +162,10 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
 .rq .side .pay small{font-size:12px;color:#9ba7a4;font-weight:400;display:block;margin-top:2px}
 .rq .side .btn{width:100%;margin-top:14px}
 .rq .side .ago{font-size:12px;color:#9ba7a4;margin-top:9px}
+.modal-dim{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:none;place-items:center;z-index:999}
+.modal-box{background:#fff;border-radius:var(--r-md);width:400px;padding:26px 26px 22px;box-shadow:0 10px 25px rgba(0,0,0,0.15)}
+.modal-box p{margin:0 0 20px;font-size:15px;color:var(--text);line-height:1.6}
+.modal-box .yn{display:flex;justify-content:flex-end;gap:8px}
 </style>
 
 <section class="page-head">
@@ -201,6 +207,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
         <option value="ETC"     <%= "ETC".equals(reqType) ? "selected" : "" %>>기타</option>
       </select>
     </div>
+<% if (me != null) { %>
     <div class="field">
       <label>내 조건과 맞는 것만</label>
       <select name="fit">
@@ -208,6 +215,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
         <option value="Y" <%= "Y".equals(fit) ? "selected" : "" %>>내 지역·대상·요일과 겹치는 것만</option>
       </select>
     </div>
+<% } %>
     <button type="submit" class="btn btn-primary">찾기</button>
   </form>
 
@@ -224,7 +232,6 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px}
       <a class="<%= "match".equals(sort) ? "on" : "" %>" href="?sort=match<%=cond%><%=tagQ%>">나에게 맞는 순</a>
       <a class="<%= "new".equals(sort) ? "on" : "" %>"  href="?sort=new<%=cond%><%=tagQ%>">최신 순</a>
       <a class="<%= "pay".equals(sort) ? "on" : "" %>"  href="?sort=pay<%=cond%><%=tagQ%>">금액 높은 순</a>
-      <a class="<%= "near".equals(sort) ? "on" : "" %>" href="?sort=near<%=cond%><%=tagQ%>">가까운 순</a>
     </div>
   </div>
 
@@ -274,7 +281,7 @@ for (CareRequestBean r : list) {
     </div>
     <div class="side">
       <div class="pay"><% if (r.getPay() > 0) { %><%= String.format("%,d", r.getPay()) %>원<small>시간당<%= "Y".equals(r.getPayNego()) ? " · 협의 가능" : "" %></small><% } else { %>협의<small>금액을 적지 않음</small><% } %></div>
-      <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/offer.jsp?request_no=<%=r.getRequestNo()%>">제안하기</a>
+      <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/offer.jsp?request_no=<%=r.getRequestNo()%>"<%= "ok".equals(offerMode) ? "" : " onclick=\"return offerBlock('" + offerMode + "')\"" %>>제안하기</a>
       <div class="ago"><%=ago(r.getRegDate())%></div>
     </div>
   </div>
@@ -289,5 +296,39 @@ for (CareRequestBean r : list) {
   </div>
 <% } %>
 </main>
+
+<%-- 제안하기를 막는 팝업 : no 는 확인만, rest 는 예 / 아니오 (예 → 활동 중으로 바꾸고 이 목록으로 돌아온다) --%>
+<div class="modal-dim" id="offerModal">
+  <div class="modal-box">
+    <p id="offerText"></p>
+    <div class="yn">
+      <button type="button" class="btn btn-ghost" id="offerNo" onclick="closeOffer()">아니오</button>
+      <button type="button" class="btn btn-primary" id="offerYes" onclick="doOffer()">예</button>
+    </div>
+  </div>
+</div>
+<form id="restForm" method="post" action="<%=request.getContextPath()%>/care/statusProc.jsp" style="display:none">
+  <input type="hidden" name="st" value="ACTIVE">
+  <input type="hidden" name="url" value="<%=h("/care/requestList.jsp" + (request.getQueryString() == null ? "" : "?" + request.getQueryString()))%>">
+</form>
+<script>
+var offerKind = '';
+function offerBlock(kind) {
+  offerKind = kind;
+  var rest = (kind === 'rest');
+  document.getElementById('offerText').textContent = rest
+    ? '쉬어가기 상태입니다. 활동 중으로 바꾸시겠습니까?'
+    : '승인된 돌보미만 제안할 수 있습니다.';
+  document.getElementById('offerNo').style.display = rest ? '' : 'none';
+  document.getElementById('offerYes').textContent = rest ? '예' : '확인';
+  document.getElementById('offerModal').style.display = 'grid';
+  return false;
+}
+function closeOffer() { document.getElementById('offerModal').style.display = 'none'; }
+function doOffer() {
+  if (offerKind === 'rest') document.getElementById('restForm').submit();
+  else closeOffer();
+}
+</script>
 
 <%@ include file="/inc/bottom.jsp" %>
