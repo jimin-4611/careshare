@@ -13,7 +13,19 @@ if (session.getAttribute("idKey") == null
 String act = request.getParameter("act");
 if ("refresh".equals(act)) {
 	AdminMgr mgr = new AdminMgr();
-	mgr.refreshStatus();
+	session.removeAttribute("adm08_overdueCount");
+	session.removeAttribute("adm08_requestCount");
+	session.removeAttribute("adm08_jobCount");
+	session.removeAttribute("adm08_error");
+	try {
+		int[] result = mgr.refreshStatus();
+		session.setAttribute("adm08_overdueCount", Integer.valueOf(result[0]));
+		session.setAttribute("adm08_requestCount", Integer.valueOf(result[1]));
+		session.setAttribute("adm08_jobCount", Integer.valueOf(result[2]));
+	} catch (RuntimeException e) {
+		e.printStackTrace();
+		session.setAttribute("adm08_error", "상태 갱신 중 오류가 발생하여 완료되지 않았습니다.");
+	}
 }
 
 // 처리 후 상태 갱신 탭으로 이동 (10월2일21시수정)

@@ -45,6 +45,25 @@ if ("agencyData".equals(tab)) {
   session.removeAttribute("adm03_fileError");
 }
 
+Integer adm08OverdueCount = null;
+Integer adm08RequestCount = null;
+Integer adm08JobCount = null;
+String adm08Error = null;
+boolean adm08HasResult = false;
+if ("status".equals(tab)) {
+  adm08OverdueCount = (Integer)session.getAttribute("adm08_overdueCount");
+  adm08RequestCount = (Integer)session.getAttribute("adm08_requestCount");
+  adm08JobCount = (Integer)session.getAttribute("adm08_jobCount");
+  adm08Error = (String)session.getAttribute("adm08_error");
+  adm08HasResult = adm08Error != null || adm08OverdueCount != null
+      || adm08RequestCount != null || adm08JobCount != null;
+
+  session.removeAttribute("adm08_overdueCount");
+  session.removeAttribute("adm08_requestCount");
+  session.removeAttribute("adm08_jobCount");
+  session.removeAttribute("adm08_error");
+}
+
 /* TODO (쉐어 ①)
    AdminMgr mgr = new AdminMgr();
    Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING");
@@ -492,6 +511,24 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <button type="submit" class="btn btn-primary">상태 갱신 실행</button>
     </form>
   </div>
+
+  <% if (adm08HasResult && adm08Error != null) { %>
+  <div class="card">
+    <div class="card-head"><h2>상태 갱신 결과</h2></div>
+    <div class="notice-line"><span class="badge b-danger">오류</span> <%=adm08Error%></div>
+  </div>
+  <% } else if (adm08HasResult) { %>
+  <div class="card">
+    <div class="card-head"><h2>상태 갱신 결과</h2></div>
+    <div class="notice-line">상태 갱신이 완료되었습니다.</div>
+    <p class="notice-mini">
+      연체 대여: <%=adm08OverdueCount.intValue()%>건<br>
+      만료 요청서: <%=adm08RequestCount.intValue()%>건<br>
+      만료 구직 공고: <%=adm08JobCount.intValue()%>건
+    </p>
+    <p style="margin:16px 0 0;font-weight:700">총 <%=adm08OverdueCount.intValue() + adm08RequestCount.intValue() + adm08JobCount.intValue()%>건의 상태가 갱신되었습니다.</p>
+  </div>
+  <% } %>
 
   <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
   <% } else if ("member".equals(tab)) { %>

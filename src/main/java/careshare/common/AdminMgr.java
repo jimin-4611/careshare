@@ -10,7 +10,6 @@ import java.util.Vector;
 import careshare.care.CaregiverBean;
 import careshare.care.JobMgr;
 import careshare.care.RecommendMgr;
-import careshare.care.RequestMgr;
 import careshare.community.BoardBean;
 import careshare.community.ReportBean;
 import careshare.share.AgencyBean;
@@ -853,13 +852,12 @@ public class AdminMgr {
 	 * 기존 RequestMgr/JobMgr의 만료 조건을 그대로 재사용하며,
 	 * 각 SQL은 현재 상태를 조건으로 하므로 여러 번 실행해도 같은 결과를 유지한다.
 	 */
-	public void refreshStatus() {
+	public int[] refreshStatus() {
 		// 대여 연체 상태 일괄 갱신 (10월2일21시수정)
-		updateOverdueRental();
+		int overdueCount = updateOverdueRental();
 
 		// 요청서 만료와 진행 중 연결 종료 처리 (10월2일21시수정)
-		RequestMgr requestMgr = new RequestMgr();
-		requestMgr.expireOld();
+		int requestCount = expireOldRequest();
 		closeExpiredCareLink();
 
 		// 만료 요청서의 기존 추천 삭제 (10월2일21시수정)
@@ -870,18 +868,19 @@ public class AdminMgr {
 		}
 
 		// 기간이 지난 구직 공고 만료 처리 (10월2일21시수정)
-		JobMgr jobMgr = new JobMgr();
-		jobMgr.expireOld();
+		int jobCount = expireOldJobPost();
+
+		return new int[] { overdueCount, requestCount, jobCount };
 	}
 
 	/** RENTED 상태이면서 반납 예정일이 지난 대여만 연체 처리한다. */
-	private void updateOverdueRental() {
+	private int updateOverdueRental() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
 		Vector<String> memberIds = new Vector<String>();
-		boolean updated = false;
+		int changed = 0;
 
 		try {
 			con = pool.getConnection();
@@ -900,20 +899,82 @@ public class AdminMgr {
 			sql = "update rental set status = 'OVERDUE'"
 				+ " where status = 'RENTED' and due_date < curdate()";
 			pstmt = con.prepareStatement(sql);
-			updated = pstmt.executeUpdate() > 0;
+			changed = pstmt.executeUpdate();
 		} catch (Exception e) {
 			e.printStackTrace();
+			throw new IllegalStateException("대여 연체 상태 갱신에 실패했습니다.", e);
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
 
-		if (updated) {
+		if (changed > 0) {
 			// 연체 상태 변경 후 회원별 대여 신뢰등급 재산정 연결 (10월2일21시수정)
 			RentalMgr rentalMgr = new RentalMgr();
 			for (int i = 0; i < memberIds.size(); i++) {
 				rentalMgr.updateRentGrade(memberIds.get(i));
 			}
 		}
+		return changed;
+	}
+
+	/** RequestMgr.expireOld()의 요청서 상태 UPDATE를 그대로 실행하고 변경 건수를 돌려준다. */
+	private int expireOldRequest() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+		int changed = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "update care_request"
+				+ "   set status = 'EXPIRED'"
+				+ " where status = 'RECRUIT'"
+				+ "   and start_date < curdate()";
+			pstmt = con.prepareStatement(sql);
+			changed = pstmt.executeUpdate();
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("돌봄 요청서 만료 처리에 실패했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+		return changed;
+	}
+
+	/** JobMgr.expireOld()의 만료 조건을 그대로 실행하고 변경 건수를 돌려준다. */
+	private int expireOldJobPost() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<String> owners = new Vector<String>();
+		int changed = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select distinct member_id from job_post where status = 'OPEN' and end_date < curdate()";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) owners.addElement(rs.getString(1));
+			rs.close();
+			rs = null;
+			pstmt.close();
+
+			if (owners.size() > 0) {
+				sql = "update job_post set status = 'EXPIRED' where status = 'OPEN' and end_date < curdate()";
+				pstmt = con.prepareStatement(sql);
+				changed = pstmt.executeUpdate();
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("구직 공고 만료 처리에 실패했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		// 구직 공고 만료 후 기존 추천 재계산 동작을 유지한다.
+		new JobMgr().recalcRecommend(owners);
+		return changed;
 	}
 
 	/** 만료된 요청서의 진행 중(CHAT/OFFERED) 연결만 닫는다. */
@@ -931,6 +992,7 @@ public class AdminMgr {
 			pstmt.executeUpdate();
 		} catch (Exception e) {
 			e.printStackTrace();
+			throw new IllegalStateException("만료 요청서의 연결 종료에 실패했습니다.", e);
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
@@ -952,6 +1014,7 @@ public class AdminMgr {
 			while (rs.next()) requestNos.addElement(Integer.valueOf(rs.getInt(1)));
 		} catch (Exception e) {
 			e.printStackTrace();
+			throw new IllegalStateException("만료 요청서 추천 결과 조회에 실패했습니다.", e);
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
