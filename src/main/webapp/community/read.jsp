@@ -43,16 +43,23 @@ request.setAttribute("title", "게시글 상세");
 int boardNo = 0;
 try { boardNo = Integer.parseInt(request.getParameter("board_no")); } catch (Exception e2) {}
 String memberId = (String)session.getAttribute("idKey");
+boolean adminViewer = "ADMIN".equals(session.getAttribute("typeKey"));
 
 BoardMgr mgr = new BoardMgr();
 BoardBean board = null;
 if (boardNo > 0) {
-	board = mgr.getBoard(boardNo, memberId);
+	board = mgr.getBoard(boardNo, memberId, adminViewer);
 }
-if (board == null) {
+if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer)) {
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	return;
 }
+
+int hiddenBoardPage = 1;
+try { hiddenBoardPage = Integer.parseInt(request.getParameter("hiddenBoardPage")); } catch (Exception e3) {}
+if (hiddenBoardPage < 1) hiddenBoardPage = 1;
+String adminReturnUrl = request.getContextPath()
+		+ "/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=" + hiddenBoardPage;
 
 mgr.increaseHit(boardNo);
 board.setHit(board.getHit() + 1);
@@ -386,6 +393,9 @@ boolean canPick = session.getAttribute("idKey") != null
       </p>
       <% if (agency != null) { %>
         <p><span class="badge b-yellow"><%=h(agency.getAgencyName())%>기관에 한 질문</span></p>
+      <% } %>
+      <% if (adminViewer && "HIDDEN".equals(board.getStatus())) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=adminReturnUrl%>">관리자 페이지로 돌아가기</a>
       <% } %>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/list.jsp">목록으로</a>
       <% if (helpfulMemberId != null && board.getMemberId().equals(helpfulMemberId)) { %>

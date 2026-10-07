@@ -357,6 +357,15 @@ public class BoardMgr {
 	 * 분류 이름은 board_category 표를 별도로 읽어 화면에서 바꿔 보여 준다.
 	 */
 	public BoardBean getBoard(int boardNo, String memberId) {
+		return getBoard(boardNo, memberId, false);
+	}
+
+	/**
+	 * 게시글 상세 한 건 조회 (관리자 숨김 게시글 보기).
+	 * 일반 호출은 위의 getBoard(int, String)를 사용하고, 관리자 여부는 화면의 세션 권한을
+	 * 확인한 경우에만 true로 전달한다.
+	 */
+	public BoardBean getBoard(int boardNo, String memberId, boolean admin) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -373,10 +382,12 @@ public class BoardMgr {
 				+ "  where bt.board_no = b.board_no) as tag_names "
 				+ "from board b join member m on b.member_id = m.member_id "
 				+ "where b.board_no = ? "
-				+ "and b.status != 'DELETED' and (b.status != 'HIDDEN' or b.member_id = ?)";
+				+ "and b.status != 'DELETED' "
+				+ "and (b.status != 'HIDDEN' or b.member_id = ? or ? = 'ADMIN')";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, boardNo);
 			pstmt.setString(2, memberId);
+			pstmt.setString(3, admin ? "ADMIN" : "");
 			rs = pstmt.executeQuery();
 
 			if (rs.next()) {

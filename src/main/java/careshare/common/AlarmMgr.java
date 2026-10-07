@@ -16,10 +16,11 @@ public class AlarmMgr {
 	/**
 	 * 회원에게 새로운 알림을 생성
 	 */
-	public void insertAlarm(AlarmBean bean) {
+	public boolean insertAlarm(AlarmBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		String sql = null;
+		boolean inserted = false;
 
 		try {
 			con = pool.getConnection();
@@ -29,13 +30,14 @@ public class AlarmMgr {
 			pstmt.setString(2, bean.getAlarmKind());
 			pstmt.setString(3, bean.getContent());
 			pstmt.setString(4, bean.getLinkUrl());
-			pstmt.executeUpdate();
+			inserted = pstmt.executeUpdate() == 1;
 	
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+		return inserted;
 	}
 	
 	/**

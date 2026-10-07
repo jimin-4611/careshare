@@ -16,12 +16,14 @@ if ("refresh".equals(act)) {
 	session.removeAttribute("adm08_overdueCount");
 	session.removeAttribute("adm08_requestCount");
 	session.removeAttribute("adm08_jobCount");
+	session.removeAttribute("adm08_alarmCount");
 	session.removeAttribute("adm08_error");
 	try {
 		int[] result = mgr.refreshStatus();
 		session.setAttribute("adm08_overdueCount", Integer.valueOf(result[0]));
 		session.setAttribute("adm08_requestCount", Integer.valueOf(result[1]));
 		session.setAttribute("adm08_jobCount", Integer.valueOf(result[2]));
+		session.setAttribute("adm08_alarmCount", Integer.valueOf(result[3]));
 	} catch (RuntimeException e) {
 		e.printStackTrace();
 		session.setAttribute("adm08_error", "상태 갱신 중 오류가 발생하여 완료되지 않았습니다.");

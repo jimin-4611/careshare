@@ -499,6 +499,82 @@ public class AdminMgr {
 		return warnCount;
 	}
 
+	/* ── 숨김 게시글 목록 (ADM-05 하위 탭) ─────────────────────── */
+
+	/** 숨김 게시글 목록의 작성자 이름은 기존 게시글 목록과 같은 방식으로 표시한다. */
+	private String maskName(String name) {
+		if (name == null || name.length() == 0) return "";
+		StringBuffer sb = new StringBuffer();
+		sb.append(name.charAt(0));
+		for (int i = 1; i < name.length(); i++) sb.append("○");
+		return sb.toString();
+	}
+
+	private BoardBean bindHiddenBoard(ResultSet rs) throws Exception {
+		BoardBean bean = new BoardBean();
+		bean.setBoardNo(rs.getInt("board_no"));
+		bean.setMemberId(rs.getString("member_id"));
+		bean.setTitle(rs.getString("title"));
+		bean.setGu(rs.getString("gu"));
+		bean.setStatus(rs.getString("status"));
+		bean.setRegDate(rs.getString("reg_date"));
+		bean.setWriterName("WITHDRAWN".equals(rs.getString("member_status"))
+				? "탈퇴한 회원" : maskName(rs.getString("name")));
+		return bean;
+	}
+
+	/** 숨김 게시글 수를 조회한다. 신고 이력 유무와 관계없이 board.status만 본다. */
+	public int countHiddenBoard() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from board where status = 'HIDDEN'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 숨김 게시글을 중복 없이 페이지 단위로 조회한다. */
+	public Vector<BoardBean> listHiddenBoard(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<BoardBean> vlist = new Vector<BoardBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select b.board_no, b.member_id, b.title, b.gu, b.status, b.reg_date, "
+				+ "m.name, m.status as member_status "
+				+ "from board b join member m on b.member_id = m.member_id "
+				+ "where b.status = 'HIDDEN' "
+				+ "order by b.reg_date desc, b.board_no desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.addElement(bindHiddenBoard(rs));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
 	/** 화면 24 KPI용 진행 중 매칭 수. 확정되고 아직 완료되지 않은 연결만 센다. */
 	public int countActiveMatch() {
 		Connection con = null;
@@ -647,6 +723,54 @@ public class AdminMgr {
 			con = pool.getConnection();
 			sql = REPORT_SQL + " where r.process_result = 'WAIT' order by 8 desc, 1 desc";
 			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.addElement(bindReport(rs));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 처리 완료 신고 목록 수를 조회한다 (ADM-05 처리 완료 하위 탭). */
+	public int countProcessedReport() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from report where process_result != 'WAIT'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 처리 완료 신고를 페이지 단위로 조회한다. */
+	public Vector<ReportBean> listProcessedReport(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<ReportBean> vlist = new Vector<ReportBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = REPORT_SQL + " where r.process_result != 'WAIT' order by 7 desc, 1 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
 			rs = pstmt.executeQuery();
 			while (rs.next()) {
 				vlist.addElement(bindReport(rs));
@@ -854,7 +978,9 @@ public class AdminMgr {
 	 */
 	public int[] refreshStatus() {
 		// 대여 연체 상태 일괄 갱신 (10월2일21시수정)
-		int overdueCount = updateOverdueRental();
+		int[] overdueResult = updateOverdueRental();
+		int overdueCount = overdueResult[0];
+		int gradeAlarmCount = overdueResult[1];
 
 		// 요청서 만료와 진행 중 연결 종료 처리 (10월2일21시수정)
 		int requestCount = expireOldRequest();
@@ -871,18 +997,19 @@ public class AdminMgr {
 		int jobCount = expireOldJobPost();
 
 		// 반납 예정일 하루 전 안내 알림 생성 (ADM-08)
-		createDueSoonRentalAlarms();
+		int alarmCount = gradeAlarmCount + createDueSoonRentalAlarms();
 
-		return new int[] { overdueCount, requestCount, jobCount };
+		return new int[] { overdueCount, requestCount, jobCount, alarmCount };
 	}
 
-	/** 반납 예정일이 내일인 RENTED 대여에 대여 건별 안내 알림을 만든다. */
-	private void createDueSoonRentalAlarms() {
+	/** 반납 예정일이 내일인 RENTED 대여에 대여 건별 안내 알림을 만들고 성공 건수를 돌려준다. */
+	private int createDueSoonRentalAlarms() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
 		Vector<AlarmBean> alarms = new Vector<AlarmBean>();
+		int insertedCount = 0;
 
 		try {
 			con = pool.getConnection();
@@ -915,18 +1042,20 @@ public class AdminMgr {
 
 		AlarmMgr alarmMgr = new AlarmMgr();
 		for (int i = 0; i < alarms.size(); i++) {
-			alarmMgr.insertAlarm(alarms.get(i));
+			if (alarmMgr.insertAlarm(alarms.get(i))) insertedCount++;
 		}
+		return insertedCount;
 	}
 
-	/** RENTED 상태이면서 반납 예정일이 지난 대여만 연체 처리한다. */
-	private int updateOverdueRental() {
+	/** RENTED 상태이면서 반납 예정일이 지난 대여만 연체 처리하고 등급 변경 알림 수를 돌려준다. */
+	private int[] updateOverdueRental() {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
 		Vector<String> memberIds = new Vector<String>();
 		int changed = 0;
+		int gradeAlarmCount = 0;
 
 		try {
 			con = pool.getConnection();
@@ -957,10 +1086,10 @@ public class AdminMgr {
 			// 연체 상태 변경 후 회원별 대여 신뢰등급 재산정 연결 (10월2일21시수정)
 			RentalMgr rentalMgr = new RentalMgr();
 			for (int i = 0; i < memberIds.size(); i++) {
-				rentalMgr.updateRentGrade(memberIds.get(i));
+				if (rentalMgr.updateRentGrade(memberIds.get(i))) gradeAlarmCount++;
 			}
 		}
-		return changed;
+		return new int[] { changed, gradeAlarmCount };
 	}
 
 	/** RequestMgr.expireOld()의 요청서 상태 UPDATE를 그대로 실행하고 변경 건수를 돌려준다. */

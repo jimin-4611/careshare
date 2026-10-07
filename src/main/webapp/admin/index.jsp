@@ -4,6 +4,25 @@
 <%@ page import="careshare.care.*" %>
 <%@ page import="careshare.community.*" %>
 <%@ page import="careshare.share.*" %>
+<%!
+  static String siteTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&#39;");
+  }
+  /* 실제 파일과 관리자 세션 렌더링을 확인한 화면만 iframe으로 연다. */
+  static String siteTextPreviewPath(String pageKey) {
+    if ("index".equals(pageKey)) return "/index.jsp";
+    if ("search".equals(pageKey)) return "/totalSearch.jsp";
+    if ("care/home".equals(pageKey)) return "/care/home.jsp";
+    if ("care/caregiverlist".equals(pageKey)) return "/care/caregiverList.jsp";
+    if ("care/requestlist".equals(pageKey)) return "/care/requestList.jsp";
+    if ("community/home".equals(pageKey)) return "/community/home.jsp";
+    if ("community/list".equals(pageKey)) return "/community/list.jsp";
+    if ("share/search".equals(pageKey)) return "/share/search.jsp";
+    return null;
+  }
+%>
 <%
 /* 화면 24 · 관리자   담당 : 쉐어 ①
    기능 : ADM-01 ~ ADM-08, TRS-01 ~ TRS-04 / 테이블 : member, agency, report, tag, board
@@ -19,6 +38,8 @@ if (!"ADMIN".equals(session.getAttribute("typeKey"))) {
 }
 String tab = request.getParameter("tab");
 if (tab == null) tab = "agency";
+String reportTab = request.getParameter("reportTab");
+if (!"done".equals(reportTab) && !"hidden".equals(reportTab)) reportTab = "wait";
 
 Integer adm03NewCount = null;
 Integer adm03UpdateCount = null;
@@ -48,19 +69,22 @@ if ("agencyData".equals(tab)) {
 Integer adm08OverdueCount = null;
 Integer adm08RequestCount = null;
 Integer adm08JobCount = null;
+Integer adm08AlarmCount = null;
 String adm08Error = null;
 boolean adm08HasResult = false;
 if ("status".equals(tab)) {
   adm08OverdueCount = (Integer)session.getAttribute("adm08_overdueCount");
   adm08RequestCount = (Integer)session.getAttribute("adm08_requestCount");
   adm08JobCount = (Integer)session.getAttribute("adm08_jobCount");
+  adm08AlarmCount = (Integer)session.getAttribute("adm08_alarmCount");
   adm08Error = (String)session.getAttribute("adm08_error");
   adm08HasResult = adm08Error != null || adm08OverdueCount != null
-      || adm08RequestCount != null || adm08JobCount != null;
+      || adm08RequestCount != null || adm08JobCount != null || adm08AlarmCount != null;
 
   session.removeAttribute("adm08_overdueCount");
   session.removeAttribute("adm08_requestCount");
   session.removeAttribute("adm08_jobCount");
+  session.removeAttribute("adm08_alarmCount");
   session.removeAttribute("adm08_error");
 }
 
@@ -134,6 +158,47 @@ if (memberTotalPage == 0) memberNowPage = 1;
 if (memberTotalPage > 0 && memberNowPage > memberTotalPage) memberNowPage = memberTotalPage;
 int memberStart = (memberNowPage - 1) * memberPageSize;
 
+// 신고 처리 하위 탭 페이징 (처리 완료 / 숨김 게시글)
+int reportPageSize = 20;
+int reportDoneNowPage = 1;
+int reportDoneTotalCount = 0;
+int reportDoneTotalPage = 0;
+int reportDoneStart = 0;
+Vector<ReportBean> processedReport = new Vector<ReportBean>();
+int hiddenBoardNowPage = 1;
+int hiddenBoardTotalCount = 0;
+int hiddenBoardTotalPage = 0;
+int hiddenBoardStart = 0;
+Vector<BoardBean> hiddenBoardList = new Vector<BoardBean>();
+
+if ("report".equals(tab) && "done".equals(reportTab)) {
+  String reportDonePageParam = request.getParameter("reportDonePage");
+  if (reportDonePageParam != null) {
+    try { reportDoneNowPage = Integer.parseInt(reportDonePageParam); } catch (NumberFormatException e6) { reportDoneNowPage = 1; }
+  }
+  if (reportDoneNowPage < 1) reportDoneNowPage = 1;
+  reportDoneTotalCount = mgr.countProcessedReport();
+  reportDoneTotalPage = (int)Math.ceil((double)reportDoneTotalCount / reportPageSize);
+  if (reportDoneTotalPage == 0) reportDoneNowPage = 1;
+  if (reportDoneTotalPage > 0 && reportDoneNowPage > reportDoneTotalPage) reportDoneNowPage = reportDoneTotalPage;
+  reportDoneStart = (reportDoneNowPage - 1) * reportPageSize;
+  processedReport = mgr.listProcessedReport(reportDoneStart, reportPageSize);
+}
+
+if ("report".equals(tab) && "hidden".equals(reportTab)) {
+  String hiddenBoardPageParam = request.getParameter("hiddenBoardPage");
+  if (hiddenBoardPageParam != null) {
+    try { hiddenBoardNowPage = Integer.parseInt(hiddenBoardPageParam); } catch (NumberFormatException e7) { hiddenBoardNowPage = 1; }
+  }
+  if (hiddenBoardNowPage < 1) hiddenBoardNowPage = 1;
+  hiddenBoardTotalCount = mgr.countHiddenBoard();
+  hiddenBoardTotalPage = (int)Math.ceil((double)hiddenBoardTotalCount / reportPageSize);
+  if (hiddenBoardTotalPage == 0) hiddenBoardNowPage = 1;
+  if (hiddenBoardTotalPage > 0 && hiddenBoardNowPage > hiddenBoardTotalPage) hiddenBoardNowPage = hiddenBoardTotalPage;
+  hiddenBoardStart = (hiddenBoardNowPage - 1) * reportPageSize;
+  hiddenBoardList = mgr.listHiddenBoard(hiddenBoardStart, reportPageSize);
+}
+
 // 승인 대기 기관 목록 조회 (10월2일21시수정)
 Vector<AgencyBean> waitAgency = mgr.listAgency("PENDING", start, pageSize);
 AgencyMgr agencyFileMgr = new AgencyMgr();
@@ -153,6 +218,22 @@ CaregiverMgr caregiverMgr = new CaregiverMgr();
 // 관리자 상단 KPI 현황 집계 (10월2일21시수정)
 int activeMatch = mgr.countActiveMatch();
 int activeRental = mgr.countActiveRental();
+Vector<String> pageKeys = new Vector<String>();
+Vector<SiteTextBean> pageTexts = new Vector<SiteTextBean>();
+String selectedPageKey = request.getParameter("page");
+String previewPath = null;
+boolean invalidPageKey = false;
+if ("siteText".equals(tab)) {
+  SiteTextMgr siteTextMgr = new SiteTextMgr();
+  pageKeys = siteTextMgr.listPageKeys();
+  if (selectedPageKey != null && pageKeys.contains(selectedPageKey)) {
+    pageTexts = siteTextMgr.listPageTexts(selectedPageKey);
+    previewPath = siteTextPreviewPath(selectedPageKey);
+  } else {
+    invalidPageKey = selectedPageKey != null;
+    selectedPageKey = null;
+  }
+}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -210,6 +291,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <a class="<%= "tag".equals(tab)?"on":"" %>"    href="?tab=tag">상황 태그</a>
     <a class="<%= "member".equals(tab)?"on":"" %>" href="?tab=member">회원 관리</a>
     <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
+    <a class="<%= "siteText".equals(tab)?"on":"" %>" href="?tab=siteText">문구 수정</a>
   </div>
 
   <%-- ADM-03 기관 데이터 영역 --%>
@@ -352,6 +434,115 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   <%-- 신고 처리 영역 (10월2일21시수정) --%>
   <% } else if ("report".equals(tab)) { %>
+  <div class="tabs" style="margin-bottom:16px">
+    <a class="<%= "wait".equals(reportTab)?"on":"" %>" href="?tab=report&reportTab=wait">미처리 신고</a>
+    <a class="<%= "done".equals(reportTab)?"on":"" %>" href="?tab=report&reportTab=done">처리 완료</a>
+    <a class="<%= "hidden".equals(reportTab)?"on":"" %>" href="?tab=report&reportTab=hidden">숨김 게시글</a>
+  </div>
+
+  <% if ("done".equals(reportTab)) { %>
+  <div class="tb">
+    <table class="list">
+      <thead><tr>
+        <th style="width:56px">번호</th><th style="width:96px">종류</th><th>내용</th>
+        <th style="width:110px">신고한 사람</th><th style="width:100px">신고일</th>
+        <th style="width:100px">처리 결과</th><th style="width:100px">처리일</th>
+      </tr></thead>
+      <tbody>
+      <% if (processedReport.size() == 0) { %>
+      <tr><td colspan="7" class="empty">처리 완료된 신고가 없습니다.</td></tr>
+      <% } else {
+           for (int i = 0; i < processedReport.size(); i++) {
+             ReportBean report = processedReport.get(i);
+             String kind = report.getTargetKind();
+             String kindName = "게시글";
+             if ("AGENCY".equals(kind)) kindName = "기관";
+             else if ("LINK".equals(kind)) kindName = "매칭 상대";
+             String resultName = "HIDE".equals(report.getProcessResult()) ? "숨김"
+                               : ("WARN".equals(report.getProcessResult()) ? "경고" : "문제없음");
+             String resultClass = "HIDE".equals(report.getProcessResult()) ? "b-danger"
+                                : ("WARN".equals(report.getProcessResult()) ? "b-yellow" : "b-gray");
+      %>
+      <tr>
+        <td><%=report.getReportNo()%></td>
+        <td><span class="badge b-gray"><%=kindName%></span></td>
+        <td>
+          <span class="nm3"><%=siteTextHtml(report.getTargetName() == null ? "대상을 찾을 수 없습니다." : report.getTargetName())%></span>
+          <span class="sm"><%=siteTextHtml(report.getReason())%> · <%=kindName%> #<%=report.getTargetNo()%></span>
+        </td>
+        <td><%=siteTextHtml(report.getMemberId())%></td>
+        <td><%=siteTextHtml(report.getRegDate())%></td>
+        <td><span class="badge <%=resultClass%>"><%=resultName%></span></td>
+        <td><%=siteTextHtml(report.getProcessDate())%></td>
+      </tr>
+      <%   }
+         }
+      %>
+      </tbody>
+    </table>
+  </div>
+  <% if (reportDoneTotalPage > 1) { %>
+  <div class="pager">
+  <%   int reportDoneFrom = Math.max(1, reportDoneNowPage - 4);
+       int reportDoneTo = Math.min(reportDoneTotalPage, reportDoneFrom + 9);
+       if (reportDoneNowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=done&reportDonePage=<%=reportDoneNowPage - 1%>">이전</a>
+  <%   }
+       for (int i = reportDoneFrom; i <= reportDoneTo; i++) { %>
+    <a class="<%=i == reportDoneNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=done&reportDonePage=<%=i%>"><%=i%></a>
+  <%   }
+       if (reportDoneNowPage < reportDoneTotalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=done&reportDonePage=<%=reportDoneNowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
+
+  <% } else if ("hidden".equals(reportTab)) { %>
+  <div class="tb">
+    <table class="list">
+      <thead><tr>
+        <th style="width:90px">게시글 번호</th><th>게시글 제목</th><th style="width:130px">작성자</th>
+        <th style="width:150px">작성일</th><th style="width:90px">상태</th><th style="width:90px">보기</th>
+      </tr></thead>
+      <tbody>
+      <% if (hiddenBoardList.size() == 0) { %>
+      <tr><td colspan="6" class="empty">숨김 게시글이 없습니다.</td></tr>
+      <% } else {
+           for (int i = 0; i < hiddenBoardList.size(); i++) {
+             BoardBean board = hiddenBoardList.get(i);
+      %>
+      <tr>
+        <td><%=board.getBoardNo()%></td>
+        <td><span class="nm3"><%=siteTextHtml(board.getTitle())%></span></td>
+        <td><%=siteTextHtml(board.getWriterName())%></td>
+        <td><%=siteTextHtml(board.getRegDate())%></td>
+        <td><span class="badge b-danger">숨김</span></td>
+        <td><a class="btn btn-ghost btn-sm"
+               href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%=board.getBoardNo()%>&amp;hiddenBoardPage=<%=hiddenBoardNowPage%>">보기</a></td>
+      </tr>
+      <%   }
+         }
+      %>
+      </tbody>
+    </table>
+  </div>
+  <% if (hiddenBoardTotalPage > 1) { %>
+  <div class="pager">
+  <%   int hiddenBoardFrom = Math.max(1, hiddenBoardNowPage - 4);
+       int hiddenBoardTo = Math.min(hiddenBoardTotalPage, hiddenBoardFrom + 9);
+       if (hiddenBoardNowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=<%=hiddenBoardNowPage - 1%>">이전</a>
+  <%   }
+       for (int i = hiddenBoardFrom; i <= hiddenBoardTo; i++) { %>
+    <a class="<%=i == hiddenBoardNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=<%=i%>"><%=i%></a>
+  <%   }
+       if (hiddenBoardNowPage < hiddenBoardTotalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=<%=hiddenBoardNowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
+
+  <% } else { %>
   <div class="tb">
     <table class="list">
       <thead><tr>
@@ -411,6 +602,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       </tbody>
     </table>
   </div>
+  <% } %>
 
   <%-- 태그 관리 영역 (10월2일21시수정) --%>
   <% } else if ("tag".equals(tab)) { %>
@@ -524,10 +716,180 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <p class="notice-mini">
       연체 대여: <%=adm08OverdueCount.intValue()%>건<br>
       만료 요청서: <%=adm08RequestCount.intValue()%>건<br>
-      만료 구직 공고: <%=adm08JobCount.intValue()%>건
+      만료 구직 공고: <%=adm08JobCount.intValue()%>건<br>
+      생성된 알림: <%=adm08AlarmCount.intValue()%>건
     </p>
     <p style="margin:16px 0 0;font-weight:700">총 <%=adm08OverdueCount.intValue() + adm08RequestCount.intValue() + adm08JobCount.intValue()%>건의 상태가 갱신되었습니다.</p>
   </div>
+  <% } %>
+
+  <%-- 화면 안내 문구 목록·저장 영역 --%>
+  <% } else if ("siteText".equals(tab)) { %>
+  <div class="card">
+    <div class="card-head"><h2>문구 수정</h2></div>
+    <p class="notice-mini">DB에 등록된 화면 목록</p>
+    <% if (pageKeys.size() == 0) { %>
+    <div class="empty">등록된 화면 문구가 없습니다.</div>
+    <% } else { %>
+    <div class="notice-line">
+    <%   for (int i = 0; i < pageKeys.size(); i++) {
+           String pageKey = pageKeys.get(i);
+           boolean selected = pageKey.equals(selectedPageKey); %>
+      <a class="badge <%=selected ? "b-mint" : "b-gray"%>" href="?tab=siteText&amp;page=<%=siteTextHtml(pageKey)%>"><%=siteTextHtml(pageKey)%></a>
+    <%   } %>
+    </div>
+    <% } %>
+
+    <% if (invalidPageKey) { %>
+    <div class="empty">등록된 화면 문구가 없습니다.</div>
+    <% } else if (selectedPageKey != null) { %>
+    <p class="notice-mini">선택 화면: <b><%=siteTextHtml(selectedPageKey)%></b></p>
+    <p class="notice-mini">[[문구]]는 강조되고, {n}·{q}는 화면의 값으로 바뀝니다.</p>
+    <div class="act2" style="margin:16px 0">
+      <button type="button" class="btn btn-primary btn-sm" id="siteTextEditMode">문구 편집</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="siteTextPreviewMode">미리보기</button>
+    </div>
+    <div id="siteTextEditPanel">
+    <div class="tb">
+      <table class="list">
+        <thead><tr><th style="width:260px">문구 이름</th><th>현재 내용</th><th style="width:190px">처리</th></tr></thead>
+        <tbody>
+        <% if (pageTexts.size() == 0) { %>
+          <tr><td colspan="3" class="empty">등록된 화면 문구가 없습니다.</td></tr>
+        <% } else {
+             for (int i = 0; i < pageTexts.size(); i++) {
+               SiteTextBean bean = pageTexts.get(i);
+               boolean multi = "Y".equals(bean.getMultiYn()); %>
+          <tr>
+            <td><b><%=siteTextHtml(bean.getLabel())%></b><span class="sm"><%=siteTextHtml(bean.getTextKey())%></span></td>
+            <td>
+              <textarea id="siteTextContent<%=i%>" rows="<%=multi ? 4 : 2%>" maxlength="500"
+                data-key="<%=siteTextHtml(bean.getTextKey())%>" data-page="<%=siteTextHtml(bean.getPageKey())%>"
+                data-multi="<%=bean.getMultiYn()%>" data-original="<%=siteTextHtml(bean.getContent())%>"><%=siteTextHtml(bean.getContent())%></textarea>
+              <span class="sm" id="siteTextResult<%=i%>"></span>
+            </td>
+            <td class="c"><div class="act2">
+              <button type="button" class="btn btn-ghost btn-sm" id="siteTextCancel<%=i%>" data-site-text-cancel="<%=i%>">수정 취소</button>
+              <button type="button" class="btn btn-primary btn-sm" data-site-text-save="<%=i%>">저장</button>
+            </div></td>
+          </tr>
+        <%   }
+           } %>
+        </tbody>
+      </table>
+    </div>
+    </div>
+    <div id="siteTextPreviewPanel" style="display:none">
+      <% if (previewPath == null) { %>
+      <div class="empty">미리보기를 지원하지 않는 화면입니다.</div>
+      <% } else { %>
+      <p class="notice-mini">실제 JSP 화면 미리보기입니다. 저장하지 않은 입력 내용은 편집 화면에 유지되지만, 미리보기에는 마지막 저장 내용이 표시됩니다.</p>
+      <iframe id="siteTextPreviewFrame" title="<%=siteTextHtml(selectedPageKey)%> 화면 미리보기"
+        data-src="<%=siteTextHtml(request.getContextPath() + previewPath)%>" scrolling="auto"
+        style="width:100%;height:760px;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff"></iframe>
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+
+  <% if (selectedPageKey != null && pageTexts.size() > 0) { %>
+  <script>
+  (function(){
+    var CTX = '<%=request.getContextPath()%>';
+    var buttons = document.querySelectorAll('[data-site-text-save]');
+    var cancelButtons = document.querySelectorAll('[data-site-text-cancel]');
+    var savedContents = {};
+    var editModeButton = document.getElementById('siteTextEditMode');
+    var previewModeButton = document.getElementById('siteTextPreviewMode');
+    var editPanel = document.getElementById('siteTextEditPanel');
+    var previewPanel = document.getElementById('siteTextPreviewPanel');
+    var previewFrame = document.getElementById('siteTextPreviewFrame');
+
+    function showResult(result, message, warn){
+      result.textContent = message;
+      result.style.color = warn ? 'var(--danger)' : 'var(--mint-dark)';
+      toast(message, warn);
+    }
+
+    function save(button){
+      if (button.disabled) return;
+      var no = button.getAttribute('data-site-text-save');
+      var box = document.getElementById('siteTextContent' + no);
+      var result = document.getElementById('siteTextResult' + no);
+      var cancel = document.getElementById('siteTextCancel' + no);
+      var content = box.value.replace(/\r\n?/g, '\n').trim();
+      if (box.getAttribute('data-multi') !== 'Y') content = content.replace(/\n/g, ' ');
+      if (!content) { warnField(box, '문구를 비울 수는 없습니다.'); return; }
+      if (content.length > 500) { warnField(box, '문구는 500자까지 적을 수 있습니다.'); return; }
+      if (content === savedContents[no]) {
+        showResult(result, '변경된 내용이 없습니다.', false);
+        return;
+      }
+
+      button.disabled = true;
+      cancel.disabled = true;
+      button.textContent = '저장 중';
+      var body = new URLSearchParams();
+      body.append('key', box.getAttribute('data-key'));
+      body.append('page', box.getAttribute('data-page'));
+      body.append('multi', box.getAttribute('data-multi'));
+      body.append('content', content);
+      fetch(CTX + '/admin/siteTextProc.jsp', { method: 'POST', body: body })
+        .then(function(response){ return response.json(); })
+        .then(function(res){
+          if (res.login) {
+            showResult(result, res.msg, true);
+            var back = location.pathname.substring(CTX.length) + location.search;
+            setTimeout(function(){ location.href = CTX + '/member/login.jsp?url=' + encodeURIComponent(back); }, 1500);
+            return;
+          }
+          if (!res.ok) { showResult(result, res.msg, true); return; }
+          box.value = content;
+          box.setAttribute('data-original', content);
+          savedContents[no] = content;
+          showResult(result, res.msg, false);
+        })
+        .catch(function(){ showResult(result, '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true); })
+        .then(function(){
+          button.disabled = false;
+          cancel.disabled = false;
+          button.textContent = '저장';
+        });
+    }
+
+    function cancel(button){
+      if (button.disabled) return;
+      var no = button.getAttribute('data-site-text-cancel');
+      var box = document.getElementById('siteTextContent' + no);
+      var result = document.getElementById('siteTextResult' + no);
+      box.value = savedContents[no];
+      box.classList.remove('bad');
+      showResult(result, '수정 내용을 취소했습니다.', false);
+    }
+
+    function setMode(mode){
+      var editMode = mode === 'edit';
+      editPanel.style.display = editMode ? '' : 'none';
+      previewPanel.style.display = editMode ? 'none' : '';
+      editModeButton.className = 'btn ' + (editMode ? 'btn-primary' : 'btn-ghost') + ' btn-sm';
+      previewModeButton.className = 'btn ' + (editMode ? 'btn-ghost' : 'btn-primary') + ' btn-sm';
+      if (!editMode && previewFrame && !previewFrame.getAttribute('src')) {
+        previewFrame.setAttribute('src', previewFrame.getAttribute('data-src'));
+      }
+    }
+
+    for (var i = 0; i < buttons.length; i++) {
+      var no = buttons[i].getAttribute('data-site-text-save');
+      savedContents[no] = document.getElementById('siteTextContent' + no).value;
+      buttons[i].addEventListener('click', function(){ save(this); });
+    }
+    for (var i = 0; i < cancelButtons.length; i++) {
+      cancelButtons[i].addEventListener('click', function(){ cancel(this); });
+    }
+    editModeButton.addEventListener('click', function(){ setMode('edit'); });
+    previewModeButton.addEventListener('click', function(){ setMode('preview'); });
+  })();
+  </script>
   <% } %>
 
   <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
@@ -768,6 +1130,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   dialog.addEventListener("close", resetReject);
 })();
+
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

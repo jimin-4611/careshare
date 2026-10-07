@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.HashMap;
+import java.util.Vector;
 
 /**
  * 화면 안내 문구 — 케어 ① (팀장) 담당
@@ -20,6 +21,56 @@ public class SiteTextMgr {
 
 	public SiteTextMgr() {
 		pool = DBConnectionMgr.getInstance();
+	}
+
+	/** site_text에 등록된 화면 이름을 중복 없이 읽는다. */
+	public Vector<String> listPageKeys() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<String> vlist = new Vector<String>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select distinct page_key from site_text order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.add(rs.getString("page_key"));
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 화면 하나의 문구를 관리 목록 순서로 읽는다. */
+	public Vector<SiteTextBean> listPageTexts(String pageKey) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<SiteTextBean> vlist = new Vector<SiteTextBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select text_key, page_key, label, content, multi_yn, sort_no, upd_id, upd_date"
+				+ "  from site_text where page_key = ? order by 6, 1";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, pageKey);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.add(bind(rs));
+			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
 	}
 
 	/**

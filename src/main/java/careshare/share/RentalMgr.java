@@ -627,11 +627,12 @@ public class RentalMgr {
 	 * 연체 없이 기한 내 반납 5회 이상이면 EXCELLENT
 	 * 그 외에는 NORMAL로 처리
 	 */
-	public void updateRentGrade(String memberId) {
+	public boolean updateRentGrade(String memberId) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
 	    String sql = null;
+	    boolean alarmInserted = false;
 
 	    int normalCount = 0;
 	    int overdueCount = 0;
@@ -706,7 +707,7 @@ public class RentalMgr {
 
 	            pstmt.close();
 	            pstmt = null;
-	            new AlarmMgr().insertAlarm(alarm);
+	            alarmInserted = new AlarmMgr().insertAlarm(alarm);
 	        }
 
 	    } catch (Exception e) {
@@ -714,6 +715,7 @@ public class RentalMgr {
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
+	    return alarmInserted;
 	}
 	
 	/**
