@@ -41,6 +41,7 @@ int start = (nowPage - 1) * pageSize;
 Vector<AlarmBean> alist = amgr.getAlarmList(loginId, type, readYn, start, pageSize);
 int unreadCount = amgr.getUnreadCount(loginId);
 
+PageText pageTxt = new PageText("alarm/list", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 <script>
@@ -80,8 +81,8 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1>알림</h1>
-    <p>매칭, 대여, 커뮤니티에서 온 소식을 한 곳에서 봅니다.</p>
+    <h1><%=pageTxt.text("alarm.list.head.title")%></h1>
+    <p><%=pageTxt.text("alarm.list.head.desc")%></p>
   </div>
 </section>
 
@@ -101,7 +102,7 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 
 	<div class="al">
 		<%if (alist == null || alist.size() == 0) {%>
-			<div class="nonebox">알림이 없습니다.</div>
+			<div class="nonebox"><%=pageTxt.text("alarm.list.empty")%></div>
 		<% } else {
 				for (AlarmBean alarm : alist) {
 				String kindClass = "sys";
@@ -159,8 +160,7 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 	<%}%>
 
   <p style="font-size:13px;color:var(--sub);margin-top:18px;line-height:1.8">
-    반납 알림은 반납일 3일 전, 당일, 그리고 연체된 날에 자동으로 옵니다.
-    같은 건에 대해 하루에 두 번 오지 않습니다.
+    <%=pageTxt.text("alarm.list.return.desc")%>
   </p>
 </main>
 
