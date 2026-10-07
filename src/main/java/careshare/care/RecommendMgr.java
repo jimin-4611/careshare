@@ -102,6 +102,9 @@ public class RecommendMgr {
 
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
+			/* "기타" 는 보호자가 직접 적는 말이라 돌보미가 고를 수 있는 항목이 아니다.
+			   비교에 넣으면 어떤 돌보미도 그 칸을 채울 수 없어 업무 점수가 모두 깎인다 (10월 7일 수정, C-21) */
+			rHelp.remove("기타");
 			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
 			/* 추천 이유 문장에는 태그 이름을 쓴다. 코드(S01)가 그대로 화면에 나가지 않게 (10월 6일 수정) */
 			Vector<String> rTagName = getTagName(con, rTag);
@@ -199,7 +202,7 @@ public class RecommendMgr {
 				RecommendBean bean = new RecommendBean();
 				bean.setCaregiverId(cgvId);
 				bean.setScore(score);
-				bean.setReason(makeReason(byPost, sched, task, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
+				bean.setReason(makeReason(byPost, sched, task, rHelp.size() > 0, rTag, rTagName, cExp, rs.getInt("review_count"), rating));
 				list.add(bean);
 			}
 			rs.close();
@@ -328,7 +331,7 @@ public class RecommendMgr {
 	}
 
 	/* 추천 이유 문장 — 점수 기여가 큰 항목만 적는다 */
-	private String makeReason(boolean byPost, double sched, double task,
+	private String makeReason(boolean byPost, double sched, double task, boolean hasHelp,
 	                          Vector<String> rTag, Vector<String> rTagName, Vector<String> cExp,
 	                          int reviewCount, double rating) {
 		StringBuffer sb = new StringBuffer();
@@ -336,7 +339,8 @@ public class RecommendMgr {
 		if (sched >= 0.99) sb.append(byPost ? "구직 공고 일정과 모두 일치" : "요청 일정과 모두 일치");
 		else if (sched >= 0.6) sb.append(byPost ? "구직 공고 일정 대부분 가능" : "일정 대부분 가능");
 
-		if (task >= 0.99) {
+		/* 고른 도움이 "기타" 뿐이면 비교할 것이 없으므로 "모두 가능" 이라고 적지 않는다 */
+		if (task >= 0.99 && hasHelp) {
 			if (sb.length() > 0) sb.append(" · ");
 			sb.append("필요한 도움 모두 가능");
 		}

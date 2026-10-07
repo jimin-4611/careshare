@@ -65,7 +65,6 @@ Vector<BoardBean>        posts   = new Vector<BoardBean>();
 Vector<MemberOptionBean> myTarget = new Vector<MemberOptionBean>();
 Vector<MemberOptionBean> myTag    = new Vector<MemberOptionBean>();
 Vector<TagBean>          sitTags  = new Vector<TagBean>();
-Vector<TagBean>          itemTags = new Vector<TagBean>();
 int[] act   = new int[5];
 int[] trust = new int[4];
 /* 내 활동의 작은 칸 — post(쓴 글, 처음) / answer(쓴 답변) / comment(쓴 댓글) (10월 6일 추가) */
@@ -87,8 +86,7 @@ if ("profile".equals(tab)) {
 	myTarget = mgr.getOption(myId, "TARGET");
 	myTag    = mgr.getOption(myId, "INTEREST_TAG");
 	TagMgr tMgr = new TagMgr();
-	sitTags  = tMgr.listTag("SITUATION");
-	itemTags = tMgr.listTag("ITEM");
+	sitTags  = tMgr.listTag("SITUATION");   // 관심 태그는 상황 태그만 (설계서 6.6, 10월 7일 수정)
 }
 
 /* 처리 파일이 보내 주는 결과 */
@@ -371,14 +369,15 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
       <p class="sh"><%= pageTxt.text("mypage.profile.tag.desc") %></p>
       <label style="font-size:13px;color:var(--sub)">상황 태그</label>
       <div class="choice-grid" style="margin:8px 0 14px">
-<% for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); %>
+<% HashSet<String> sitSet = new HashSet<String>();
+   for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); sitSet.add(t.getTagCode()); %>
         <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
-<% } %>
-      </div>
-      <label style="font-size:13px;color:var(--sub)">물품 태그</label>
-      <div class="choice-grid" style="margin:8px 0 14px">
-<% for (int i = 0; i < itemTags.size(); i++) { TagBean t = itemTags.get(i); %>
-        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
+<% }
+   /* 관리자가 미사용으로 바꾼 태그라도 이미 고른 것은 그대로 보이고 지켜진다. 빼면 다시 고를 수 없다 (10월 7일 추가) */
+   for (int i = 0; i < myTag.size(); i++) { MemberOptionBean o = myTag.get(i);
+     if (sitSet.contains(o.getTagCode())) continue;
+     String oName = o.getTagName() == null ? o.getTagCode() : o.getTagName(); %>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= h(o.getTagCode()) %>" data-name="<%= h(oName) %>" checked><span><%= h(oName) %> (사용 중지)</span></label>
 <% } %>
       </div>
       <label style="font-size:13px;color:var(--sub)"><%= pageTxt.text("mypage.profile.alarm.label") %></label>

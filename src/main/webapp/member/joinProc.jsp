@@ -11,6 +11,7 @@
 /* ════════════════════════════════════════════════════════════════
    회원가입 처리      담당 : 케어 ① (팀장)
    기능 : MEM-01, MEM-02, MEM-06(돌봄 대상) / 테이블 : member, member_option
+   10월 7일 (B-12) : 보호자는 돌봄 대상을 한 분 이상 골라야 한다. 장기요양등급 보유 여부는 동의하고 고른 경우에만 저장한다.
 
    한글이 깨지면 EncodingFilter 가 걸려 있는지 확인한다.
    careshare.common.EncodingFilter 에 @WebFilter("/*") 가 붙어 있어서
@@ -67,6 +68,22 @@ if (mgr.duplicationId(memberId)) {
 String type = request.getParameter("member_type");
 if (!"CAREGIVER".equals(type) && !"AGENCY".equals(type)) type = "USER";
 
+/* 보호자는 돌봄이 필요한 분을 한 분 이상 고른다 (MEM-01 "이용자는 돌봄 대상을 하나 이상 선택", 10월 7일 추가)
+   커뮤니티 홈 맞춤 글과 돌봄 찾기 홈 맞춤 돌보미가 이 값을 쓴다 */
+if ("USER".equals(type)) {
+	boolean anyTarget = false;
+	String[] targets = request.getParameterValues("target");
+	if (targets != null) {
+		for (String t : targets) {
+			if ("SENIOR".equals(t) || "DISABLED".equals(t) || "INFANT".equals(t) || "ETC".equals(t)) anyTarget = true;
+		}
+	}
+	if (!anyTarget) {
+		out.println(back("돌봄이 필요한 분을 한 분 이상 골라 주세요."));
+		return;
+	}
+}
+
 MemberBean bean = new MemberBean();
 bean.setMemberId(memberId);
 bean.setPasswd(request.getParameter("passwd"));          // 평문을 넣는다. Mgr 안에서 sha2 로 바뀐다
@@ -77,6 +94,8 @@ bean.setEmail("".equals(email) ? null : email);
 bean.setZipcode(request.getParameter("zipcode"));
 bean.setAddr1(request.getParameter("address1"));
 bean.setAddr2(request.getParameter("address2"));
+/* 장기요양등급 — 보호자가 동의하고 고른 경우에만 Y. 나머지는 모두 N (설계서 MEM-01 "별도 동의 시에만 저장") */
+bean.setCareGradeYn("USER".equals(type) && "Y".equals(request.getParameter("care_grade_yn")) ? "Y" : "N");
 
 /* 활동 지역(gu)은 주소에서 뽑아 둔다.
    나중에 지역으로 찾을 때마다 주소를 잘라 보면 느리다. */

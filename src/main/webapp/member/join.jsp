@@ -35,6 +35,8 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 .only{display:none}
 .agree{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:#5b6b68;line-height:1.7}
 .agree input{margin-top:3px}
+/* 돌봄 대상을 하나도 안 골랐을 때 고르는 칸들을 주황 테두리로 (10월 7일 추가) */
+.choice-grid.bad label > span{border-color:#e0684f;box-shadow:0 0 0 3px rgba(224,104,79,.12)}
 </style>
 
 <% if ("dup".equals(request.getParameter("err"))) { %>
@@ -137,6 +139,16 @@ careshare.common.PageText pageTxt = new careshare.common.PageText("member/join",
     <div class="field" id="tgEtcWrap" style="display:none;margin-top:12px">
       <input type="text" name="target_etc" maxlength="50" placeholder="어떤 분인지 적어 주세요">
     </div>
+    <%-- 장기요양등급 보유 여부 (MEM-01, 선택). 설계서가 "별도 동의 시에만 저장" 이라
+         체크 하나로 "받았다 + 저장에 동의한다" 를 함께 받는다. 고르지 않으면 N (10월 7일 추가, B-12) --%>
+    <div style="margin-top:22px">
+      <h3 style="margin:0 0 8px;font-size:15px"><%= pageTxt.text("member.join.grade.title") %></h3>
+      <label class="agree">
+        <input type="checkbox" name="care_grade_yn" value="Y">
+        <span><%= pageTxt.text("member.join.grade.check") %></span>
+      </label>
+      <p style="margin:6px 0 0;font-size:12px;color:#8a9694;line-height:1.6"><%= pageTxt.text("member.join.grade.note") %></p>
+    </div>
   </div>
 
   <!-- 돌보미를 고르면 나오는 부분 -->
@@ -225,6 +237,15 @@ document.getElementById('jf').addEventListener('submit', function(e){
   else if (g('jemail').value.trim() && g('jemail').value.indexOf('@') < 1) { el = g('jemail'); msg = '이메일 주소를 다시 확인해 주세요.'; }
   /* 주소 칸은 읽기 전용이라 브라우저 검사가 걸리지 않는다 */
   else if (!g('addr1').value)                              { el = g('addr1'); msg = '주소 찾기로 주소를 넣어 주세요.'; }
+  /* 보호자는 돌봄이 필요한 분을 한 분 이상 고른다 (MEM-01, 10월 7일 추가) */
+  else if (document.querySelector('input[name=member_type]:checked').value === 'USER'
+           && !document.querySelector('input[name=target]:checked')) {
+    el = document.querySelector('input[name=target]'); msg = '돌봄이 필요한 분을 한 분 이상 골라 주세요.';
+    var grid = el.closest('.choice-grid');
+    grid.classList.add('bad');
+    grid.addEventListener('change', function(){ grid.classList.remove('bad'); }, { once: true });
+    grid.scrollIntoView({ block: 'center' });
+  }
   else if (!g('jagree').checked)                           { el = g('jagree'); msg = '약관에 동의해 주세요.'; }
   if (msg) { e.preventDefault(); warnField(el, msg); }
 });
