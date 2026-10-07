@@ -15,6 +15,8 @@
 </div>
 
 <div class="toast" id="toast"><span class="tick">✓</span><span id="toastText"></span></div>
+<%-- 사용법 안내 챗봇 (jimin_chatbot_test 브랜치에서 추가) — 챗봇 코드는 전부 inc/chatbot.jsp 에 있다 --%>
+<%@ include file="/inc/chatbot.jsp" %>
 <script>
 /* 공통 안내 문구 — toast("저장되었어요") 로 호출한다.
    막혔을 때는 toast("이름을 적어 주세요", true) — 주황색 ! 로 바뀌고 조금 더 오래 보인다 (10월 6일 추가) */
