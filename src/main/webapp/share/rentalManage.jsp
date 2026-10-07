@@ -309,25 +309,7 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	    document.getElementById("checkModal").style.display = "none";
 	    document.getElementById("checkForm").reset();
 	}
-	
-	/* 소독 상태 체크 */
-	function validateCheck() {
-	    const result = document.querySelector(
-	        'input[name="check_result"]:checked'
-	    );
 
-	    const cleanYn = document.getElementById("cleanYn");
-
-	    /* 정상 처리 시 소독 완료 필수 */
-	    if (result && result.value === "NORMAL" && !cleanYn.checked) {
-	        alert("정상 처리하려면 소독 완료를 확인해주세요.");
-	        cleanYn.focus();
-	        return false;
-	    }
-
-	    return true;
-	}
-	
 	/* 배송 정보 팝업 JS */
 	function openDelivery(name, phone, addr) {
 	    document.getElementById("deliveryName").textContent = name || "-";
@@ -362,6 +344,27 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 
 	function closeApplicant() {
 	    document.getElementById("applicantModal").style.display = "none";
+	}
+	
+	/* 점검 결과에 따라 소독일 입력 여부를 제어 */
+	function toggleCleanDate() {
+	    const result = document.querySelector(
+	        'input[name="check_result"]:checked'
+	    );
+
+	    const cleanDate = document.getElementById("cleanDate");
+	    const cleanDateField = document.getElementById("cleanDateField");
+
+	    if (result && result.value === "NORMAL") {
+	        cleanDate.disabled = false;
+	        cleanDate.required = true;
+	        cleanDateField.style.display = "";
+	    } else {
+	        cleanDate.disabled = true;
+	        cleanDate.required = false;
+	        cleanDate.value = "";
+	        cleanDateField.style.display = "none";
+	    }
 	}
 </script>
 
@@ -1118,8 +1121,7 @@ if (totalPage > 0) {
     <div class="check-box">
         <h3><%=pageTxt.text("share.rentalmanage.check.title")%></h3>
         <p class="check-desc"><%=pageTxt.text("share.rentalmanage.check.desc")%></p>
-        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" 
-        	onsubmit="return validateCheck();">
+        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
             <input type="hidden" name="act" value="check">
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
@@ -1127,15 +1129,15 @@ if (totalPage > 0) {
                 <%-- 대여 점검 결과 입력 영역 (10월2일21시수정) --%>
                 <label>점검 결과</label>
                 <label>
-                    <input type="radio" name="check_result" value="NORMAL" required>
+                    <input type="radio" name="check_result" value="NORMAL" onchange="toggleCleanDate()" required>
                     <span>정상</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="REPAIR">
+                    <input type="radio" name="check_result" value="REPAIR" onchange="toggleCleanDate()">
                     <span>수리 필요</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="DISCARD">
+                    <input type="radio" name="check_result" value="DISCARD" onchange="toggleCleanDate()">
                     <span>폐기</span>
                 </label>
             </div>
@@ -1143,11 +1145,10 @@ if (totalPage > 0) {
                 <label for="checkMemo">점검 비고</label>
                 <textarea id="checkMemo" name="check_memo" maxlength="200" placeholder="점검 내용을 입력해주세요."></textarea>
             </div>
-            <div class="field">
-                <label>
-                    <input type="checkbox" name="clean_yn" id="cleanYn" value="Y">
-                    <span>소독 완료</span>
-                </label>
+            <div class="field" id="cleanDateField">
+                <label>소독일</label>
+                <input type="date" name="clean_date" id="cleanDate" value="<%=java.time.LocalDate.now()%>" max="<%=java.time.LocalDate.now()%>">
+            	<div class="hint">정상 점검 시에만 소독일을 입력합니다.</div>
             </div>
             <div class="check-actions">
                 <button type="button" class="btn btn-ghost" onclick="closeCheck()">취소</button>

@@ -348,7 +348,7 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
-	    String cleanYn = request.getParameter("clean_yn");
+	    String cleanDate = request.getParameter("clean_date");
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -361,11 +361,9 @@
 	        return;
 	    }
 	    
-	    /* 정상 처리 시에는 소독 완료 필수 */
-	    if ("NORMAL".equals(checkResult) && !"Y".equals(cleanYn)) {
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED"
-	        );
+	    /* 정상 점검인 경우에만 소독일 필수 */
+	    if ("NORMAL".equals(checkResult) && (cleanDate == null || cleanDate.trim().isEmpty())) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }
 
@@ -374,7 +372,7 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();

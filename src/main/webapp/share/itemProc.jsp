@@ -54,7 +54,14 @@ if ("repairComplete".equals(act)) {
 
     String itemNoStr = request.getParameter("item_no");
     String productNoStr = request.getParameter("product_no");
+    String cleanDate = request.getParameter("clean_date");
 
+    /* 수리·소독 완료 시 소독일 필수 */
+    if (cleanDate == null || cleanDate.trim().isEmpty()) {
+        response.sendRedirect(request.getContextPath() + "/share/itemList.jsp?product_no=" + productNoStr);
+        return;
+    }
+    
     try {
         int itemNo = Integer.parseInt(itemNoStr);
         int productNo = Integer.parseInt(productNoStr);
@@ -69,11 +76,8 @@ if ("repairComplete".equals(act)) {
             ItemBean item = imgr.getItem(itemNo);
 
             /* 해당 제품에 속한 실물이며 현재 수리 중인 경우만 처리 */
-            if (item != null
-                    && item.getProductNo() == productNo
-                    && "REPAIR".equals(item.getStatus())) {
-
-                imgr.completeRepair(itemNo);
+            if (item != null && item.getProductNo() == productNo && "REPAIR".equals(item.getStatus())) {
+                imgr.completeRepair(itemNo, cleanDate);
             }
         }
 
