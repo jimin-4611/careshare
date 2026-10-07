@@ -135,7 +135,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
         </div>
       </div>
       <div class="row" style="margin-top:14px">
-        <div class="field"><label>받고 싶은 날<span class="req">*</span></label>
+        <div class="field"><label>대여 예정일<span class="req">*</span></label>
           <input type="date" name="start_date"></div>
         <div class="field"><label>반납 예정일</label>
           <input type="date" name="due_date" readonly style="background:#f6f9f8"></div>

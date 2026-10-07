@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.Vector;
 
 import careshare.common.AlarmBean;
@@ -33,8 +34,9 @@ public class RentalMgr {
 			con = pool.getConnection();
 			sql = "select r.* from rental r "
 			        + "join product p on p.product_no = r.product_no "
+			        + "join member m on m.member_id = r.member_id "
 			        + "where p.agency_no = ? "
-			        + "order by r.rental_no desc";
+			        + "order by case when r.ext_status = 'REQUESTED' and m.rent_grade = 'EXCELLENT' then 0 else 1 end, r.rental_no desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			rs = pstmt.executeQuery();
@@ -88,6 +90,38 @@ public class RentalMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return vlist;
+	}
+
+	/**
+	 * 기관 대여 목록의 신청자 대여 신뢰 등급을 한 번에 읽는다.
+	 * RentalBean은 rental 테이블 컬럼을 기준으로 유지하고, 목록 화면의 표시용 값은 별도 맵으로 돌려준다.
+	 */
+	public HashMap<Integer, String> getRentalRentGradeMap(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		HashMap<Integer, String> gradeMap = new HashMap<Integer, String>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rental_no, m.rent_grade from rental r "
+					+ "join product p on p.product_no = r.product_no "
+					+ "join member m on m.member_id = r.member_id "
+					+ "where p.agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				gradeMap.put(rs.getInt("rental_no"), rs.getString("rent_grade"));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return gradeMap;
 	}
 	
 	/**
@@ -707,7 +741,8 @@ public class RentalMgr {
 
 	            pstmt.close();
 	            pstmt = null;
-	            alarmInserted = new AlarmMgr().insertAlarm(alarm);
+	            new AlarmMgr().insertAlarm(alarm);
+	            alarmInserted = true;
 	        }
 
 	    } catch (Exception e) {
