@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Vector;
 
+import careshare.common.AlarmBean;
+import careshare.common.AlarmMgr;
 import careshare.common.DBConnectionMgr;
 
 public class RentalMgr {
@@ -249,6 +251,7 @@ public class RentalMgr {
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
 	    String sql = null;
+	    boolean committed = false;
 
 	    try {
 	        con = pool.getConnection();
@@ -278,6 +281,7 @@ public class RentalMgr {
 
 	        if (itemResult == 1) {
 	            con.commit();
+	            committed = true;
 	        } else {
 	            con.rollback();
 	        }
@@ -303,6 +307,14 @@ public class RentalMgr {
 	            e.printStackTrace();
 	        }
 	        pool.freeConnection(con, pstmt1);
+	    }
+
+	    if (committed) {
+	        RentalBean returnedRental = getRental(rentalNo);
+	        if (returnedRental != null && returnedRental.getMemberId() != null
+	                && !returnedRental.getMemberId().trim().isEmpty()) {
+	            updateRentGrade(returnedRental.getMemberId());
+	        }
 	    }
 	}
 	
@@ -625,9 +637,22 @@ public class RentalMgr {
 	    int overdueCount = 0;
 	    int maxOverdueDays = 0;
 	    String rentGrade = "NORMAL";
+	    String previousGrade = null;
 
 	    try {
 	        con = pool.getConnection();
+
+	        sql = "select rent_grade from member where member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, memberId);
+	        rs = pstmt.executeQuery();
+	        if (rs.next()) {
+	            previousGrade = rs.getString(1);
+	        }
+	        rs.close();
+	        rs = null;
+	        pstmt.close();
+	        pstmt = null;
 
 	        sql = "select "
 	        	    + "sum(case when status = 'RETURNED' "
@@ -668,7 +693,21 @@ public class RentalMgr {
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, rentGrade);
 	        pstmt.setString(2, memberId);
-	        pstmt.executeUpdate();
+	        int changed = pstmt.executeUpdate();
+
+	        /* 실제 등급 값이 바뀐 경우에만 기존 공통 알림으로 안내한다. */
+	        if (changed == 1 && previousGrade != null && !previousGrade.equals(rentGrade)) {
+	            AlarmBean alarm = new AlarmBean();
+	            alarm.setMemberId(memberId);
+	            alarm.setAlarmKind("ADMIN");
+	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 "
+                    + rentGrade + "입니다. 마이페이지에서 확인해 주세요.");
+	            alarm.setLinkUrl("/mypage/index.jsp?tab=trust");
+
+	            pstmt.close();
+	            pstmt = null;
+	            new AlarmMgr().insertAlarm(alarm);
+	        }
 
 	    } catch (Exception e) {
 	        e.printStackTrace();

@@ -870,7 +870,53 @@ public class AdminMgr {
 		// 기간이 지난 구직 공고 만료 처리 (10월2일21시수정)
 		int jobCount = expireOldJobPost();
 
+		// 반납 예정일 하루 전 안내 알림 생성 (ADM-08)
+		createDueSoonRentalAlarms();
+
 		return new int[] { overdueCount, requestCount, jobCount };
+	}
+
+	/** 반납 예정일이 내일인 RENTED 대여에 대여 건별 안내 알림을 만든다. */
+	private void createDueSoonRentalAlarms() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<AlarmBean> alarms = new Vector<AlarmBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rental_no, r.member_id"
+				+ " from rental r"
+				+ " where r.status = 'RENTED'"
+				+ "   and date(r.due_date) = date_add(curdate(), interval 1 day)"
+				+ "   and not exists (select 1 from alarm a"
+				+ "       where a.member_id = r.member_id"
+				+ "         and a.alarm_kind = 'RENTAL'"
+				+ "         and a.link_url = concat('/mypage/index.jsp?tab=rental&rental_no=', r.rental_no))"
+				+ " order by 1";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				int rentalNo = rs.getInt(1);
+				AlarmBean bean = new AlarmBean();
+				bean.setMemberId(rs.getString(2));
+				bean.setAlarmKind("RENTAL");
+				bean.setContent("대여하신 물품의 반납 예정일이 내일입니다. 마이페이지에서 대여 내역을 확인해 주세요.");
+				bean.setLinkUrl("/mypage/index.jsp?tab=rental&rental_no=" + rentalNo);
+				alarms.addElement(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new IllegalStateException("반납 예정 알림 대상 조회에 실패했습니다.", e);
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+
+		AlarmMgr alarmMgr = new AlarmMgr();
+		for (int i = 0; i < alarms.size(); i++) {
+			alarmMgr.insertAlarm(alarms.get(i));
+		}
 	}
 
 	/** RENTED 상태이면서 반납 예정일이 지난 대여만 연체 처리한다. */
