@@ -997,6 +997,89 @@ public class RentalMgr {
 		}
 	}
 	
+	/**
+	 * 해당 기관의 연체 대여 건 목록 조회
+	 * 연체 알림 생성에 사용
+	 */
+	public Vector<RentalBean> getOverdueRentalList(int agencyNo) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+	                   + "from rental r "
+	                   + "join product p on r.product_no = p.product_no "
+	                   + "where p.agency_no = ? and r.status = 'OVERDUE'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setDueDate(rs.getString("due_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 해당 기관의 반납 1일 전 대여 건 목록 조회
+	 * 반납 예정 알림 생성에 사용
+	 */
+	public Vector<RentalBean> getTomorrowReturnRentalList(int agencyNo) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+	                   + "from rental r "
+	                   + "join product p on r.product_no = p.product_no "
+	                   + "where p.agency_no = ? and r.status = 'RENTED' and r.due_date = date_add(curdate(), interval 1 day)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setDueDate(rs.getString("due_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
 	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */
 	/**
 	 * 대여 신청 등록 (RNT-01)

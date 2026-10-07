@@ -72,6 +72,80 @@ rmgr.updateOverdueRental(agencyNo);
 /* 연체 회원 신뢰등급 재산정 */
 Vector<String> overdueMembers = rmgr.getOverdueMemberList(agencyNo);
 
+/* 연체 대여 건 알림 생성 */
+AlarmMgr alarmMgr = new AlarmMgr();
+
+Vector<RentalBean> overdueRentals = rmgr.getOverdueRentalList(agencyNo);
+
+for (RentalBean overdueRental : overdueRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + overdueRental.getItemName()
+        + "'의 반납 예정일이 지났습니다. 물품을 반납해 주세요.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + overdueRental.getRentalNo();
+
+    /* 같은 대여 건의 동일한 연체 알림이 이미 있으면 생성하지 않음 */
+    boolean exists = alarmMgr.existsRentalAlarm(
+        overdueRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(overdueRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
+
+/* 반납 1일 전 알림 생성 */
+Vector<RentalBean> tomorrowRentals =
+    rmgr.getTomorrowReturnRentalList(agencyNo);
+
+for (RentalBean tomorrowRental : tomorrowRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + tomorrowRental.getItemName()
+        + "'의 반납 예정일이 내일입니다.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + tomorrowRental.getRentalNo();
+
+    boolean exists = alarmMgr.existsRentalAlarm(
+        tomorrowRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(tomorrowRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
+
 for(String memberId : overdueMembers){
 	rmgr.updateRentGrade(memberId);
 }
