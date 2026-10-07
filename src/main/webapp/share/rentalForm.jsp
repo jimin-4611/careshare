@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <%
 /* 화면 12 · 대여 신청   담당 : 쉐어 ①
    기능 : RNT-01 / 테이블 : rental, item, product, agency
@@ -71,7 +72,10 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
   } else if ("caution".equals(rentalError)) {
       rentalErrorMessage = "주의 등급은 동시에 1건만 대여 신청할 수 있습니다.";
   }
-   
+
+   /* 화면 안내 문구는 DB(site_text)에서 읽는다.
+      버튼·입력값·계산 금액·처리 결과 메시지는 화면 동작이라 코드에 남긴다. */
+   PageText pageTxt = new PageText("share/rentalform", "ADMIN".equals(session.getAttribute("typeKey")));
    
 %>
 <%@ include file="/inc/top.jsp" %>
@@ -102,8 +106,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">복지용구 &nbsp;›&nbsp; <b>대여 신청</b></div>
-    <h1>대여 신청</h1>
-    <p>신청하시면 기관이 확인한 뒤 승인합니다. 승인되면 알림으로 알려 드립니다.</p>
+    <h1><%= pageTxt.text("share.rentalform.head.title") %></h1>
+    <p><%= pageTxt.text("share.rentalform.head.desc") %></p>
   </div>
 </section>
 
@@ -117,13 +121,12 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
     <% } %>
 
     <div class="warn">
-      신청하신다고 바로 빌려지는 것은 아닙니다. 기관이 승인하면서 실물 1대를 배정합니다.
-      지금 빌릴 수 있는 것은 <b><%=able%>개</b>입니다.
+      <%= pageTxt.text("share.rentalform.stock.note", able) %>
     </div>
 
     <div class="form-sec">
-      <h2>대여 기간<span class="req">*</span></h2>
-      <p class="sh">기본 1개월입니다. 반납일 전에 연장하실 수 있습니다.</p>
+      <h2><%= pageTxt.text("share.rentalform.period.title") %><span class="req">*</span></h2>
+      <p class="sh"><%= pageTxt.text("share.rentalform.period.desc") %></p>
       <div class="field">
         <div class="seg">
           <label><input type="radio" name="period" value="30" checked><span>1개월</span></label>
@@ -140,7 +143,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
     </div>
 
     <div class="form-sec">
-      <h2>받는 방법<span class="req">*</span></h2>
+      <h2><%= pageTxt.text("share.rentalform.receive.title") %><span class="req">*</span></h2>
       <div class="field">
         <div class="seg">
           <label><input type="radio" name="get_type" value="VISIT" checked><span>기관 방문</span></label>
@@ -150,8 +153,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
     </div>
 
   <div class="form-sec" id="visitInfo">
-  <h2>받는 분</h2>
-  <p class="sh">기관 방문 시 사용할 정보를 입력해 주세요.</p>
+  <h2><%= pageTxt.text("share.rentalform.visit.recipient.title") %></h2>
+  <p class="sh"><%= pageTxt.text("share.rentalform.visit.recipient.desc") %></p>
 
  <div class="row">
   <div class="field">
@@ -208,8 +211,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 </div>
 
 <div class="form-sec" id="deliveryInfo" style="display:none">
-  <h2>받는 분</h2>
-  <p class="sh">회원 정보에서 가져왔습니다. 다르면 고쳐 주세요.</p>
+  <h2><%= pageTxt.text("share.rentalform.delivery.recipient.title") %></h2>
+  <p class="sh"><%= pageTxt.text("share.rentalform.delivery.recipient.desc") %></p>
 
   <div class="row">
     <div class="field">
@@ -258,8 +261,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 
     
     <div class="form-sec">
-      <h2>쓰실 분과 상황</h2>
-      <p class="sh">기관에 전달할 내용이 있다면 입력해주세요.</p>
+      <h2><%= pageTxt.text("share.rentalform.user.title") %></h2>
+      <p class="sh"><%= pageTxt.text("share.rentalform.user.desc") %></p>
       <div class="row"> <!-- user_age/user_weight는 db 컬럼에 없어서 추가해야할거 같음  -->
         <div class="field"><label>쓰실 분 연세</label><input type="number" name="user_age" min="0" max="120" placeholder="예 : 78"></div>
         <div class="field"><label>몸무게 (kg)</label><input type="number" name="user_weight" min="0" max="200" placeholder="예 : 58"></div>
@@ -297,14 +300,14 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 		    <b id="totalPrice"><%=String.format("%,d", rentFee + deposit)%>원</b>
 		</div>
       <p style="font-size:12px;color:#9ba7a4;line-height:1.7;margin:12px 0 0">
-        보증금은 물품 반환 시 돌려드립니다. 결제는 기관에서 직접 합니다.
+        <%= pageTxt.text("share.rentalform.payment.note") %>
       </p>
     </div>
   </div>
 
   <div class="foot-bar">
     <div class="fi">
-      <span class="msg">신청하시면 기관에 알림이 갑니다. 승인 전에는 취소하실 수 있습니다.</span>
+      <span class="msg"><%= pageTxt.text("share.rentalform.foot") %></span>
       <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp">취소</a>
       <button type="submit" class="btn btn-primary">신청하기</button>
     </div>
