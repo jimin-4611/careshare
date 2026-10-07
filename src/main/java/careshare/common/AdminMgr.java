@@ -1042,7 +1042,8 @@ public class AdminMgr {
 
 		AlarmMgr alarmMgr = new AlarmMgr();
 		for (int i = 0; i < alarms.size(); i++) {
-			if (alarmMgr.insertAlarm(alarms.get(i))) insertedCount++;
+		    alarmMgr.insertAlarm(alarms.get(i));
+		    insertedCount++;
 		}
 		return insertedCount;
 	}

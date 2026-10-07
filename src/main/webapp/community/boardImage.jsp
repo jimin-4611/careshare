@@ -33,7 +33,8 @@
 	}
 
 	String memberId = (String)session.getAttribute("idKey");
-	BoardBean board = bmgr.getBoard(fileBean.getTargetNo(), memberId);
+	boolean adminViewer = "ADMIN".equals(session.getAttribute("typeKey"));
+	BoardBean board = bmgr.getBoard(fileBean.getTargetNo(), memberId, adminViewer);
 
 	if (board == null) {
 	    response.sendError(HttpServletResponse.SC_NOT_FOUND);
