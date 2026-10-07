@@ -102,7 +102,7 @@
                     AlarmBean alarm = new AlarmBean();
                     alarm.setMemberId(updated.getMemberId());
                     alarm.setAlarmKind("RENTAL");
-                    alarm.setContent("물품 대여 신청이 승인되었습니다.");
+                    alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다.");
                     alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
                     new AlarmMgr().insertAlarm(alarm);
                 }
@@ -348,6 +348,7 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
+	    String cleanDate = request.getParameter("clean_date");
 	    String cleanYn = request.getParameter("clean_yn");
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
@@ -361,11 +362,11 @@
 	        return;
 	    }
 	    
-	    /* 정상 처리 시에는 소독 완료 필수 */
-	    if ("NORMAL".equals(checkResult) && !"Y".equals(cleanYn)) {
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED"
-	        );
+	    /* 새 화면은 소독일을, 기존 화면은 소독 완료 여부를 보낸다. */
+	    if ("NORMAL".equals(checkResult)
+	            && (cleanDate == null || cleanDate.trim().isEmpty())
+	            && !"Y".equals(cleanYn)) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }
 
@@ -374,7 +375,11 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+	        if (cleanDate != null && !cleanDate.trim().isEmpty()) {
+	        	rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
+	        } else {
+	        	rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+	        }
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
@@ -452,6 +457,12 @@ recvAddr = recvAddrDetail.isEmpty()
 String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
 String userPhone = request.getParameter("user_phone");
+
+/* 배송은 수령인 정보를 실제 사용자 정보에도 사용한다. */
+if ("DELIVERY".equals(getType)) {
+	userName = recvName;
+	userPhone = recvPhone;
+}
 
 
 String visitDate = request.getParameter("visit_date");

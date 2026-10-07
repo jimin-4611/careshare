@@ -512,7 +512,19 @@ public class RentalMgr {
 	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
 	 * 두 작업은 하나의 트랜잭션으로 처리
 	 */
+	/**
+	 * 기존 처리 파일 호환용 점검 처리.
+	 * 소독일 입력을 보내지 않는 기존 화면은 점검 처리일을 최근 소독일로 저장한다.
+	 */
 	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo) {
+		checkRental(rentalNo, itemNo, checkResult, checkMemo, null);
+	}
+
+	/**
+	 * 반납된 실물의 점검 결과를 처리한다.
+	 * 정상 점검일 때 cleanDate가 전달되면 그 날짜를 최근 소독일로 저장한다.
+	 */
+	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
@@ -554,15 +566,28 @@ public class RentalMgr {
 	            return;
 	        }
 
-	        /*
-	         * 점검 결과에 따라 실물 상태 변경
-	         * 점검 처리는 소독 완료된 경우에만 가능하므로 최근 소독일도 함께 갱신
-	         */
-	        sql = "update item set status = ?, last_clean_date = curdate() where item_no = ? and status = 'CHECKING'";
-	        pstmt2 = con.prepareStatement(sql);
-	        pstmt2.setString(1, itemStatus);
-	        pstmt2.setInt(2, itemNo);
-	        int itemResult = pstmt2.executeUpdate();
+	        /* 정상 점검일 때만 최근 소독일을 갱신한다. */
+	        int itemResult = 0;
+	        if ("NORMAL".equals(checkResult) && cleanDate != null && !cleanDate.trim().isEmpty()) {
+	        	sql = "update item set status = ?, last_clean_date = ? where item_no = ? and status = 'CHECKING'";
+	        	pstmt2 = con.prepareStatement(sql);
+	        	pstmt2.setString(1, itemStatus);
+	        	pstmt2.setString(2, cleanDate);
+	        	pstmt2.setInt(3, itemNo);
+	        	itemResult = pstmt2.executeUpdate();
+	        } else if ("NORMAL".equals(checkResult)) {
+	        	sql = "update item set status = ?, last_clean_date = curdate() where item_no = ? and status = 'CHECKING'";
+	        	pstmt2 = con.prepareStatement(sql);
+	        	pstmt2.setString(1, itemStatus);
+	        	pstmt2.setInt(2, itemNo);
+	        	itemResult = pstmt2.executeUpdate();
+	        } else {
+	        	sql = "update item set status = ? where item_no = ? and status = 'CHECKING'";
+	        	pstmt2 = con.prepareStatement(sql);
+	        	pstmt2.setString(1, itemStatus);
+	        	pstmt2.setInt(2, itemNo);
+	        	itemResult = pstmt2.executeUpdate();
+	        }
 
 	        if (itemResult != 1) {
 	            con.rollback();
@@ -1071,6 +1096,75 @@ public class RentalMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+
+	/** 해당 기관의 연체 대여 건 목록을 조회한다. */
+	public Vector<RentalBean> getOverdueRentalList(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+					+ "from rental r join product p on r.product_no = p.product_no "
+					+ "where p.agency_no = ? and r.status = 'OVERDUE'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				RentalBean bean = new RentalBean();
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setProductNo(rs.getInt("product_no"));
+				bean.setDueDate(rs.getString("due_date"));
+				bean.setItemName(rs.getString("item_name"));
+				vlist.add(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
+	/** 해당 기관의 반납 예정일이 내일인 대여 건 목록을 조회한다. */
+	public Vector<RentalBean> getTomorrowReturnRentalList(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+					+ "from rental r join product p on r.product_no = p.product_no "
+					+ "where p.agency_no = ? and r.status = 'RENTED' "
+					+ "and r.due_date = date_add(curdate(), interval 1 day)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				RentalBean bean = new RentalBean();
+				bean.setRentalNo(rs.getInt("rental_no"));
+				bean.setMemberId(rs.getString("member_id"));
+				bean.setProductNo(rs.getInt("product_no"));
+				bean.setDueDate(rs.getString("due_date"));
+				bean.setItemName(rs.getString("item_name"));
+				vlist.add(bean);
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
 	}
 	
 	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */

@@ -2,6 +2,8 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.temporal.ChronoUnit" %>
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
@@ -243,31 +245,34 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	function openCheck(rentalNo, itemNo) {
 	    document.getElementById("checkRentalNo").value = rentalNo;
 	    document.getElementById("checkItemNo").value = itemNo;
-
+	    toggleCleanDate();
 	    document.getElementById("checkModal").style.display = "flex";
 	}
 
 	function closeCheck() {
 	    document.getElementById("checkModal").style.display = "none";
 	    document.getElementById("checkForm").reset();
+	    toggleCleanDate();
 	}
 	
-	/* 소독 상태 체크 */
-	function validateCheck() {
+	/* 정상 점검일 때만 소독일을 입력한다. */
+	function toggleCleanDate() {
 	    const result = document.querySelector(
 	        'input[name="check_result"]:checked'
 	    );
+	    const cleanDate = document.getElementById("cleanDate");
+	    const cleanDateField = document.getElementById("cleanDateField");
 
-	    const cleanYn = document.getElementById("cleanYn");
-
-	    /* 정상 처리 시 소독 완료 필수 */
-	    if (result && result.value === "NORMAL" && !cleanYn.checked) {
-	        alert("정상 처리하려면 소독 완료를 확인해주세요.");
-	        cleanYn.focus();
-	        return false;
+	    if (result && result.value === "NORMAL") {
+	        cleanDate.disabled = false;
+	        cleanDate.required = true;
+	        cleanDateField.style.display = "";
+	    } else {
+	        cleanDate.disabled = true;
+	        cleanDate.required = false;
+	        cleanDate.value = "";
+	        cleanDateField.style.display = "none";
 	    }
-
-	    return true;
 	}
 	
 	/* 배송 정보 팝업 JS */
@@ -777,9 +782,20 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%} %>
       			</td>
       			<td>
-      				<span class="badge b-yellow">대여 중</span>
-      				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
-      					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+	      		<%
+	      			LocalDate today = LocalDate.now();
+	      			LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
+	      			long dDay = ChronoUnit.DAYS.between(today, dueDate);
+	      		%>
+	      		<% if (dDay > 7) { %>
+	      			<span class="badge b-yellow">대여 중</span>
+	      		<% } else if (dDay > 0) { %>
+	      			<span class="badge b-yellow">D-<%=dDay%></span>
+	      		<% } else { %>
+	      			<span class="badge b-yellow">오늘</span>
+	      		<% } %>
+       			<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
+       				<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
 	                    <%if ("EXCELLENT".equals(rentGrade)) { %>
 	                      <span class="badge b-mint">우선</span>
 	                    <%} %>
@@ -1064,8 +1080,7 @@ if (totalPage > 0) {
     <div class="check-box">
         <h3><%=pageTxt.text("share.rentalmanage.check.title")%></h3>
         <p class="check-desc"><%=pageTxt.text("share.rentalmanage.check.desc")%></p>
-        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" 
-        	onsubmit="return validateCheck();">
+	    <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
             <input type="hidden" name="act" value="check">
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
@@ -1073,15 +1088,15 @@ if (totalPage > 0) {
                 <%-- 대여 점검 결과 입력 영역 (10월2일21시수정) --%>
                 <label>점검 결과</label>
                 <label>
-                    <input type="radio" name="check_result" value="NORMAL" required>
+	                <input type="radio" name="check_result" value="NORMAL" onchange="toggleCleanDate()" required>
                     <span>정상</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="REPAIR">
+	                <input type="radio" name="check_result" value="REPAIR" onchange="toggleCleanDate()">
                     <span>수리 필요</span>
                 </label>
                 <label>
-                    <input type="radio" name="check_result" value="DISCARD">
+	                <input type="radio" name="check_result" value="DISCARD" onchange="toggleCleanDate()">
                     <span>폐기</span>
                 </label>
             </div>
@@ -1089,12 +1104,13 @@ if (totalPage > 0) {
                 <label for="checkMemo">점검 비고</label>
                 <textarea id="checkMemo" name="check_memo" maxlength="200" placeholder="점검 내용을 입력해주세요."></textarea>
             </div>
-            <div class="field">
-                <label>
-                    <input type="checkbox" name="clean_yn" id="cleanYn" value="Y">
-                    <span>소독 완료</span>
-                </label>
-            </div>
+	        <div class="field" id="cleanDateField" style="display:none;">
+	            <label for="cleanDate">소독일</label>
+	            <input type="date" name="clean_date" id="cleanDate"
+	                   value="<%=java.time.LocalDate.now()%>"
+	                   max="<%=java.time.LocalDate.now()%>" disabled>
+	            <div class="hint">정상 점검 시에만 소독일을 입력합니다.</div>
+	        </div>
             <div class="check-actions">
                 <button type="button" class="btn btn-ghost" onclick="closeCheck()">취소</button>
                 <button type="submit" class="btn btn-primary">점검 완료</button>
