@@ -1565,12 +1565,18 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
-					+ "from board b "
-					+ "join rental r on b.rental_no = r.rental_no "
-					+ "join product p on r.product_no = p.product_no "
-					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status not in ('HIDDEN', 'DELETED') "
-					+ "order by b.reg_date desc, b.board_no desc limit ?, ?";
+			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, "
+			        + "b.rental_no, b.satisfaction, b.status, b.reg_date, "
+			        + "(select group_concat(t.tag_name order by t.sort_no separator ',') "
+			        + " from board_tag bt join tag t on bt.tag_code = t.tag_code "
+			        + " where bt.board_no = b.board_no) as tag_names "
+			        + "from board b "
+			        + "join rental r on b.rental_no = r.rental_no "
+			        + "join product p on r.product_no = p.product_no "
+			        + "where b.category = 'REVIEW' "
+			        + "and p.agency_no = ? "
+			        + "and b.status not in ('HIDDEN', 'DELETED') "
+			        + "order by b.reg_date desc, b.board_no desc limit ?, ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			pstmt.setInt(2, start);
@@ -1589,6 +1595,7 @@ public class BoardMgr {
 				bean.setSatisfaction(rs.getInt("satisfaction"));
 				bean.setStatus(rs.getString("status"));
 				bean.setRegDate(rs.getString("reg_date"));
+				bean.setTagNames(rs.getString("tag_names"));
 
 				vlist.addElement(bean);
 			}
