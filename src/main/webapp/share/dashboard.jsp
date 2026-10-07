@@ -6,6 +6,8 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.temporal.ChronoUnit" %>
 <%
 /* 화면 14 · 기관 대시보드   담당 : 쉐어 ②
    기능 : AGN-03, AGN-04 / 테이블 : agency, product, item, rental, return_alert
@@ -217,11 +219,20 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 					for (RentalBean rbean : rlist) {
 			%>
 			<div class="r">
-				<%if ("OVERDUE".equals(rbean.getStatus())) {%>
-					<span class="badge b-danger">연체</span>
-				<%} else {%>
-					<span class="badge b-yellow">반납 예정</span>
-				<%}%>
+				<%
+					    LocalDate today = LocalDate.now();
+					    LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
+					    long dDay = ChronoUnit.DAYS.between(today, dueDate);
+				%>
+				<% if ("OVERDUE".equals(rbean.getStatus())) { %>
+				    <span class="badge b-danger">연체</span>
+				<% } else if (dDay > 7) { %>
+				    <span class="badge b-yellow">반납 예정</span>
+				<% } else if (dDay > 0) { %>
+				    <span class="badge b-yellow">D-<%=dDay%></span>
+				<% } else { %>
+				    <span class="badge b-yellow">오늘</span>
+				<% } %>
 				<span class="t"> 
 					<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
 					<small> <%=rbean.getUserPhone()%> · 반납일 <%=rbean.getDueDate()%></small>

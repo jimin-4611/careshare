@@ -2,6 +2,8 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.temporal.ChronoUnit" %>
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
@@ -745,7 +747,18 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%} %>
       			</td>
       			<td>
-      				<span class="badge b-yellow">대여 중</span>
+      				<% 
+      					LocalDate today = LocalDate.now();
+      					LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
+      					long dDay = ChronoUnit.DAYS.between(today, dueDate);
+      				%>
+      				<%if (dDay > 7){ %>
+      					<span class="badge b-yellow">대여 중</span>
+      				<%}else if (dDay > 0){ %>
+      					<span class="badge b-yellow">D-<%=dDay%></span>
+      				<%}else{ %>
+      					<span class="badge b-yellow">오늘</span>
+      				<%} %>
       				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
       					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
       				<%} %>
