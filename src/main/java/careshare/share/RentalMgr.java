@@ -466,7 +466,7 @@ public class RentalMgr {
 	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
 	 * 두 작업은 하나의 트랜잭션으로 처리
 	 */
-	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo) {
+	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
@@ -510,13 +510,36 @@ public class RentalMgr {
 
 	        /*
 	         * 점검 결과에 따라 실물 상태 변경
-	         * 점검 처리는 소독 완료된 경우에만 가능하므로 최근 소독일도 함께 갱신
+	         * - 정상: 대여 가능 상태로 변경하고 소독일 갱신
+	         * - 수리/폐기: 상태만 변경하고 기존 소독일 유지
 	         */
-	        sql = "update item set status = ?, last_clean_date = curdate() where item_no = ? and status = 'CHECKING'";
-	        pstmt2 = con.prepareStatement(sql);
-	        pstmt2.setString(1, itemStatus);
-	        pstmt2.setInt(2, itemNo);
-	        int itemResult = pstmt2.executeUpdate();
+	        int itemResult = 0;
+
+	        if ("NORMAL".equals(checkResult)) {
+
+	            /* 정상인 경우 소독일도 함께 갱신 */
+	            sql = "update item set status = ?, last_clean_date = ? "
+	                + "where item_no = ? and status = 'CHECKING'";
+
+	            pstmt2 = con.prepareStatement(sql);
+	            pstmt2.setString(1, itemStatus);
+	            pstmt2.setString(2, cleanDate);
+	            pstmt2.setInt(3, itemNo);
+
+	            itemResult = pstmt2.executeUpdate();
+
+	        } else {
+
+	            /* 수리 또는 폐기인 경우 기존 소독일은 변경하지 않음 */
+	            sql = "update item set status = ? "
+	                + "where item_no = ? and status = 'CHECKING'";
+
+	            pstmt2 = con.prepareStatement(sql);
+	            pstmt2.setString(1, itemStatus);
+	            pstmt2.setInt(2, itemNo);
+
+	            itemResult = pstmt2.executeUpdate();
+	        }
 
 	        if (itemResult != 1) {
 	            con.rollback();
