@@ -72,6 +72,8 @@ rmgr.updateOverdueRental(agencyNo);
 /* 연체 회원 신뢰등급 재산정 */
 Vector<String> overdueMembers = rmgr.getOverdueMemberList(agencyNo);
 
+/* (참고) 별도의 자동 배치/스케줄러 방식은 사용하지 않음. 
+	대여 관리 페이지 접근 시점에 알림 처리를 수행하도록 구현*/
 /* 연체 대여 건 알림 생성 */
 AlarmMgr alarmMgr = new AlarmMgr();
 
