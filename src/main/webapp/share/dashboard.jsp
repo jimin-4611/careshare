@@ -10,7 +10,7 @@
 /* 화면 14 · 기관 대시보드   담당 : 쉐어 ②
    기능 : AGN-03, AGN-04 / 테이블 : agency, product, item, rental, return_alert
    ── 기관이 로그인하면 처음 보는 화면. 오늘 할 일이 맨 위에 온다. */
-request.setAttribute("menu",  "share");
+request.setAttribute("menu",  "dashboard"); // 기관 대시보드 메뉴 활성화
 request.setAttribute("title", "기관 대시보드");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) {
 	response.sendRedirect(request.getContextPath() + "/index.jsp");
