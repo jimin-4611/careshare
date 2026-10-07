@@ -24,6 +24,8 @@ try { productNo = Integer.parseInt(request.getParameter("product_no")); } catch 
  ProductBean product = itemMgr.getProduct(productNo);
 
  int rentFee = product != null ? product.getRentFee() : 0;
+ int maxDays = product != null ? product.getMaxDays() : 0;
+ int defaultPeriod = (maxDays > 0 && maxDays < 30) ? 0 : 30;
  int deposit = 50000;
  
  AgencyBean agency = null;
@@ -53,6 +55,56 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
      able = itemCount[1];
    }
 
+  Map<String, String> savedRentalFormData = new HashMap<String, String>();
+  Object savedRentalFormDataObject = session.getAttribute("rentalFormData");
+  if (savedRentalFormDataObject instanceof Map) {
+      Map<?, ?> savedRentalMap = (Map<?, ?>) savedRentalFormDataObject;
+      for (Map.Entry<?, ?> rentalEntry : savedRentalMap.entrySet()) {
+          if (rentalEntry.getKey() instanceof String && rentalEntry.getValue() instanceof String) {
+              savedRentalFormData.put((String) rentalEntry.getKey(), (String) rentalEntry.getValue());
+          }
+      }
+  }
+
+  String sessionRentalError = null;
+  Object sessionRentalErrorObject = session.getAttribute("rentalError");
+  if (sessionRentalErrorObject instanceof String) {
+      sessionRentalError = (String) sessionRentalErrorObject;
+  }
+
+  /* 읽은 뒤에만 임시 session 값을 제거한다. */
+  session.removeAttribute("rentalFormData");
+  session.removeAttribute("rentalError");
+
+  Map<String, String> escapedRentalFormData = new HashMap<String, String>();
+  String[] rentalFieldNames = {
+      "product_no", "period", "start_date", "due_date", "get_type",
+      "visit_date", "visit_time", "user_name", "user_relation", "user_phone",
+      "recv_name", "recv_phone", "recv_addr", "recv_addr2",
+      "user_age", "user_weight", "request_memo", "grade_agree_yn"
+  };
+  for (String rentalFieldName : rentalFieldNames) {
+      String rentalFieldValue = savedRentalFormData.get(rentalFieldName);
+      if (rentalFieldValue == null) {
+          rentalFieldValue = "";
+      }
+      escapedRentalFormData.put(rentalFieldName,
+          rentalFieldValue.replace("&", "&amp;").replace("<", "&lt;")
+              .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;"));
+  }
+
+  String restoredGetType = "DELIVERY".equals(savedRentalFormData.get("get_type"))
+      ? "DELIVERY" : "VISIT";
+  int selectedPeriod = defaultPeriod;
+  String restoredPeriod = savedRentalFormData.get("period");
+  if ("30".equals(restoredPeriod) && !(maxDays > 0 && 30 > maxDays)) {
+      selectedPeriod = 30;
+  } else if ("90".equals(restoredPeriod) && !(maxDays > 0 && 90 > maxDays)) {
+      selectedPeriod = 90;
+  } else if ("180".equals(restoredPeriod) && !(maxDays > 0 && 180 > maxDays)) {
+      selectedPeriod = 180;
+  }
+
   String rentalError = request.getParameter("error");
   String rentalErrorMessage = null;
   if ("visit".equals(rentalError)) {
@@ -72,6 +124,12 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
   } else if ("caution".equals(rentalError)) {
       rentalErrorMessage = "주의 등급은 동시에 1건만 대여 신청할 수 있습니다.";
   }
+  if (sessionRentalError != null && !sessionRentalError.trim().equals("")) {
+      rentalErrorMessage = sessionRentalError;
+  }
+  String rentalErrorMessageHtml = rentalErrorMessage == null ? null
+      : rentalErrorMessage.replace("&", "&amp;").replace("<", "&lt;")
+          .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
 
    /* 화면 안내 문구는 DB(site_text)에서 읽는다.
       버튼·입력값·계산 금액·처리 결과 메시지는 화면 동작이라 코드에 남긴다. */
@@ -116,8 +174,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <input type="hidden" name="product_no" value="<%=productNo%>">
 
   <div class="fcol">
-    <% if (rentalErrorMessage != null) { %>
-      <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)"><%=rentalErrorMessage%></div>
+    <% if (rentalErrorMessageHtml != null) { %>
+      <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)"><%=rentalErrorMessageHtml%></div>
     <% } %>
 
     <div class="warn">
@@ -127,18 +185,21 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
     <div class="form-sec">
       <h2><%= pageTxt.text("share.rentalform.period.title") %><span class="req">*</span></h2>
       <p class="sh"><%= pageTxt.text("share.rentalform.period.desc") %></p>
+      <% if (product != null) { %>
+        <div class="notice-line">이 제품은 최대 <%=maxDays%>일까지 대여할 수 있어요.</div>
+      <% } %>
       <div class="field">
         <div class="seg">
-          <label><input type="radio" name="period" value="30" checked><span>1개월</span></label>
-          <label><input type="radio" name="period" value="90"><span>3개월</span></label>
-          <label><input type="radio" name="period" value="180"><span>6개월</span></label>
+          <label><input type="radio" name="period" value="30"<%= (maxDays > 0 && 30 > maxDays) ? " disabled" : "" %><%= selectedPeriod == 30 ? " checked" : "" %>><span>1개월</span></label>
+          <label><input type="radio" name="period" value="90"<%= (maxDays > 0 && 90 > maxDays) ? " disabled" : "" %><%= selectedPeriod == 90 ? " checked" : "" %>><span>3개월</span></label>
+          <label><input type="radio" name="period" value="180"<%= (maxDays > 0 && 180 > maxDays) ? " disabled" : "" %><%= selectedPeriod == 180 ? " checked" : "" %>><span>6개월</span></label>
         </div>
       </div>
       <div class="row" style="margin-top:14px">
         <div class="field"><label>대여 예정일<span class="req">*</span></label>
-          <input type="date" name="start_date"></div>
+          <input type="date" name="start_date" value="<%=escapedRentalFormData.get("start_date")%>"></div>
         <div class="field"><label>반납 예정일</label>
-          <input type="date" name="due_date" readonly style="background:#f6f9f8"></div>
+          <input type="date" name="due_date" value="<%=escapedRentalFormData.get("due_date")%>" readonly style="background:#f6f9f8"></div>
       </div>
     </div>
 
@@ -146,37 +207,38 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       <h2><%= pageTxt.text("share.rentalform.receive.title") %><span class="req">*</span></h2>
       <div class="field">
         <div class="seg">
-          <label><input type="radio" name="get_type" value="VISIT" checked><span>기관 방문</span></label>
-          <label><input type="radio" name="get_type" value="DELIVERY"><span>배송 (실비)</span></label>
+          <label><input type="radio" name="get_type" value="VISIT"<%= "VISIT".equals(restoredGetType) ? " checked" : "" %>><span>기관 방문</span></label>
+          <label><input type="radio" name="get_type" value="DELIVERY"<%= "DELIVERY".equals(restoredGetType) ? " checked" : "" %>><span>배송 (실비)</span></label>
         </div>
       </div>
     </div>
 
-  <div class="form-sec" id="visitInfo">
+  <div class="form-sec" id="visitInfo"<%= "DELIVERY".equals(restoredGetType) ? " style=\"display:none\"" : "" %>>
   <h2><%= pageTxt.text("share.rentalform.visit.recipient.title") %></h2>
   <p class="sh"><%= pageTxt.text("share.rentalform.visit.recipient.desc") %></p>
+  <div class="notice-line">기관 방문으로 받는 경우 대여 예정일로부터 일주일 내로 기관에 방문해주시기 바랍니다.</div>
 
  <div class="row">
   <div class="field">
     <label>이름<span class="req">*</span></label>
-    <input type="text" name="user_name">
+    <input type="text" name="user_name" value="<%=escapedRentalFormData.get("user_name")%>">
   </div>
 
   <div class="field">
     <label>연락처<span class="req">*</span></label>
-    <input type="text" name="user_phone">
+    <input type="text" name="user_phone" value="<%=escapedRentalFormData.get("user_phone")%>">
   </div>
 </div>
 
 <div class="field" style="margin-top:14px">
   <label>신청자와의 관계<span class="req">*</span></label>
   <select name="user_relation">
-    <option value="">선택해 주세요</option>
-    <option value="SELF">본인</option>
-    <option value="PARENT">부모</option>
-    <option value="CHILD">자녀</option>
-    <option value="SPOUSE">배우자</option>
-    <option value="ETC">기타</option>
+    <option value=""<%= "".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>선택해 주세요</option>
+    <option value="SELF"<%= "SELF".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>본인</option>
+    <option value="PARENT"<%= "PARENT".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>부모</option>
+    <option value="CHILD"<%= "CHILD".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>자녀</option>
+    <option value="SPOUSE"<%= "SPOUSE".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>배우자</option>
+    <option value="ETC"<%= "ETC".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>기타</option>
   </select>
 </div>
 
@@ -200,29 +262,29 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="row" style="margin-top:14px">
     <div class="field">
       <label>방문 날짜<span class="req">*</span></label>
-      <input type="date" name="visit_date">
+      <input type="date" name="visit_date" value="<%=escapedRentalFormData.get("visit_date")%>">
     </div>
 
     <div class="field">
       <label>방문 시간<span class="req">*</span></label>
-      <input type="time" name="visit_time">
+      <input type="time" name="visit_time" value="<%=escapedRentalFormData.get("visit_time")%>">
     </div>
   </div>
 </div>
 
-<div class="form-sec" id="deliveryInfo" style="display:none">
+<div class="form-sec" id="deliveryInfo"<%= "DELIVERY".equals(restoredGetType) ? "" : " style=\"display:none\"" %>>
   <h2><%= pageTxt.text("share.rentalform.delivery.recipient.title") %></h2>
   <p class="sh"><%= pageTxt.text("share.rentalform.delivery.recipient.desc") %></p>
 
   <div class="row">
     <div class="field">
       <label>이름<span class="req">*</span></label>
-      <input type="text" name="recv_name">
+      <input type="text" name="recv_name" value="<%=escapedRentalFormData.get("recv_name")%>">
     </div>
 
     <div class="field">
       <label>연락처<span class="req">*</span></label>
-      <input type="text" name="recv_phone">
+      <input type="text" name="recv_phone" value="<%=escapedRentalFormData.get("recv_phone")%>">
     </div>
   </div>
 
@@ -247,12 +309,14 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
     <input type="text"
            name="recv_addr"
            id="recv_addr"
+           value="<%=escapedRentalFormData.get("recv_addr")%>"
            placeholder="주소"
            readonly>
 
     <input type="text"
            name="recv_addr2"
            id="recv_addr2"
+           value="<%=escapedRentalFormData.get("recv_addr2")%>"
            placeholder="상세 주소를 입력해 주세요"
            style="margin-top:8px;">
 </div>
@@ -264,15 +328,15 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       <h2><%= pageTxt.text("share.rentalform.user.title") %></h2>
       <p class="sh"><%= pageTxt.text("share.rentalform.user.desc") %></p>
       <div class="row"> <!-- user_age/user_weight는 db 컬럼에 없어서 추가해야할거 같음  -->
-        <div class="field"><label>쓰실 분 연세</label><input type="number" name="user_age" min="0" max="120" placeholder="예 : 78"></div>
-        <div class="field"><label>몸무게 (kg)</label><input type="number" name="user_weight" min="0" max="200" placeholder="예 : 58"></div>
+        <div class="field"><label>쓰실 분 연세</label><input type="number" name="user_age" value="<%=escapedRentalFormData.get("user_age")%>" min="0" max="120" placeholder="예 : 78"></div>
+        <div class="field"><label>몸무게 (kg)</label><input type="number" name="user_weight" value="<%=escapedRentalFormData.get("user_weight")%>" min="0" max="200" placeholder="예 : 58"></div>
       </div>
       <div class="field" style="margin-top:14px">
         <label>요청 사항</label>
-        <textarea name="request_memo" rows="4" placeholder="예 : 3층인데 엘리베이터가 없습니다. 설치가 가능할까요?"></textarea>
+        <textarea name="request_memo" rows="4" placeholder="예 : 3층인데 엘리베이터가 없습니다. 설치가 가능할까요?"><%=escapedRentalFormData.get("request_memo")%></textarea>
      	<div class="field" style="margin-top:14px">
 		  <label>
-		    <input type="checkbox" name="grade_agree_yn" value="Y">
+		    <input type="checkbox" name="grade_agree_yn" value="Y"<%= "Y".equals(savedRentalFormData.get("grade_agree_yn")) ? " checked" : "" %>>
 		    장기요양등급 정보를 기관에 전달하는 데 동의합니다.
 		  </label>
 		</div>
@@ -320,19 +384,62 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
    실제 저장값은 서버에서 다시 계산한다(화면 값을 믿지 않는다). */
 function calcEnd(){ 
 	  var s = document.querySelector('[name=start_date]').value;
-	  var days = +document.querySelector('[name=period]:checked').value;
+	  var selectedPeriod = document.querySelector('[name=period]:checked');
 
-	  if (!s) return;
+	  if (!s || !selectedPeriod) {
+	    document.querySelector('[name=due_date]').value = '';
+	    return;
+	  }
+	  var days = +selectedPeriod.value;
 
-	  var d = new Date(s);
+	  var dateParts = s.split('-').map(Number);
+	  var d = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
 	  d.setDate(d.getDate() + days);
 
 	  document.querySelector('[name=due_date]').value =
-	    d.toISOString().slice(0, 10);
+	    formatDate(d);
+	}
+
+	function formatDate(date) {
+	  var month = String(date.getMonth() + 1).padStart(2, '0');
+	  var day = String(date.getDate()).padStart(2, '0');
+	  return date.getFullYear() + '-' + month + '-' + day;
+	}
+
+	function updateVisitDateRange() {
+	  var startDate = document.querySelector('[name=start_date]');
+	  var visitDate = document.querySelector('[name=visit_date]');
+	  var startValue = startDate.value;
+
+	  if (!startValue) {
+	    visitDate.removeAttribute('min');
+	    visitDate.removeAttribute('max');
+	    visitDate.value = '';
+	    return;
+	  }
+
+	  var dateParts = startValue.split('-').map(Number);
+	  var minDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]);
+	  var maxDate = new Date(dateParts[0], dateParts[1] - 1, dateParts[2] + 6);
+	  var minValue = formatDate(minDate);
+	  var maxValue = formatDate(maxDate);
+
+	  visitDate.min = minValue;
+	  visitDate.max = maxValue;
+
+	  if (visitDate.value && (visitDate.value < minValue || visitDate.value > maxValue)) {
+	    visitDate.value = '';
+	  }
 	}
 	
 	
-document.querySelector('[name=start_date]').addEventListener('change', calcEnd);
+document.querySelector('[name=start_date]').addEventListener('change', function(){
+    calcEnd();
+    var selectedType = document.querySelector('[name=get_type]:checked');
+    if (selectedType && selectedType.value == 'VISIT') {
+        updateVisitDateRange();
+    }
+});
 
 document.querySelectorAll('[name=period]').forEach(function(r){
     r.addEventListener('change', function(){
@@ -342,6 +449,7 @@ document.querySelectorAll('[name=period]').forEach(function(r){
 });
 
 calcPrice();
+calcEnd();
 
 document.querySelectorAll('[name=get_type]').forEach(function(r){
 	  r.addEventListener('change', changeGetType);
@@ -364,6 +472,7 @@ changeGetType();
 		  if (type == 'VISIT') {
 		    visitInfo.style.display = 'block';
 		    deliveryInfo.style.display = 'none';
+		    updateVisitDateRange();
 
 		    visitDate.required = true;
 		    visitTime.required = true;
@@ -398,9 +507,10 @@ changeGetType();
 
 	// 개월 수마다 대여 비용 변하는 함수 (10월 2일 추가)
 	function calcPrice() {
-	    var days = parseInt(
-	        document.querySelector('[name=period]:checked').value
-	    );
+	    var selectedPeriod = document.querySelector('[name=period]:checked');
+	    if (!selectedPeriod) return;
+
+	    var days = parseInt(selectedPeriod.value, 10);
 
 	    var month = days / 30;
 

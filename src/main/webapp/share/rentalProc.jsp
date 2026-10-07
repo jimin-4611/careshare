@@ -2,6 +2,28 @@
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
 <%@ page import="java.time.LocalDate" %>
+<%!
+private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
+        jakarta.servlet.http.HttpServletRequest request, String message) {
+    java.util.Map<String, String> formData = new java.util.LinkedHashMap<String, String>();
+    String[] fieldNames = {
+        "product_no", "period", "start_date", "due_date", "get_type",
+        "visit_date", "visit_time", "user_name", "user_relation", "user_phone",
+        "recv_name", "recv_phone", "recv_addr", "recv_addr2",
+        "user_age", "user_weight", "request_memo", "grade_agree_yn"
+    };
+
+    for (String fieldName : fieldNames) {
+        String fieldValue = request.getParameter(fieldName);
+        if (fieldValue != null) {
+            formData.put(fieldName, fieldValue);
+        }
+    }
+
+    session.setAttribute("rentalFormData", formData);
+    session.setAttribute("rentalError", message);
+}
+%>
 <%
 
 //(10월 2일 수정, 235~238줄 삭제)
@@ -102,7 +124,9 @@
                     AlarmBean alarm = new AlarmBean();
                     alarm.setMemberId(updated.getMemberId());
                     alarm.setAlarmKind("RENTAL");
+                    
                     alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다."); // 물품 이름으로 나오게 변경
+
                     alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
                     new AlarmMgr().insertAlarm(alarm);
                 }
@@ -349,6 +373,7 @@
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
 	    String cleanDate = request.getParameter("clean_date");
+	    String cleanYn = request.getParameter("clean_yn");
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -412,17 +437,31 @@ if (!"USER".equals(session.getAttribute("typeKey"))
 	return;
 }
 
+/* 새 신청 시 이전 실패 건의 임시값과 오류 메시지를 먼저 비운다. */
+session.removeAttribute("rentalFormData");
+session.removeAttribute("rentalError");
+
 
 /* 2. 기본 파라미터 받기 */
 int productNo = 0;
 int periodDays = 0;
+String productNoParam = request.getParameter("product_no");
+String periodParam = request.getParameter("period");
 
 try {
-	productNo = Integer.parseInt(request.getParameter("product_no"));
-	periodDays = Integer.parseInt(request.getParameter("period"));
-} catch (Exception e) {
-	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
-	return;
+	if (productNoParam != null && !productNoParam.trim().equals("")) {
+		productNo = Integer.parseInt(productNoParam.trim());
+	}
+} catch (NumberFormatException e) {
+	productNo = 0;
+}
+
+try {
+	if (periodParam != null && !periodParam.trim().equals("")) {
+		periodDays = Integer.parseInt(periodParam.trim());
+	}
+} catch (NumberFormatException e) {
+	periodDays = 0;
 }
 
 String startDate = request.getParameter("start_date");
@@ -457,6 +496,7 @@ if ("DELIVERY".equals(getType)) {
 	userPhone = recvPhone;
 }
 
+
 String visitDate = request.getParameter("visit_date");
 String visitTime = request.getParameter("visit_time");
 
@@ -476,6 +516,7 @@ try {
 		userAge = Integer.parseInt(userAgeStr.trim());
 
 		if (userAge < 0 || userAge > 120) {
+			rememberRentalFailure(session, request, "쓰실 분 연세를 올바르게 입력해주세요.");
 			response.sendRedirect(request.getContextPath()
 					+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
 			return;
@@ -486,25 +527,41 @@ try {
 		userWeight = Integer.parseInt(userWeightStr.trim());
 
 		if (userWeight < 0 || userWeight > 200) {
+			rememberRentalFailure(session, request, "몸무게를 올바르게 입력해주세요.");
 			response.sendRedirect(request.getContextPath()
 					+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
 			return;
 		}
 	}
 } catch (NumberFormatException e) {
+	rememberRentalFailure(session, request, "연세 또는 몸무게를 올바르게 입력해주세요.");
 	response.sendRedirect(request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input");
 	return;
 }
 
 /* 3. 기본값 검증 */
-if (productNo <= 0 ||
-	startDate == null || startDate.equals("") ||
-	periodDays <= 0) {
+if (productNo <= 0) {
+	rememberRentalFailure(session, request, "상품 정보를 확인해주세요.");
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
+if (startDate == null || startDate.trim().equals("")) {
+	rememberRentalFailure(session, request, "대여 예정일을 선택해주세요.");
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
+	);
+	return;
+}
+
+if (periodDays <= 0) {
+	rememberRentalFailure(session, request, "대여 기간을 선택해주세요.");
 
 	response.sendRedirect(
 		request.getContextPath()
-		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
+		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=period"
 	);
 	return;
 }
@@ -518,6 +575,7 @@ LocalDate due = null;
 try {
 	start = LocalDate.parse(startDate);
 	if (start.isBefore(LocalDate.now())) {
+		rememberRentalFailure(session, request, "대여 예정일은 오늘 이후로 선택해주세요.");
 		response.sendRedirect(
 			request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
@@ -526,6 +584,7 @@ try {
 	}
 	due = start.plusDays(periodDays);
 } catch (Exception e) {
+	rememberRentalFailure(session, request, "대여 예정일을 올바르게 선택해주세요.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
@@ -539,12 +598,44 @@ String visitDatetime = null;
 
 if ("VISIT".equals(getType)) {
 
-	if (userName == null || userName.trim().equals("") ||
-		userPhone == null || userPhone.trim().equals("") ||
-		userRelation == null || userRelation.equals("") || /*10월 2일 1줄 추가   */
-		visitDate == null || visitDate.equals("") ||
-		visitTime == null || visitTime.equals("")) {
+	if (userName == null || userName.trim().equals("")) {
+		rememberRentalFailure(session, request, "이름을 입력해주세요.");
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
+		);
+		return;
+	}
 
+	if (userPhone == null || userPhone.trim().equals("")) {
+		rememberRentalFailure(session, request, "연락처를 입력해주세요.");
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
+		);
+		return;
+	}
+
+	if (userRelation == null || userRelation.trim().equals("")) {
+		rememberRentalFailure(session, request, "신청자와의 관계를 선택해주세요.");
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
+		);
+		return;
+	}
+
+	if (visitDate == null || visitDate.trim().equals("")) {
+		rememberRentalFailure(session, request, "기관 방문일을 선택해주세요.");
+		response.sendRedirect(
+			request.getContextPath()
+			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
+		);
+		return;
+	}
+
+	if (visitTime == null || visitTime.trim().equals("")) {
+		rememberRentalFailure(session, request, "기관 방문 시간을 선택해주세요.");
 		response.sendRedirect(
 			request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
@@ -554,14 +645,19 @@ if ("VISIT".equals(getType)) {
 
 	try {
 		LocalDate visit = LocalDate.parse(visitDate);
-		if (visit.isBefore(LocalDate.now())) {
+		LocalDate maxVisitDate = start.plusDays(6);
+		if (visit.isBefore(start) || visit.isAfter(maxVisitDate)) {
+			rememberRentalFailure(session, request,
+					"기관 방문일은 대여 예정일로부터 7일 이내로 선택해주세요.");
 			response.sendRedirect(
 				request.getContextPath()
-				+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
+				+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
 			);
 			return;
 		}
-		if (visit.isBefore(start)) {
+
+		if (visit.isBefore(LocalDate.now())) {
+			rememberRentalFailure(session, request, "기관 방문일은 오늘 이후로 선택해주세요.");
 			response.sendRedirect(
 				request.getContextPath()
 				+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
@@ -569,6 +665,7 @@ if ("VISIT".equals(getType)) {
 			return;
 		}
 	} catch (Exception e) {
+		rememberRentalFailure(session, request, "기관 방문일을 올바르게 선택해주세요.");
 		response.sendRedirect(
 			request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=date"
@@ -581,9 +678,26 @@ if ("VISIT".equals(getType)) {
 	/* 10월 2일 수정 272부터 292까지 통째로 복사하면 될듯 */
 } else if ("DELIVERY".equals(getType)) {
 
-    if (recvName == null || recvName.trim().equals("") ||
-        recvPhone == null || recvPhone.trim().equals("") ||
-        recvAddr == null || recvAddr.trim().equals("")) {
+    if (recvName == null || recvName.trim().equals("")) {
+        rememberRentalFailure(session, request, "배송 받는 분 이름을 입력해주세요.");
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/rentalForm.jsp?product_no=" + productNo + "&error=delivery"
+        );
+        return;
+    }
+
+    if (recvPhone == null || recvPhone.trim().equals("")) {
+        rememberRentalFailure(session, request, "배송 받는 분 연락처를 입력해주세요.");
+        response.sendRedirect(
+            request.getContextPath()
+            + "/share/rentalForm.jsp?product_no=" + productNo + "&error=delivery"
+        );
+        return;
+    }
+
+    if (recvAddr == null || recvAddr.trim().equals("")) {
+        rememberRentalFailure(session, request, "배송 주소를 입력해주세요.");
 
         response.sendRedirect(
             request.getContextPath()
@@ -600,6 +714,7 @@ ItemMgr itemMgr = new ItemMgr();
 ProductBean product = itemMgr.getProduct(productNo);
 
 if (product == null) {
+	rememberRentalFailure(session, request, "상품 정보를 확인해주세요.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
@@ -611,6 +726,7 @@ AgencyMgr agencyMgr = new AgencyMgr();
 AgencyBean agency = agencyMgr.getAgency(product.getAgencyNo());
 
 if (agency == null || !"APPROVED".equals(agency.getApproveStatus())) {
+	rememberRentalFailure(session, request, "승인된 기관의 상품만 신청할 수 있습니다.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
@@ -621,6 +737,8 @@ if (agency == null || !"APPROVED".equals(agency.getApproveStatus())) {
 
 /* 7. 최대 대여 기간 확인 */
 if (product.getMaxDays() > 0 && periodDays > product.getMaxDays()) {
+	rememberRentalFailure(session, request,
+			"이 제품은 최대 " + product.getMaxDays() + "일까지 대여할 수 있습니다.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=period"
@@ -633,6 +751,7 @@ if (product.getMaxDays() > 0 && periodDays > product.getMaxDays()) {
 int[] itemCount = itemMgr.getItemCount(productNo);
 
 if (itemCount[1] <= 0) {
+	rememberRentalFailure(session, request, "현재 대여 가능한 물품이 없습니다.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=stock"
@@ -647,6 +766,7 @@ MemberMgr memberMgr = new MemberMgr();
 MemberBean member = memberMgr.getMember(memberId);
 
 if (member == null) {
+	rememberRentalFailure(session, request, "회원 정보를 확인해주세요.");
 	response.sendRedirect(request.getContextPath() + "/member/login.jsp");
 	return;
 }
@@ -656,6 +776,7 @@ String rentGrade = member.getRentGrade();
 RentalMgr mgr = new RentalMgr();
 
 if ("LIMITED".equals(rentGrade)) {
+	rememberRentalFailure(session, request, "현재 신뢰 등급에서는 신규 대여 신청이 제한됩니다.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo
@@ -668,6 +789,7 @@ if ("CAUTION".equals(rentGrade)) {
 	int activeCount = mgr.countActiveRental(memberId);
 
 	if (activeCount >= 1) {
+		rememberRentalFailure(session, request, "주의 등급은 동시에 1건만 대여 신청할 수 있습니다.");
 		response.sendRedirect(
 			request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo
@@ -719,6 +841,7 @@ if ("VISIT".equals(getType)) {
 mgr.insertRental(bean);
 
 if (bean.getRentalNo() <= 0) {
+	rememberRentalFailure(session, request, "대여 신청을 저장하지 못했습니다. 입력값을 확인해주세요.");
 	response.sendRedirect(
 		request.getContextPath()
 		+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=input"
@@ -739,6 +862,8 @@ if (agency != null && agency.getMemberId() != null
 
 
 /* 12. 처리 후 화면 이동 */
+session.removeAttribute("rentalFormData");
+session.removeAttribute("rentalError");
 response.sendRedirect(
 	request.getContextPath() + "/share/search.jsp?rental=ok"
 );

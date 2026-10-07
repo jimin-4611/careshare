@@ -512,6 +512,7 @@ public class RentalMgr {
 	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
 	 * 두 작업은 하나의 트랜잭션으로 처리
 	 */
+
 	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
@@ -553,7 +554,7 @@ public class RentalMgr {
 	            con.rollback();
 	            return;
 	        }
-
+	        
 	        /*
 	         * 점검 결과에 따라 실물 상태 변경
 	         * - 정상: 대여 가능 상태로 변경하고 소독일 갱신
@@ -585,6 +586,7 @@ public class RentalMgr {
 	            pstmt2.setInt(2, itemNo);
 
 	            itemResult = pstmt2.executeUpdate();
+
 	        }
 
 	        if (itemResult != 1) {
