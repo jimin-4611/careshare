@@ -3,12 +3,14 @@
      inc/bottom.jsp 에 있던 것을 떼어 냈다 (10월 7일). bottom.jsp 를 쓰지 않는 작은 창(주소 찾기)에서도
      관리자가 문구를 고칠 수 있게 하기 위해서다. 이 조각보다 앞에 toast.jspf 가 붙어 있어야 한다.
      ════════════════════════════════════════════════════════════════ --%>
-<% if ("ADMIN".equals(session.getAttribute("typeKey"))) { %>
+<% if ("ADMIN".equals(session.getAttribute("typeKey")) || careshare.common.PageText.preview()) { %>
 <%-- ── 관리자 문구 고치기 (10월 6일 추가, 같은 날 다시 만듦) ─────────────────────
      강사님 지시 : 화면의 안내 문구는 DB(site_text)에 두고, 관리자가 화면에서 직접 고친다.
      PageText 가 관리자에게만 문구를 class="st-edit" 칸으로 감싸 보낸다.
-     평소에는 화면이 일반 회원과 똑같다. 오른쪽 아래 "문구 고치기" 를 켜면
-     고칠 수 있는 문구에 점선이 생기고, 문구를 누르면 그 자리에 고치는 창이 뜬다.
+     평소에는 화면이 일반 회원과 똑같다. 관리자 화면의 "문구 수정" 탭(WEB-INF/jspf/adminSiteText.jspf)이
+     이 화면을 띄우고 body 에 st-on 을 붙이면 고칠 수 있는 문구에 점선이 생기고,
+     문구를 누르면 그 자리에 고치는 창이 뜬다.
+     ※ 10월 7일 : 화면마다 오른쪽 아래에 있던 "문구 고치기" 버튼은 없앴다. 문구는 문구 수정 탭 한 곳에서 고친다.
      저장은 admin/siteTextProc.jsp 가 하고, 화면의 문구는 다시 열지 않고 바로 바뀐다.
      ★ 모양(style)을 careshare.css 가 아니라 여기에 둔다. 관리자에게만 필요한 모양이고,
        브라우저가 예전 careshare.css 를 기억하고 있으면 모양이 통째로 빠지기 때문이다. --%>
@@ -27,12 +29,6 @@ body.st-on ol.st-edit.st-cur{outline:2px solid #48b9a7;background:rgba(72,185,16
 body.st-on .st-none{color:#a9b5b2;font-style:italic;font-weight:400}
 body.st-on st-text.st-none{display:inline-block}
 body.st-on li.st-none{display:list-item}
-.st-toggle{position:fixed;right:28px;bottom:28px;z-index:60;height:46px;padding:0 20px;border:0;border-radius:23px;
-  background:#243331;color:#fff;font:inherit;font-size:14px;font-weight:700;letter-spacing:-.02em;cursor:pointer;
-  display:flex;align-items:center;gap:8px;box-shadow:0 10px 26px rgba(36,51,49,.28);transition:background .15s,transform .15s}
-.st-toggle:hover{transform:translateY(-2px)}
-.st-toggle .ic{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:12px}
-body.st-on .st-toggle{background:#48b9a7;box-shadow:0 10px 26px rgba(72,185,167,.35)}
 .st-pop{position:absolute;z-index:70;width:460px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #e7eeec;
   border-radius:16px;box-shadow:0 18px 48px rgba(35,66,61,.18);overflow:hidden;text-align:left;letter-spacing:-.02em}
 .st-pop .hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #f0f4f3;background:#fbfdfc}
@@ -54,31 +50,18 @@ body.st-on .st-toggle{background:#48b9a7;box-shadow:0 10px 26px rgba(72,185,167,
 .st-pop .ft .ok{border:0;background:#48b9a7;color:#fff}
 .st-pop .ft .ok:hover{background:#319c8c}
 </style>
-<button type="button" class="st-toggle" id="stToggle"><span class="ic">✎</span><span class="tx">문구 고치기</span></button>
 <script>
 (function(){
   var CTX = '<%=request.getContextPath()%>';
-  var tgl = document.getElementById('stToggle');
-  if (!document.querySelector('.st-edit')) { tgl.parentNode.removeChild(tgl); return; }   // 고칠 문구가 없는 화면
+  /* 예전 버튼이 브라우저에 남겨 둔 "켜짐" 값을 지운다 (켜는 일은 이제 문구 수정 탭만 한다) */
+  try { sessionStorage.removeItem('stEdit'); } catch (e) {}
+  if (!document.querySelector('.st-edit')) return;   // 고칠 문구가 없는 화면
   var pop = null, cur = null;
 
   function esc(s){
     return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
             .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
-
-  /* 켜고 끄기. 켠 상태는 이 창을 닫기 전까지 다른 화면에서도 이어진다 */
-  function setMode(on){
-    document.body.classList.toggle('st-on', on);
-    tgl.querySelector('.tx').textContent = on ? '고치기 끝내기' : '문구 고치기';
-    if (!on) closePop();
-    try { sessionStorage.setItem('stEdit', on ? '1' : '0'); } catch (e) {}
-  }
-  tgl.addEventListener('click', function(){
-    var on = !document.body.classList.contains('st-on');
-    setMode(on);
-    if (on) toast('점선으로 표시된 문구를 누르면 고칠 수 있습니다');
-  });
 
   function closePop(){
     if (pop) pop.parentNode.removeChild(pop);
@@ -196,10 +179,6 @@ body.st-on .st-toggle{background:#48b9a7;box-shadow:0 10px 26px rgba(72,185,167,
     if (pop && !pop.contains(e.target) && !(cur && cur.contains(e.target))
         && !(e.target.closest && e.target.closest('.st-edit'))) closePop();
   });
-
-  var keep = false;
-  try { keep = sessionStorage.getItem('stEdit') === '1'; } catch (e) {}
-  if (keep) setMode(true);
 })();
 </script>
 <% } %>

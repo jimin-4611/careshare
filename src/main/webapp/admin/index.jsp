@@ -10,18 +10,6 @@
     return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&#39;");
   }
-  /* 실제 파일과 관리자 세션 렌더링을 확인한 화면만 iframe으로 연다. */
-  static String siteTextPreviewPath(String pageKey) {
-    if ("index".equals(pageKey)) return "/index.jsp";
-    if ("search".equals(pageKey)) return "/totalSearch.jsp";
-    if ("care/home".equals(pageKey)) return "/care/home.jsp";
-    if ("care/caregiverlist".equals(pageKey)) return "/care/caregiverList.jsp";
-    if ("care/requestlist".equals(pageKey)) return "/care/requestList.jsp";
-    if ("community/home".equals(pageKey)) return "/community/home.jsp";
-    if ("community/list".equals(pageKey)) return "/community/list.jsp";
-    if ("share/search".equals(pageKey)) return "/share/search.jsp";
-    return null;
-  }
 %>
 <%
 /* 화면 24 · 관리자   담당 : 쉐어 ①
@@ -218,22 +206,6 @@ CaregiverMgr caregiverMgr = new CaregiverMgr();
 // 관리자 상단 KPI 현황 집계 (10월2일21시수정)
 int activeMatch = mgr.countActiveMatch();
 int activeRental = mgr.countActiveRental();
-Vector<String> pageKeys = new Vector<String>();
-Vector<SiteTextBean> pageTexts = new Vector<SiteTextBean>();
-String selectedPageKey = request.getParameter("page");
-String previewPath = null;
-boolean invalidPageKey = false;
-if ("siteText".equals(tab)) {
-  SiteTextMgr siteTextMgr = new SiteTextMgr();
-  pageKeys = siteTextMgr.listPageKeys();
-  if (selectedPageKey != null && pageKeys.contains(selectedPageKey)) {
-    pageTexts = siteTextMgr.listPageTexts(selectedPageKey);
-    previewPath = siteTextPreviewPath(selectedPageKey);
-  } else {
-    invalidPageKey = selectedPageKey != null;
-    selectedPageKey = null;
-  }
-}
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -725,172 +697,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   <%-- 화면 안내 문구 목록·저장 영역 --%>
   <% } else if ("siteText".equals(tab)) { %>
-  <div class="card">
-    <div class="card-head"><h2>문구 수정</h2></div>
-    <p class="notice-mini">DB에 등록된 화면 목록</p>
-    <% if (pageKeys.size() == 0) { %>
-    <div class="empty">등록된 화면 문구가 없습니다.</div>
-    <% } else { %>
-    <div class="notice-line">
-    <%   for (int i = 0; i < pageKeys.size(); i++) {
-           String pageKey = pageKeys.get(i);
-           boolean selected = pageKey.equals(selectedPageKey); %>
-      <a class="badge <%=selected ? "b-mint" : "b-gray"%>" href="?tab=siteText&amp;page=<%=siteTextHtml(pageKey)%>"><%=siteTextHtml(pageKey)%></a>
-    <%   } %>
-    </div>
-    <% } %>
-
-    <% if (invalidPageKey) { %>
-    <div class="empty">등록된 화면 문구가 없습니다.</div>
-    <% } else if (selectedPageKey != null) { %>
-    <p class="notice-mini">선택 화면: <b><%=siteTextHtml(selectedPageKey)%></b></p>
-    <p class="notice-mini">[[문구]]는 강조되고, {n}·{q}는 화면의 값으로 바뀝니다.</p>
-    <div class="act2" style="margin:16px 0">
-      <button type="button" class="btn btn-primary btn-sm" id="siteTextEditMode">문구 편집</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="siteTextPreviewMode">미리보기</button>
-    </div>
-    <div id="siteTextEditPanel">
-    <div class="tb">
-      <table class="list">
-        <thead><tr><th style="width:260px">문구 이름</th><th>현재 내용</th><th style="width:190px">처리</th></tr></thead>
-        <tbody>
-        <% if (pageTexts.size() == 0) { %>
-          <tr><td colspan="3" class="empty">등록된 화면 문구가 없습니다.</td></tr>
-        <% } else {
-             for (int i = 0; i < pageTexts.size(); i++) {
-               SiteTextBean bean = pageTexts.get(i);
-               boolean multi = "Y".equals(bean.getMultiYn()); %>
-          <tr>
-            <td><b><%=siteTextHtml(bean.getLabel())%></b><span class="sm"><%=siteTextHtml(bean.getTextKey())%></span></td>
-            <td>
-              <textarea id="siteTextContent<%=i%>" rows="<%=multi ? 4 : 2%>" maxlength="500"
-                data-key="<%=siteTextHtml(bean.getTextKey())%>" data-page="<%=siteTextHtml(bean.getPageKey())%>"
-                data-multi="<%=bean.getMultiYn()%>" data-original="<%=siteTextHtml(bean.getContent())%>"><%=siteTextHtml(bean.getContent())%></textarea>
-              <span class="sm" id="siteTextResult<%=i%>"></span>
-            </td>
-            <td class="c"><div class="act2">
-              <button type="button" class="btn btn-ghost btn-sm" id="siteTextCancel<%=i%>" data-site-text-cancel="<%=i%>">수정 취소</button>
-              <button type="button" class="btn btn-primary btn-sm" data-site-text-save="<%=i%>">저장</button>
-            </div></td>
-          </tr>
-        <%   }
-           } %>
-        </tbody>
-      </table>
-    </div>
-    </div>
-    <div id="siteTextPreviewPanel" style="display:none">
-      <% if (previewPath == null) { %>
-      <div class="empty">미리보기를 지원하지 않는 화면입니다.</div>
-      <% } else { %>
-      <p class="notice-mini">실제 JSP 화면 미리보기입니다. 저장하지 않은 입력 내용은 편집 화면에 유지되지만, 미리보기에는 마지막 저장 내용이 표시됩니다.</p>
-      <iframe id="siteTextPreviewFrame" title="<%=siteTextHtml(selectedPageKey)%> 화면 미리보기"
-        data-src="<%=siteTextHtml(request.getContextPath() + previewPath)%>" scrolling="auto"
-        style="width:100%;height:760px;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff"></iframe>
-      <% } %>
-    </div>
-    <% } %>
-  </div>
-
-  <% if (selectedPageKey != null && pageTexts.size() > 0) { %>
-  <script>
-  (function(){
-    var CTX = '<%=request.getContextPath()%>';
-    var buttons = document.querySelectorAll('[data-site-text-save]');
-    var cancelButtons = document.querySelectorAll('[data-site-text-cancel]');
-    var savedContents = {};
-    var editModeButton = document.getElementById('siteTextEditMode');
-    var previewModeButton = document.getElementById('siteTextPreviewMode');
-    var editPanel = document.getElementById('siteTextEditPanel');
-    var previewPanel = document.getElementById('siteTextPreviewPanel');
-    var previewFrame = document.getElementById('siteTextPreviewFrame');
-
-    function showResult(result, message, warn){
-      result.textContent = message;
-      result.style.color = warn ? 'var(--danger)' : 'var(--mint-dark)';
-      toast(message, warn);
-    }
-
-    function save(button){
-      if (button.disabled) return;
-      var no = button.getAttribute('data-site-text-save');
-      var box = document.getElementById('siteTextContent' + no);
-      var result = document.getElementById('siteTextResult' + no);
-      var cancel = document.getElementById('siteTextCancel' + no);
-      var content = box.value.replace(/\r\n?/g, '\n').trim();
-      if (box.getAttribute('data-multi') !== 'Y') content = content.replace(/\n/g, ' ');
-      if (!content) { warnField(box, '문구를 비울 수는 없습니다.'); return; }
-      if (content.length > 500) { warnField(box, '문구는 500자까지 적을 수 있습니다.'); return; }
-      if (content === savedContents[no]) {
-        showResult(result, '변경된 내용이 없습니다.', false);
-        return;
-      }
-
-      button.disabled = true;
-      cancel.disabled = true;
-      button.textContent = '저장 중';
-      var body = new URLSearchParams();
-      body.append('key', box.getAttribute('data-key'));
-      body.append('page', box.getAttribute('data-page'));
-      body.append('multi', box.getAttribute('data-multi'));
-      body.append('content', content);
-      fetch(CTX + '/admin/siteTextProc.jsp', { method: 'POST', body: body })
-        .then(function(response){ return response.json(); })
-        .then(function(res){
-          if (res.login) {
-            showResult(result, res.msg, true);
-            var back = location.pathname.substring(CTX.length) + location.search;
-            setTimeout(function(){ location.href = CTX + '/member/login.jsp?url=' + encodeURIComponent(back); }, 1500);
-            return;
-          }
-          if (!res.ok) { showResult(result, res.msg, true); return; }
-          box.value = content;
-          box.setAttribute('data-original', content);
-          savedContents[no] = content;
-          showResult(result, res.msg, false);
-        })
-        .catch(function(){ showResult(result, '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true); })
-        .then(function(){
-          button.disabled = false;
-          cancel.disabled = false;
-          button.textContent = '저장';
-        });
-    }
-
-    function cancel(button){
-      if (button.disabled) return;
-      var no = button.getAttribute('data-site-text-cancel');
-      var box = document.getElementById('siteTextContent' + no);
-      var result = document.getElementById('siteTextResult' + no);
-      box.value = savedContents[no];
-      box.classList.remove('bad');
-      showResult(result, '수정 내용을 취소했습니다.', false);
-    }
-
-    function setMode(mode){
-      var editMode = mode === 'edit';
-      editPanel.style.display = editMode ? '' : 'none';
-      previewPanel.style.display = editMode ? 'none' : '';
-      editModeButton.className = 'btn ' + (editMode ? 'btn-primary' : 'btn-ghost') + ' btn-sm';
-      previewModeButton.className = 'btn ' + (editMode ? 'btn-ghost' : 'btn-primary') + ' btn-sm';
-      if (!editMode && previewFrame && !previewFrame.getAttribute('src')) {
-        previewFrame.setAttribute('src', previewFrame.getAttribute('data-src'));
-      }
-    }
-
-    for (var i = 0; i < buttons.length; i++) {
-      var no = buttons[i].getAttribute('data-site-text-save');
-      savedContents[no] = document.getElementById('siteTextContent' + no).value;
-      buttons[i].addEventListener('click', function(){ save(this); });
-    }
-    for (var i = 0; i < cancelButtons.length; i++) {
-      cancelButtons[i].addEventListener('click', function(){ cancel(this); });
-    }
-    editModeButton.addEventListener('click', function(){ setMode('edit'); });
-    previewModeButton.addEventListener('click', function(){ setMode('preview'); });
-  })();
-  </script>
-  <% } %>
+  <%-- 문구 수정 탭 — 왼쪽 화면 목록(한글 이름) · 오른쪽 실제 화면에서 점선 문구를 눌러 고친다.
+       10월 7일 팀장이 바꿈. 내용은 조각 파일에 있다 (WEB-INF/jspf/adminSiteText.jspf) --%>
+  <%@ include file="/WEB-INF/jspf/adminSiteText.jspf" %>
 
   <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
   <% } else if ("member".equals(tab)) { %>

@@ -654,6 +654,32 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 ('member.zipcode.before', 'member/zipcode', '찾기 전 안내', '동 이름을 적어 주세요.\n예를 들어 "좌동" 처럼 적으시면 됩니다.', 'Y', 3),
 ('member.zipcode.none', 'member/zipcode', '찾은 주소가 없을 때', '찾으시는 주소가 없습니다.\n동 이름만 적어 보세요. 예 : 좌동\n케어쉐어는 부산 안에서만 이용하실 수 있습니다.', 'Y', 4);
 
+-- 로그인 · 회원가입 (10월 7일 추가, 관리자 "문구 수정" 탭에서 고친다)
+INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`) VALUES
+('member.login.title', 'member/login', '제목', '로그인', 'N', 1),
+('member.login.desc', 'member/login', '제목 아래 인사', '케어쉐어에 오신 것을 환영합니다.', 'N', 2),
+('member.login.joined', 'member/login', '가입을 마치고 왔을 때 안내', '가입이 끝났습니다. 로그인해 주세요.', 'N', 3),
+('member.login.join.ask', 'member/login', '회원가입 링크 앞 문구', '아직 회원이 아니신가요?', 'N', 4),
+('member.join.head.title', 'member/join', '맨 위 제목', '회원가입', 'N', 1),
+('member.join.head.desc', 'member/join', '맨 위 설명', '가입 유형에 따라 쓰실 수 있는 기능이 달라집니다.', 'N', 2),
+('member.join.type.title', 'member/join', '가입 유형 — 제목', '어떤 분이신가요?', 'N', 3),
+('member.join.type.desc', 'member/join', '가입 유형 — 설명', '가입 후에는 바꿀 수 없습니다. 기관은 관리자 승인 뒤에 쓰실 수 있습니다.', 'N', 4),
+('member.join.type.user', 'member/join', '가입 유형 — 보호자 설명', '돌봄이 필요한\n가족이 있어요', 'Y', 5),
+('member.join.type.caregiver', 'member/join', '가입 유형 — 돌보미 설명', '돌봄 일을\n하고 싶어요', 'Y', 6),
+('member.join.type.agency', 'member/join', '가입 유형 — 기관 설명', '복지용구를\n빌려드려요', 'Y', 7),
+('member.join.account.title', 'member/join', '계정 정보 — 제목', '계정 정보', 'N', 8),
+('member.join.contact.title', 'member/join', '연락처와 주소 — 제목', '연락처와 주소', 'N', 9),
+('member.join.addr.note', 'member/join', '연락처와 주소 — 주소 아래 안내', '부산광역시 안의 주소만 가입할 수 있습니다.', 'N', 10),
+('member.join.target.title', 'member/join', '보호자 — 돌봄이 필요한 분 제목', '돌봄이 필요한 분', 'N', 11),
+('member.join.target.desc', 'member/join', '보호자 — 돌봄이 필요한 분 설명', '여러 분을 고를 수 있습니다. 지금 고르지 않으셔도 마이페이지에서 정하실 수 있습니다.', 'N', 12),
+('member.join.cg.title', 'member/join', '돌보미 — 제목', '돌보미 프로필', 'N', 13),
+('member.join.cg.desc', 'member/join', '돌보미 — 설명', '가입을 마치면 바로 돌보미 등록 화면으로 넘어갑니다.', 'N', 14),
+('member.join.cg.note', 'member/join', '돌보미 — 다음 화면 안내', '가능한 요일과 시각, 할 수 있는 일, 활동 지역, 자격증을 그 화면에서 받습니다. 등록을 마치셔야 보호자에게 추천됩니다.', 'N', 15),
+('member.join.agency.title', 'member/join', '기관 — 제목', '기관 정보', 'N', 16),
+('member.join.agency.desc', 'member/join', '기관 — 설명', '가입을 마치면 기관 등록 화면으로 넘어갑니다. 관리자 승인 뒤에 물품을 올리실 수 있습니다.', 'N', 17),
+('member.join.agency.note', 'member/join', '기관 — 다음 화면 안내', '사업자등록번호, 기관 주소, 운영 시간, 사업자등록증 사본을 그 화면에서 받습니다.', 'N', 18),
+('member.join.agree', 'member/join', '약관 동의 문구', '이용약관과 개인정보 처리방침에 동의합니다. 매칭이 확정되기 전에는 실명과 연락처가 상대방에게 보이지 않습니다.', 'N', 19);
+
 
 -- ════════ 2. 외래키 ════════
 -- ON DELETE 를 지정하지 않는다(기본 RESTRICT). 삭제는 상태 컬럼으로 처리한다.
