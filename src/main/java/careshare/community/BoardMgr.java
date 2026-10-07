@@ -407,6 +407,27 @@ public class BoardMgr {
 	}
 
 	/**
+	 * 정상적으로 조회된 게시글의 조회수를 1 증가시킨다.
+	 */
+	public void increaseHit(int boardNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "update board set hit = hit + 1 where board_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, boardNo);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
 	 * 최근 days 일 동안 답변을 많이 쓴 회원.
 	 * 탈퇴·정지 회원은 뺀다. 기관은 이름을 그대로, 사람은 가운데를 가려서 담는다.
 	 */
