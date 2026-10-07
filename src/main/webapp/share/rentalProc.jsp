@@ -453,6 +453,11 @@ String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
 String userPhone = request.getParameter("user_phone");
 
+//배송일 경우 받는 사람 정보를 실제 사용자 정보로 사용
+if ("DELIVERY".equals(getType)) {
+	userName = recvName;
+	userPhone = recvPhone;
+}
 
 String visitDate = request.getParameter("visit_date");
 String visitTime = request.getParameter("visit_time");
