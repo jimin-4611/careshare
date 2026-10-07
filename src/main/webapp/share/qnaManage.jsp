@@ -108,6 +108,39 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 .sum2 .s .lb{font-size:13px;color:var(--sub);margin-bottom:7px}
 .sum2 .s .nm{font-size:27px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .sum2 .s .nm.star{color:#c99a1f}
+
+/* 사진 및 태그 style */
+.review-tags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:0 0 12px;
+}
+
+.review-tag{
+    display:inline-block;
+    padding:5px 9px;
+    border-radius:999px;
+    background:var(--bg);
+    font-size:12px;
+    color:var(--mint-dark);
+    font-weight:700;
+}
+
+.review-images{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:0 0 14px;
+}
+
+.review-images img{
+    width:100px;
+    height:100px;
+    object-fit:cover;
+    border-radius:8px;
+    border:1px solid var(--line);
+}
 </style>
 
 <section class="page-head">
@@ -140,6 +173,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   					BoardBean review = reviewList.get(i);
   		%>
   				<% 
+  					Vector<UploadFileBean> reviewFiles = bmgr.getBoardFiles(review.getBoardNo());
   					Vector<CommentBean> commentList = bmgr.getCommentList("BOARD", review.getBoardNo());
   					CommentBean agencyComment = null;
   					
@@ -178,6 +212,28 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 	  						</div>		
   						</div>
   						<div class="ic"><%=review.getContent()%></div>
+  						<%-- 상황 태그 --%>
+						<%
+							String tagNames = review.getTagNames();
+							if(tagNames != null && !tagNames.trim().isEmpty()){
+							    String[] tags = tagNames.split(",");
+						%>
+    							<div class="review-tags">
+        							<% for(String tag : tags){ %>
+            							<span class="review-tag">#<%=tag%></span>
+        							<% } %>
+    							</div>
+						<%}%>
+
+						<%-- 첨부 사진 --%>
+						<% if(reviewFiles.size() > 0){ %>
+						    <div class="review-images">
+						        <% for(UploadFileBean file : reviewFiles){ %>
+						            <img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=file.getFileNo()%>">
+						        <% } %>
+						    </div>
+						<% } %>
+						
   						<%if(agencyComment != null){ %>
     						<div class="ans">
 	        					<i>기관</i>
