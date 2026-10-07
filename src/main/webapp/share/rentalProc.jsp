@@ -102,7 +102,7 @@
                     AlarmBean alarm = new AlarmBean();
                     alarm.setMemberId(updated.getMemberId());
                     alarm.setAlarmKind("RENTAL");
-                    alarm.setContent("물품 대여 신청이 승인되었습니다.");
+                    alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다."); // 물품 이름으로 나오게 변경
                     alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
                     new AlarmMgr().insertAlarm(alarm);
                 }
