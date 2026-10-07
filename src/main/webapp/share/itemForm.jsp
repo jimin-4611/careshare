@@ -11,7 +11,7 @@
 실물 수정 : itemForm.jsp?no=실물번호
 ════════════════════════════════════════════════════════════════ */
 
-request.setAttribute("menu", "share");
+request.setAttribute("menu", "agency");
 request.setAttribute("title", "실물 등록");
 
 /* 로그인 확인 — 기관 회원만 접근 가능 */

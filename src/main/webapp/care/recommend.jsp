@@ -165,11 +165,17 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
   font-size:13px;color:#8a6d22;margin-bottom:14px}
 </style>
 
+<%
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정, 돌봄 찾기 홈과 같은 방식).
+     이 화면은 본인 요청서의 추천만 보여 주므로 관리자는 들어올 수 없다 — 관리자 문구 관리에서 고친다.
+     돌보미 카드의 값·정렬 이름·점수 배점은 계산과 묶여 있어 코드에 둔다. */
+PageText pageTxt = new PageText("care/recommend", "ADMIN".equals(session.getAttribute("typeKey")));
+%>
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b>추천 돌보미</b></div>
-    <h1>이 요청에 맞는 돌보미</h1>
-    <p>요청서에 적으신 조건과 얼마나 맞는지 100점으로 계산했습니다. 점수 아래에 이유를 함께 적었습니다.</p>
+    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b><%= pageTxt.text("care.recommend.crumb") %></b></div>
+    <h1><%= pageTxt.text("care.recommend.head.title") %></h1>
+    <p><%= pageTxt.text("care.recommend.head.desc") %></p>
   </div>
 </section>
 
@@ -177,9 +183,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
   <div class="list-col">
 <% if (linked > 0) { %>
     <div class="limit">
-      한 요청서에서 동시에 문의할 수 있는 돌보미는 <b>최대 <%= maxLink %>명</b>입니다.
-      지금 <b><%= linked %>명</b>과 대화 중입니다.
-      <% if (linked >= maxLink) { %>더 문의하시려면 기존 대화를 하나 끝내 주세요.<% } %>
+      <%= pageTxt.text("care.recommend.limit.max", maxLink) %>
+      <%= pageTxt.text("care.recommend.limit.now", linked) %>
+      <% if (linked >= maxLink) { %><%= pageTxt.text("care.recommend.limit.full") %><% } %>
     </div>
 <% } %>
 
@@ -202,14 +208,10 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
          아예 빠지므로, 조건이 까다로운 요청서는 추천이 0명일 수 있다.
          빈 화면만 두면 보호자는 무엇을 해야 할지 모른다.        --%>
     <div class="none-box">
-      <h3>조건에 맞는 돌보미를 아직 찾지 못했습니다</h3>
-      <p>요청하신 요일과 시각에 맞출 수 있는 분이 지금은 없습니다.<br>
-         아래를 조금 넓히시면 찾을 수 있습니다.</p>
+      <h3><%= pageTxt.text("care.recommend.none.title") %></h3>
+      <p><%= pageTxt.text("care.recommend.none.desc") %></p>
       <div class="why3">
-        · <b>요일</b>을 줄여 보세요 — 요청 요일의 절반 이상 가능한 분만 추천합니다<br>
-        · <b>시각</b>을 넓혀 보세요 — 요청 시간의 절반 이상 겹치는 분만 추천합니다<br>
-        · <b>지역</b>을 옆 구까지 넓혀 보세요<br>
-        · <b>필요한 도움</b>에서 꼭 필요하지 않은 항목을 빼 보세요
+        <%= pageTxt.text("care.recommend.none.tips") %>
       </div>
       <div class="bl2">
         <a class="btn btn-primary" href="<%=request.getContextPath()%>/care/requestForm.jsp?request_no=<%=reqNo%>">요청서 고치기</a>
@@ -284,7 +286,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
 
   <div class="side-col">
     <div class="req-box">
-      <h3>요청서 내용</h3>
+      <h3><%= pageTxt.text("care.recommend.req.title") %></h3>
       <%-- req 는 위에서 본인 것인지 확인하고, 없거나 남의 것이면 돌려보냈다.
            그러니 여기서는 반드시 있다 --%>
       <dl>
@@ -352,11 +354,11 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
     <%-- 이 상황에서 많이 빌린 용품 (STA-02) — 케어와 쉐어를 잇는 자리다.
          품목 이름을 누르면 용품 찾기로 넘어간다 (share/search.jsp). gu= 를 비워 보내 내 활동 지역이 아니라 부산 전체로 연다 --%>
     <div class="sit">
-      <h3>이 상황에서 많이 빌리는 용품</h3>
+      <h3><%= pageTxt.text("care.recommend.sit.title") %></h3>
 <% if (sitItem.size() == 0) { %>
-      <p class="none">아직 모을 만한 대여 기록이 없습니다.<%= tagList.size() == 0 ? " 요청서에 상황 태그를 적으시면 보여 드립니다." : "" %></p>
+      <p class="none"><%= pageTxt.text("care.recommend.sit.none") %><% if (tagList.size() == 0) { %> <%= pageTxt.text("care.recommend.sit.none.tag") %><% } %></p>
 <% } else { %>
-      <p>같은 상황 태그를 적으신 분들이 실제로 빌린 용품입니다. 부산 전체 기준입니다.</p>
+      <p><%= pageTxt.text("care.recommend.sit.desc") %></p>
 <%   for (int v = 0; v < sitItem.size(); v++) {
          ProductBean sp = sitItem.get(v); %>
       <a class="it" href="<%=request.getContextPath()%>/share/search.jsp?gu=&keyword=<%= java.net.URLEncoder.encode(sp.getItemName(), "UTF-8") %>">
@@ -368,8 +370,8 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
     </div>
 
     <div class="bars">
-      <h3>점수는 이렇게 매깁니다</h3>
-      <p>요청서를 고치시면 점수가 다시 계산됩니다.</p>
+      <h3><%= pageTxt.text("care.recommend.bars.title") %></h3>
+      <p><%= pageTxt.text("care.recommend.bars.desc") %></p>
       <div class="b"><span>일정</span><i><b style="width:100%"></b></i><em>28</em></div>
       <div class="b"><span>업무</span><i><b style="width:86%"></b></i><em>24</em></div>
       <div class="b"><span>상황 경험</span><i><b style="width:50%"></b></i><em>14</em></div>
@@ -377,8 +379,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:22px;align-
       <div class="b"><span>신뢰·응답</span><i><b style="width:54%"></b></i><em>15</em></div>
       <div class="b"><span>선호 성별</span><i><b style="width:18%"></b></i><em>5</em></div>
       <p style="margin:12px 0 0">
-        일정은 요청 시간 중 돌보미가 가능한 시간이 차지하는 비율로 계산합니다.
-        자정을 넘는 야간 돌봄도 맞게 계산됩니다.</p>
+        <%= pageTxt.text("care.recommend.bars.note") %></p>
     </div>
   </div>
 </main>

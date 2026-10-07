@@ -49,7 +49,7 @@ private String getRentGradeBadgeClass(String rentGrade) {
    ── 승인할 때 item 1대를 고른다. 이때 item.status 가 ABLE → RENT 로 바뀐다.
    ── 반납 처리하면 RENT → CHECK(점검) 또는 ABLE 로 돌아간다. */
    
-request.setAttribute("menu",  "share");
+request.setAttribute("menu",  "agency");
 request.setAttribute("title", "신청·반납 처리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }
 String st = request.getParameter("st");
@@ -90,6 +90,82 @@ rmgr.updateOverdueRental(agencyNo);
 
 /* 연체 회원 신뢰등급 재산정 */
 Vector<String> overdueMembers = rmgr.getOverdueMemberList(agencyNo);
+
+/* (참고) 별도의 자동 배치/스케줄러 방식은 사용하지 않음. 
+	대여 관리 페이지 접근 시점에 알림 처리를 수행하도록 구현*/
+/* 연체 대여 건 알림 생성 */
+AlarmMgr alarmMgr = new AlarmMgr();
+
+Vector<RentalBean> overdueRentals = rmgr.getOverdueRentalList(agencyNo);
+
+for (RentalBean overdueRental : overdueRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + overdueRental.getItemName()
+        + "'의 반납 예정일이 지났습니다. 물품을 반납해 주세요.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + overdueRental.getRentalNo();
+
+    /* 같은 대여 건의 동일한 연체 알림이 이미 있으면 생성하지 않음 */
+    boolean exists = alarmMgr.existsRentalAlarm(
+        overdueRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(overdueRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
+
+/* 반납 1일 전 알림 생성 */
+Vector<RentalBean> tomorrowRentals =
+    rmgr.getTomorrowReturnRentalList(agencyNo);
+
+for (RentalBean tomorrowRental : tomorrowRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + tomorrowRental.getItemName()
+        + "'의 반납 예정일이 내일입니다.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + tomorrowRental.getRentalNo();
+
+    boolean exists = alarmMgr.existsRentalAlarm(
+        tomorrowRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(tomorrowRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
 
 for(String memberId : overdueMembers){
 	rmgr.updateRentGrade(memberId);
@@ -274,7 +350,7 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	        cleanDateField.style.display = "none";
 	    }
 	}
-	
+
 	/* 배송 정보 팝업 JS */
 	function openDelivery(name, phone, addr) {
 	    document.getElementById("deliveryName").textContent = name || "-";
@@ -309,6 +385,27 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 
 	function closeApplicant() {
 	    document.getElementById("applicantModal").style.display = "none";
+	}
+	
+	/* 점검 결과에 따라 소독일 입력 여부를 제어 */
+	function toggleCleanDate() {
+	    const result = document.querySelector(
+	        'input[name="check_result"]:checked'
+	    );
+
+	    const cleanDate = document.getElementById("cleanDate");
+	    const cleanDateField = document.getElementById("cleanDateField");
+
+	    if (result && result.value === "NORMAL") {
+	        cleanDate.disabled = false;
+	        cleanDate.required = true;
+	        cleanDateField.style.display = "";
+	    } else {
+	        cleanDate.disabled = true;
+	        cleanDate.required = false;
+	        cleanDate.value = "";
+	        cleanDateField.style.display = "none";
+	    }
 	}
 </script>
 
@@ -782,6 +879,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%} %>
       			</td>
       			<td>
+
 	      		<%
 	      			LocalDate today = LocalDate.now();
 	      			LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
@@ -796,6 +894,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      		<% } %>
        			<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
        				<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+
 	                    <%if ("EXCELLENT".equals(rentGrade)) { %>
 	                      <span class="badge b-mint">우선</span>
 	                    <%} %>
@@ -1080,7 +1179,7 @@ if (totalPage > 0) {
     <div class="check-box">
         <h3><%=pageTxt.text("share.rentalmanage.check.title")%></h3>
         <p class="check-desc"><%=pageTxt.text("share.rentalmanage.check.desc")%></p>
-	    <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+        <form id="checkForm" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
             <input type="hidden" name="act" value="check">
             <input type="hidden" name="rental_no" id="checkRentalNo">
             <input type="hidden" name="item_no" id="checkItemNo">
@@ -1088,15 +1187,15 @@ if (totalPage > 0) {
                 <%-- 대여 점검 결과 입력 영역 (10월2일21시수정) --%>
                 <label>점검 결과</label>
                 <label>
-	                <input type="radio" name="check_result" value="NORMAL" onchange="toggleCleanDate()" required>
+                    <input type="radio" name="check_result" value="NORMAL" onchange="toggleCleanDate()" required>
                     <span>정상</span>
                 </label>
                 <label>
-	                <input type="radio" name="check_result" value="REPAIR" onchange="toggleCleanDate()">
+                    <input type="radio" name="check_result" value="REPAIR" onchange="toggleCleanDate()">
                     <span>수리 필요</span>
                 </label>
                 <label>
-	                <input type="radio" name="check_result" value="DISCARD" onchange="toggleCleanDate()">
+                    <input type="radio" name="check_result" value="DISCARD" onchange="toggleCleanDate()">
                     <span>폐기</span>
                 </label>
             </div>
@@ -1104,6 +1203,7 @@ if (totalPage > 0) {
                 <label for="checkMemo">점검 비고</label>
                 <textarea id="checkMemo" name="check_memo" maxlength="200" placeholder="점검 내용을 입력해주세요."></textarea>
             </div>
+
 	        <div class="field" id="cleanDateField" style="display:none;">
 	            <label for="cleanDate">소독일</label>
 	            <input type="date" name="clean_date" id="cleanDate"
@@ -1111,6 +1211,7 @@ if (totalPage > 0) {
 	                   max="<%=java.time.LocalDate.now()%>" disabled>
 	            <div class="hint">정상 점검 시에만 소독일을 입력합니다.</div>
 	        </div>
+            
             <div class="check-actions">
                 <button type="button" class="btn btn-ghost" onclick="closeCheck()">취소</button>
                 <button type="submit" class="btn btn-primary">점검 완료</button>

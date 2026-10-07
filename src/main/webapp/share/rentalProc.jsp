@@ -124,7 +124,9 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
                     AlarmBean alarm = new AlarmBean();
                     alarm.setMemberId(updated.getMemberId());
                     alarm.setAlarmKind("RENTAL");
-                    alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다.");
+                    
+                    alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다."); // 물품 이름으로 나오게 변경
+
                     alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
                     new AlarmMgr().insertAlarm(alarm);
                 }
@@ -384,10 +386,8 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	        return;
 	    }
 	    
-	    /* 새 화면은 소독일을, 기존 화면은 소독 완료 여부를 보낸다. */
-	    if ("NORMAL".equals(checkResult)
-	            && (cleanDate == null || cleanDate.trim().isEmpty())
-	            && !"Y".equals(cleanYn)) {
+	    /* 정상 점검인 경우에만 소독일 필수 */
+	    if ("NORMAL".equals(checkResult) && (cleanDate == null || cleanDate.trim().isEmpty())) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }
@@ -397,11 +397,7 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-	        if (cleanDate != null && !cleanDate.trim().isEmpty()) {
-	        	rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
-	        } else {
-	        	rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
-	        }
+	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
@@ -494,7 +490,7 @@ String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
 String userPhone = request.getParameter("user_phone");
 
-/* 배송은 수령인 정보를 실제 사용자 정보에도 사용한다. */
+//배송일 경우 받는 사람 정보를 실제 사용자 정보로 사용
 if ("DELIVERY".equals(getType)) {
 	userName = recvName;
 	userPhone = recvPhone;

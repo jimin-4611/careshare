@@ -104,12 +104,16 @@ if(isEdit){
         boardTitle = bean.getTitle();
         boardContent = bean.getContent();
         
-     	// 후기 게시글 수정인 경우 후기 모드로 전환
-        if ("REVIEW".equals(bean.getCategory())) {
-            isReview = true;
-            rentalNo = bean.getRentalNo();
-            satisfaction = bean.getSatisfaction();
-        }
+     	// 후기 수정
+     	if ("REVIEW".equals(bean.getCategory())) {
+		    rentalNo = bean.getRentalNo();
+		    satisfaction = bean.getSatisfaction();
+		
+		    // 실제 대여 건에서 작성한 기관 물품 후기만 후기 전용 화면 사용
+		    if (rentalNo > 0) {
+		        isReview = true;
+		    }
+		}
         
         selectedTags = bmgr.getBoardTagCodes(no);
         boardFiles = bmgr.getBoardFiles(no);

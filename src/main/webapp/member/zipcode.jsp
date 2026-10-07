@@ -26,6 +26,10 @@ boolean searched = (dong != null && !"".equals(dong.trim()));
 MemberMgr mgr = new MemberMgr();
 Vector<ZipcodeBean> list = null;
 if (searched) list = mgr.searchZipcode(dong.trim());
+
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정).
+     이 창은 bottom.jsp 를 쓰지 않으므로 문구 고치기(관리자)와 토스트를 따로 붙인다 (WEB-INF/jspf/siteTextEdit.jspf) */
+PageText pageTxt = new PageText("member/zipcode", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <!DOCTYPE html>
 <html lang="ko">
@@ -53,9 +57,8 @@ body{background:#fff;min-width:0}
 </head>
 <body>
 <div class="zwrap">
-  <h1>주소 찾기</h1>
-  <p class="sh">동 이름을 적고 찾기를 누르신 뒤, 목록에서 고르시면 됩니다.<br>
-     케어쉐어는 부산광역시 안에서만 이용하실 수 있습니다.</p>
+  <h1><%= pageTxt.text("member.zipcode.title") %></h1>
+  <p class="sh"><%= pageTxt.text("member.zipcode.desc") %></p>
 
   <form class="zform" method="get">
     <input type="text" name="dong" value="<%= searched ? h(dong) : "" %>"
@@ -64,12 +67,10 @@ body{background:#fff;min-width:0}
   </form>
 
 <% if (!searched) { %>
-  <div class="znone">동 이름을 적어 주세요.<br>예를 들어 "좌동" 처럼 적으시면 됩니다.</div>
+  <div class="znone"><%= pageTxt.text("member.zipcode.before") %></div>
 
 <% } else if (list.isEmpty()) { %>
-  <div class="znone">찾으시는 주소가 없습니다.<br>
-     동 이름만 적어 보세요. 예 : 좌동<br>
-     케어쉐어는 부산 안에서만 이용하실 수 있습니다.</div>
+  <div class="znone"><%= pageTxt.text("member.zipcode.none") %></div>
 
 <% } else { %>
   <div class="zlist">
@@ -97,5 +98,7 @@ function pick(row){
   window.close();
 }
 </script>
+<%@ include file="/WEB-INF/jspf/toast.jspf" %>
+<%@ include file="/WEB-INF/jspf/siteTextEdit.jspf" %>
 </body>
 </html>
