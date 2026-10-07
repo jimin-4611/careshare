@@ -162,8 +162,14 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 .alarm-list label{display:inline-flex;gap:6px;align-items:center;margin:0 14px 8px 0;font-size:14px}
 </style>
 
+<%
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정, 돌봄 찾기 홈과 같은 방식).
+     관리자로 들어오면 오른쪽 아래 "문구 고치기" 로 화면에서 바로 고친다 (inc/bottom.jsp).
+     메뉴 이름·입력칸 이름·버튼·상태 이름·처리 결과 메시지·등급 기준표는 코드에 둔다. */
+PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("typeKey")));
+%>
 <section class="page-head">
-  <div class="page-head-inner"><h1>마이페이지</h1><p>내 요청서와 매칭, 대여 내역, 돌봄 프로필과 회원 정보를 관리합니다.</p></div>
+  <div class="page-head-inner"><h1><%= pageTxt.text("mypage.head.title") %></h1><p><%= pageTxt.text("mypage.head.desc") %></p></div>
 </section>
 
 <main>
@@ -212,8 +218,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
   <% if ("info".equals(tab)) { %>
     <%-- ═══ 회원 정보 (MEM-05) ═══ --%>
     <div class="form-sec">
-      <h2>회원 정보</h2>
-      <p class="sh">아이디와 회원 유형은 바꿀 수 없습니다.</p>
+      <h2><%= pageTxt.text("mypage.info.title") %></h2>
+      <p class="sh"><%= pageTxt.text("mypage.info.desc") %></p>
       <%-- novalidate : 브라우저 기본 말풍선 대신 공통 토스트로 알려 준다 (아래 checkInfo, 10월 6일 수정) --%>
       <form method="post" action="<%=request.getContextPath()%>/member/updateProc.jsp" novalidate onsubmit="return checkInfo(this)">
         <div class="rw">
@@ -248,7 +254,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
           <input type="text" name="addr2" id="addr2" maxlength="100" style="margin-top:8px"
                  placeholder="상세 주소 (동·호수)" value="<%= h(me.getAddr2()) %>">
           <p id="zipNote" style="display:none;margin:8px 0 0;font-size:12px;color:var(--mint-dark)">
-            새 주소를 골랐습니다. 상세 주소를 확인하신 뒤 저장을 눌러 주세요.</p>
+            <%= pageTxt.text("mypage.info.zip.note") %></p>
         </div>
         <%-- 등급 보유 여부 (MEM-05). 용품 찾기에서 급여 적용 기관을 먼저 보여 주는 데 쓴다 (SCH-04).
              설계서가 "동의 시에만 저장" 이라고 해서 안내 문구를 같이 둔다 --%>
@@ -260,15 +266,14 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
             장기요양등급을 받으셨습니다
           </label>
           <p style="margin:8px 0 0;font-size:12px;color:#8a9694">
-            표시해 두시면 용품을 찾으실 때 급여가 적용되는 기관을 먼저 보여 드립니다.
-            이 항목은 동의하신 경우에만 저장됩니다.</p>
+            <%= pageTxt.text("mypage.info.grade.note") %></p>
         </div>
         <button type="submit" class="btn btn-primary" style="margin-top:18px">저장</button>
       </form>
     </div>
 
     <div class="form-sec">
-      <h2>비밀번호 바꾸기</h2>
+      <h2><%= pageTxt.text("mypage.pw.title") %></h2>
       <form method="post" action="<%=request.getContextPath()%>/member/passwdProc.jsp" novalidate onsubmit="return checkPw(this)">
         <div class="field"><label>지금 비밀번호</label><input type="password" name="oldpw"></div>
         <div class="rw" style="margin-top:14px">
@@ -310,9 +315,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </script>
 
     <div class="form-sec">
-      <h2>회원 탈퇴</h2>
-      <p class="sh">진행 중인 매칭이나 대여(승인 대기·수령 대기·대여 중·연체)가 있으면 탈퇴하실 수 없습니다.
-        쓰신 글과 후기는 남고, 작성자는 "탈퇴한 회원" 으로 보입니다.</p>
+      <h2><%= pageTxt.text("mypage.leave.title") %></h2>
+      <p class="sh"><%= pageTxt.text("mypage.leave.desc") %></p>
       <a class="btn btn-ghost" style="color:var(--danger)" href="<%=request.getContextPath()%>/member/leave.jsp">탈퇴</a>
     </div>
 
@@ -337,8 +341,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 %>
     <form method="post" action="<%=request.getContextPath()%>/member/profileProc.jsp" id="pf">
     <div class="form-sec">
-      <h2>돌봄이 필요한 분</h2>
-      <p class="sh">여러 분을 고를 수 있습니다. 커뮤니티 홈의 맞춤 글과 돌보미 추천에 쓰입니다.</p>
+      <h2><%= pageTxt.text("mypage.profile.target.title") %></h2>
+      <p class="sh"><%= pageTxt.text("mypage.profile.target.desc") %></p>
       <div class="choice-grid">
         <label><input type="checkbox" name="target" value="SENIOR"<%= tSet.contains("SENIOR") ? " checked" : "" %>><span>어르신</span></label>
         <label><input type="checkbox" name="target" value="DISABLED"<%= tSet.contains("DISABLED") ? " checked" : "" %>><span>장애가 있는 가족</span></label>
@@ -351,8 +355,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="form-sec">
-      <h2>활동 지역</h2>
-      <p class="sh">돌보미 추천과 용품 찾기의 기본 지역입니다. 부산광역시 안에서 고릅니다.</p>
+      <h2><%= pageTxt.text("mypage.profile.gu.title") %></h2>
+      <p class="sh"><%= pageTxt.text("mypage.profile.gu.desc") %></p>
       <div class="field" style="max-width:280px">
         <select name="gu">
 <% for (int i = 0; i < GU.length; i++) { %>
@@ -363,8 +367,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="form-sec">
-      <h2>관심 태그 <small style="font-size:13px;color:var(--sub);font-weight:400">최대 3개</small></h2>
-      <p class="sh">고른 태그의 글이 커뮤니티 홈에 먼저 나옵니다. 알림을 끈 태그도 커뮤니티 홈에는 그대로 반영됩니다.</p>
+      <h2><%= pageTxt.text("mypage.profile.tag.title") %> <small style="font-size:13px;color:var(--sub);font-weight:400">최대 3개</small></h2>
+      <p class="sh"><%= pageTxt.text("mypage.profile.tag.desc") %></p>
       <label style="font-size:13px;color:var(--sub)">상황 태그</label>
       <div class="choice-grid" style="margin:8px 0 14px">
 <% for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); %>
@@ -377,7 +381,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
 <% } %>
       </div>
-      <label style="font-size:13px;color:var(--sub)">알림 받기 — 이 태그의 새 글이 올라오면 알려 드립니다</label>
+      <label style="font-size:13px;color:var(--sub)"><%= pageTxt.text("mypage.profile.alarm.label") %></label>
       <div class="alarm-list" id="alarmList" style="margin-top:8px"></div>
     </div>
 
@@ -444,7 +448,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="form-sec">
-      <h2>대여 신뢰 등급 — 산정 근거</h2>
+      <h2><%= pageTxt.text("mypage.trust.rent.title") %></h2>
       <p class="sh">기한 안에 반납 <b><%= trust[0] %></b>회 &nbsp;·&nbsp; 연체 <b><%= trust[1] %></b>회</p>
       <table class="why">
         <tr><th style="width:90px">등급</th><th>기준</th></tr>
@@ -455,7 +459,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 
     <div class="form-sec">
-      <h2>매칭 신뢰 등급 — 산정 근거</h2>
+      <h2><%= pageTxt.text("mypage.trust.match.title") %></h2>
       <p class="sh">매칭 완료 <b><%= trust[2] %></b>회 &nbsp;·&nbsp; 확정 뒤 취소 <b><%= trust[3] %></b>회</p>
       <table class="why">
         <tr><th style="width:90px">등급</th><th>기준</th></tr>
@@ -463,14 +467,13 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
         <tr class="<%= G_CODE[i].equals(mg) ? "on" : "" %>"><td><%= G_NAME[i] %></td><td><%= G_MAT[i] %></td></tr>
 <% } %>
       </table>
-      <p class="sh" style="margin:14px 0 0">등급은 반납 처리, 연체 발생, 매칭 취소·완료 때마다 다시 매겨집니다.
-        주의 등급은 동시 대여 1건·동시 문의 3명으로 제한되고, 제한 등급은 일정 기간 새 신청을 하실 수 없습니다.</p>
+      <p class="sh" style="margin:14px 0 0"><%= pageTxt.text("mypage.trust.note") %></p>
     </div>
 
   <% } else if ("rental".equals(tab)) { %>
     <%-- ═══ 대여 내역 (MYP-01) · 거절 사유 (MYP-02) ═══ --%>
 <%   if (rentals.size() == 0) { %>
-    <div class="nonebox">아직 대여하신 물품이 없습니다.<br>
+    <div class="nonebox"><%= pageTxt.text("mypage.rental.none") %><br>
       <a href="<%=request.getContextPath()%>/share/search.jsp" style="color:var(--mint-dark)">용품 찾으러 가기</a></div>
 <%   }
      java.time.LocalDate today = java.time.LocalDate.now();
@@ -549,14 +552,14 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     </div>
 <%   }
      if (waitCnt == 0) { %>
-    <div class="nonebox">후기를 기다리는 건이 없습니다.</div>
+    <div class="nonebox"><%= pageTxt.text("mypage.review.none") %></div>
 <%   } %>
 
   <% } else if ("alert".equals(tab)) { %>
     <%-- ═══ 반납 알림 신청 (MYP-04) ═══ --%>
 <%   if (alerts.size() == 0) { %>
-    <div class="nonebox">알림을 신청한 물품이 없습니다.<br>
-      <span style="font-size:13px">빌릴 수 있는 실물이 없을 때 물품 화면에서 반납 알림을 신청하실 수 있습니다.</span></div>
+    <div class="nonebox"><%= pageTxt.text("mypage.alert.none") %><br>
+      <span style="font-size:13px"><%= pageTxt.text("mypage.alert.none.desc") %></span></div>
 <%   }
      for (int i = 0; i < alerts.size(); i++) {
          ReturnAlertBean a = alerts.get(i);
@@ -595,7 +598,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <% if (!"post".equals(sub)) {
      boolean isAns = "answer".equals(sub);
      if (replies.size() == 0) { %>
-    <div class="nonebox">아직 쓰신 <%= isAns ? "답변" : "댓글" %>이 없습니다.<br>
+    <div class="nonebox"><%= pageTxt.text(isAns ? "mypage.answer.none" : "mypage.comment.none") %><br>
       <a href="<%=request.getContextPath()%>/community/list.jsp" style="color:var(--mint-dark)">커뮤니티 둘러보기</a></div>
 <%   }
      for (int i = 0; i < replies.size(); i++) {
@@ -623,11 +626,11 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <%   }
      int all = isAns ? act[1] : act[2];
      if (all > replies.size()) { %>
-    <p style="font-size:13px;color:var(--sub);text-align:center">최근 <%= replies.size() %>개만 보여 드립니다.</p>
+    <p style="font-size:13px;color:var(--sub);text-align:center"><%= pageTxt.text("mypage.reply.recent", replies.size()) %></p>
 <%   }
    } else {
      if (posts.size() == 0) { %>
-    <div class="nonebox">아직 쓰신 글이 없습니다.<br>
+    <div class="nonebox"><%= pageTxt.text("mypage.post.none") %><br>
       <a href="<%=request.getContextPath()%>/community/write.jsp" style="color:var(--mint-dark)">첫 글 쓰기</a></div>
 <%   }
      /* 분류 이름은 board_category 표에서 한 번에 읽어 둔다 (줄마다 조회하지 않는다) */
@@ -655,8 +658,8 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
   <% } else if ("match".equals(tab)) { %>
     <%-- ═══ 문의·매칭 내역 (MYP-09) ═══ --%>
 <%   if (links.size() == 0) { %>
-    <div class="nonebox">아직 문의하거나 제안받은 돌보미가 없습니다.<br>
-      <span style="font-size:13px">요청서의 추천 목록에서 돌보미에게 문의하실 수 있습니다.</span></div>
+    <div class="nonebox"><%= pageTxt.text("mypage.match.none") %><br>
+      <span style="font-size:13px"><%= pageTxt.text("mypage.match.none.desc") %></span></div>
 <%   }
      for (int i = 0; i < links.size(); i++) {
          CareLinkBean l = links.get(i);
@@ -703,8 +706,7 @@ main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
     <%-- ═══ 기본 : 내 요청서 (MAT-03 고치기·취소) ═══ --%>
     <% if (reqs.size() == 0) { %>
       <div class="mrow" style="display:block;text-align:center;color:var(--sub);padding:44px 20px">
-        아직 쓰신 요청서가 없습니다.<br>
-        요청서를 쓰시면 조건에 맞는 돌보미를 점수 순으로 찾아 드립니다.
+        <%= pageTxt.text("mypage.request.none") %>
       </div>
     <% } else {
          for (int i = 0; i < reqs.size(); i++) {

@@ -157,14 +157,20 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     .header-inner,main,.page-head-inner,.footer-inner{width:1100px}
 </style>
 
+<%
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정, 돌봄 찾기 홈과 같은 방식).
+     관리자로 들어오면 오른쪽 아래 "문구 고치기" 로 화면에서 바로 고친다 (inc/bottom.jsp).
+     입력칸 이름·버튼·선택지·검사 메시지는 화면 동작이라 코드에 둔다. */
+PageText pageTxt = new PageText("care/requestform", "ADMIN".equals(session.getAttribute("typeKey")));
+%>
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b><%= edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기" %></b></div>
-    <h1><%= edit == null ? "돌봄 요청서 작성" : "돌봄 요청서 고치기" %></h1>
+    <div class="crumb">돌봄 찾기 &nbsp;›&nbsp; <b><%= pageTxt.text(edit == null ? "care.requestform.head.title" : "care.requestform.head.title.edit") %></b></div>
+    <h1><%= pageTxt.text(edit == null ? "care.requestform.head.title" : "care.requestform.head.title.edit") %></h1>
 <% if (edit == null) { %>
-    <p>돌봄 대상과 필요한 도움, 일정을 입력하면 조건에 맞는 돌보미를 추천해드려요. 기타 입력은 돌보미에게 그대로 전달됩니다.</p>
+    <p><%= pageTxt.text("care.requestform.head.desc") %></p>
 <% } else { %>
-    <p>고친 내용으로 추천을 다시 계산합니다. 매칭이 확정되기 전까지만 고치실 수 있어요.</p>
+    <p><%= pageTxt.text("care.requestform.head.desc.edit") %></p>
 <% } %>
   </div>
 </section>
@@ -177,7 +183,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">1</div>
-        <h2>돌봄 대상</h2>
+        <h2><%= pageTxt.text("care.requestform.target.title") %></h2>
         <span>필수 항목</span>
       </div>
 
@@ -231,15 +237,15 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">2</div>
-        <h2>필요한 도움</h2>
-        <span>복수 선택 · 대상에 따라 항목이 달라져요</span>
+        <h2><%= pageTxt.text("care.requestform.help.title") %></h2>
+        <span><%= pageTxt.text("care.requestform.help.sub") %></span>
       </div>
       <div class="field" style="margin-bottom:0">
         <div class="choice-grid" id="helpGroup"></div>
         <div class="etc-input" id="helpEtcWrap">
           <input class="text-input" id="helpEtc" name="help_etc" maxlength="50" placeholder="필요한 도움을 직접 입력해주세요">
         </div>
-        <div class="hint">먼저 대상 구분을 선택하면 관련 항목이 표시됩니다.</div>
+        <div class="hint"><%= pageTxt.text("care.requestform.help.hint") %></div>
       </div>
     </div>
 
@@ -247,7 +253,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">3</div>
-        <h2>지역과 일정</h2>
+        <h2><%= pageTxt.text("care.requestform.schedule.title") %></h2>
         <span>필수 항목</span>
       </div>
 
@@ -320,7 +326,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">4</div>
-        <h2>희망 조건</h2>
+        <h2><%= pageTxt.text("care.requestform.cond.title") %></h2>
         <span>선택 항목</span>
       </div>
 
@@ -365,8 +371,8 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">5</div>
-        <h2>상황 설명</h2>
-        <span>돌보미에게 그대로 전달돼요</span>
+        <h2><%= pageTxt.text("care.requestform.situation.title") %></h2>
+        <span><%= pageTxt.text("care.requestform.situation.sub") %></span>
       </div>
 
       <div class="field" style="margin-bottom:0">
@@ -374,14 +380,14 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
         <textarea id="situationText" name="situation" rows="5" maxlength="2000" placeholder="예: 퇴원 후 회복 중인 어머니를 돌봐주실 분을 찾습니다. 걷기 힘들어하셔서 부축이 필요하고, 기억력이 예전 같지 않으세요."></textarea>
 
         <div class="suggest-box">
-          <div class="sb-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> 자동 제안 상황 태그 <span style="font-weight:400;color:#5a8a80">— 클릭하면 확정 태그에 추가돼요</span></div>
+          <div class="sb-title"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg> <%= pageTxt.text("care.requestform.suggest.title") %> <span style="font-weight:400;color:#5a8a80"><%= pageTxt.text("care.requestform.suggest.desc") %></span></div>
           <div class="tag-suggest-list" id="suggestList">
             <span class="sb-empty">상황을 입력하면 관련 표현을 찾아 태그를 제안해드려요.</span>
           </div>
         </div>
 
-        <label class="title" style="margin-top:18px">목록에서 고르기</label>
-        <p class="hint" style="margin:-4px 0 10px">고르신 대상에 맞는 태그만 보여드립니다. 눌러서 넣고 빼실 수 있어요. 넣은 태그에는 <b>✓</b> 가 붙습니다.</p>
+        <label class="title" style="margin-top:18px"><%= pageTxt.text("care.requestform.manual.title") %></label>
+        <p class="hint" style="margin:-4px 0 10px"><%= pageTxt.text("care.requestform.manual.hint") %></p>
         <div class="tag-suggest-list" id="manualTagList" style="margin-bottom:18px">
           <span class="sb-empty">먼저 위에서 돌봄 대상을 골라 주세요.</span>
         </div>
@@ -394,12 +400,12 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     <div class="card">
       <div class="card-head">
         <div class="card-num">6</div>
-        <h2>제안 받기 설정</h2>
+        <h2><%= pageTxt.text("care.requestform.offer.title") %></h2>
       </div>
       <div class="toggle-row">
         <div>
-          <div class="tt">돌보미의 먼저 제안 받기</div>
-          <div class="ts">꺼두면 추천·검색에는 노출되지만 제안은 받지 않고, 내가 먼저 연락한 돌보미와만 대화할 수 있어요.</div>
+          <div class="tt"><%= pageTxt.text("care.requestform.offer.label") %></div>
+          <div class="ts"><%= pageTxt.text("care.requestform.offer.desc") %></div>
         </div>
         <div class="switch on" id="offerToggle"></div>
       </div>
@@ -428,31 +434,31 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
   <!-- 사이드바 -->
   <div class="side-col">
     <div class="side-card">
-      <h3>매칭 진행 순서</h3>
+      <h3><%= pageTxt.text("care.requestform.flow.title") %></h3>
       <div class="flow-item on">
         <div class="flow-dot">1</div>
-        <div><b>요청서 작성</b><small>지금 이 단계예요</small></div>
+        <div><b><%= pageTxt.text("care.requestform.flow.1") %></b><small><%= pageTxt.text("care.requestform.flow.1.desc") %></small></div>
       </div>
       <div class="flow-item">
         <div class="flow-dot">2</div>
-        <div><b>상황 태그 확인</b><small>자동 제안 태그를 확정해요</small></div>
+        <div><b><%= pageTxt.text("care.requestform.flow.2") %></b><small><%= pageTxt.text("care.requestform.flow.2.desc") %></small></div>
       </div>
       <div class="flow-item">
         <div class="flow-dot">3</div>
-        <div><b>돌보미 추천</b><small>점수순 상위 10건 추천</small></div>
+        <div><b><%= pageTxt.text("care.requestform.flow.3") %></b><small><%= pageTxt.text("care.requestform.flow.3.desc") %></small></div>
       </div>
       <div class="flow-item">
         <div class="flow-dot">4</div>
-        <div><b>문의·돌봄 요청</b><small>대화방에서 조율해요</small></div>
+        <div><b><%= pageTxt.text("care.requestform.flow.4") %></b><small><%= pageTxt.text("care.requestform.flow.4.desc") %></small></div>
       </div>
       <div class="flow-item">
         <div class="flow-dot">5</div>
-        <div><b>매칭 확정</b><small>수락 시 연락처가 공개돼요</small></div>
+        <div><b><%= pageTxt.text("care.requestform.flow.5") %></b><small><%= pageTxt.text("care.requestform.flow.5.desc") %></small></div>
       </div>
     </div>
 
     <div class="side-card">
-      <h3>입력 요약</h3>
+      <h3><%= pageTxt.text("care.requestform.summary.title") %></h3>
       <div class="summary-row"><span>대상</span><span id="sumTarget">-</span></div>
       <div class="summary-row"><span>필요한 도움</span><span id="sumHelp">-</span></div>
       <div class="summary-row"><span>지역</span><span id="sumRegion">-</span></div>
@@ -463,7 +469,7 @@ main{width:1200px;margin:0 auto;padding:36px 0 90px;display:flex;gap:24px;align-
     </div>
 
     <div class="notice-mini">
-      요청서를 등록하면 승인·활동 중이며 조건에 맞는 돌보미를 대상으로 추천이 계산돼요. 이후 프로필 수정이나 돌보미 승인 상태 변경 시 추천 결과는 자동으로 갱신됩니다.
+      <%= pageTxt.text("care.requestform.notice") %>
     </div>
   </div>
 </main>
