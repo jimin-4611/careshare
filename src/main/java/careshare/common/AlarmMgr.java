@@ -16,11 +16,10 @@ public class AlarmMgr {
 	/**
 	 * 회원에게 새로운 알림을 생성
 	 */
-	public boolean insertAlarm(AlarmBean bean) {
+	public void insertAlarm(AlarmBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		String sql = null;
-		boolean inserted = false;
 
 		try {
 			con = pool.getConnection();
@@ -30,14 +29,13 @@ public class AlarmMgr {
 			pstmt.setString(2, bean.getAlarmKind());
 			pstmt.setString(3, bean.getContent());
 			pstmt.setString(4, bean.getLinkUrl());
-			inserted = pstmt.executeUpdate() == 1;
+			pstmt.executeUpdate();
 	
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
-		return inserted;
 	}
 	
 	/**
@@ -286,5 +284,38 @@ public class AlarmMgr {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
 	    return count;
+	}
+	
+	/**
+	 * 같은 대여 건에 같은 종류의 알림이 이미 생성되었는지 확인
+	 */
+	public boolean existsRentalAlarm(String memberId, String alarmKind,
+	        String linkUrl, String content) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    boolean exists = false;
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select count(*) from alarm where member_id = ? and alarm_kind = ? and link_url = ? and content = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, memberId);
+	        pstmt.setString(2, alarmKind);
+	        pstmt.setString(3, linkUrl);
+	        pstmt.setString(4, content);
+	        rs = pstmt.executeQuery();
+
+	        if (rs.next()) {
+	            exists = rs.getInt(1) > 0;
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return exists;
 	}
 }
