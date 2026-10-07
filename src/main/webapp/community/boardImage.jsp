@@ -2,6 +2,7 @@
 <%@ page import="java.io.File" %>
 <%@ page import="java.io.FileInputStream" %>
 <%@ page import="java.io.OutputStream" %>
+<%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.BoardMgr" %>
 <%@ page import="careshare.common.UploadFileBean" %>
 <%@ page import="careshare.common.UploadPath" %>
@@ -27,6 +28,14 @@
 	UploadFileBean fileBean = bmgr.getBoardFile(fileNo);
 
 	if (fileBean == null) {
+	    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+	    return;
+	}
+
+	String memberId = (String)session.getAttribute("idKey");
+	BoardBean board = bmgr.getBoard(fileBean.getTargetNo(), memberId);
+
+	if (board == null) {
 	    response.sendError(HttpServletResponse.SC_NOT_FOUND);
 	    return;
 	}
