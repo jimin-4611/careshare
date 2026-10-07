@@ -6,6 +6,7 @@
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
 <%@ page import="careshare.share.SearchMgr" %>
+<%@ page import="careshare.common.PageText" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 10 · 물품 검색 결과      담당 : 쉐어 ①
@@ -107,6 +108,7 @@ Vector<AgencyBean> vlist = mgr.searchAgency(
 // 공통 레이아웃이 메뉴와 페이지 제목을 표시할 수 있도록 요청 속성을 설정한다.
 request.setAttribute("menu", "share");
 request.setAttribute("title", "물품 검색 결과");
+PageText pageTxt = new PageText("share/search", "ADMIN".equals(session.getAttribute("typeKey")));
 %>
 <%@ include file="/inc/top.jsp" %>
 
@@ -166,10 +168,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">용품 찾기 &nbsp;›&nbsp; <b>물품 검색 결과</b></div>
-    <h1>물품 검색 결과</h1>
+    <h1><%= pageTxt.text("share.search.head.title") %></h1>
     <p>
-      <%=availableOnly ? "대여 가능한 실물을 보유한 기관만 표시됩니다." : "물품을 보유한 기관을 표시합니다."%>
-      활동 지역이 기본 조건으로 적용돼요.
+      <%=availableOnly ? pageTxt.text("share.search.head.desc.available") : pageTxt.text("share.search.head.desc.all")%>
+      <%= pageTxt.text("share.search.head.region.note") %>
     </p>
 
     <!-- 검색어만 다시 입력해도 기존 분류·지역·기관 유형·대여 조건을 유지한다. -->
@@ -208,7 +210,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     <input type="hidden" name="keyword" value="<%=keyword%>">
     <div class="card">
       <div class="filter-head">
-        <h2>검색 조건</h2>
+        <h2><%= pageTxt.text("share.search.filter.title") %></h2>
         <button type="button" id="resetBtn">초기화</button>
       </div>
 
@@ -347,19 +349,19 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       // SCH-04가 적용되면 급여 적용 기관 우선 정렬을 먼저 안내한다.
       if (prioritizeBenefit) {
       %>
-        장기요양등급 보유로 등록되어 있어 <b>급여 적용 기관</b>을 먼저 보여드리고 있어요.
+        <%= pageTxt.text("share.search.notice.grade") %>
       <%
       } else if (benefitOnly) {
       %>
-        장기요양 급여 적용 물품을 보유한 기관만 보여드리고 있어요.
+        <%= pageTxt.text("share.search.notice.benefit") %>
       <%
       } else if (availableOnly) {
       %>
-        지금 대여 가능한 실물을 보유한 기관을 보여드리고 있어요.
+        <%= pageTxt.text("share.search.notice.available") %>
       <%
       } else {
       %>
-        현재 선택한 조건에 맞는 전체 기관을 보여드리고 있어요.
+        <%= pageTxt.text("share.search.notice.all") %>
       <%
       }
       %>
@@ -479,8 +481,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
     %>
       <%-- 결과가 없을 때 무엇을 풀면 되는지 알려 준다 (SCH-01) --%>
       <div class="empty">
-        <p>조건에 맞는 기관이 없어요.</p>
-        <span>지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.</span>
+        <p><%= pageTxt.text("share.search.empty") %></p>
+        <span><%= pageTxt.text("share.search.empty.desc") %></span>
       </div>
     <%
     }

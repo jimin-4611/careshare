@@ -22,6 +22,13 @@ if ("1".equals(err)) errMsg = "비밀번호가 맞지 않습니다.";
 if ("3".equals(err)) errMsg = "탈퇴한 회원입니다.";
 %>
 <%@ include file="/inc/top.jsp" %>
+<%
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정).
+     이 화면은 로그인한 관리자가 메뉴로 들어올 수 없으므로 화면 위 "문구 고치기" 대신
+     관리자 화면의 "문구 수정" 탭에서 고친다. 입력칸 이름·버튼·오류 메시지는 코드에 둔다. */
+careshare.common.PageText pageTxt = new careshare.common.PageText("member/login", "ADMIN".equals(session.getAttribute("typeKey")));
+%>
+
 
 <style>
 /* 로그인 화면은 내용이 짧아서 꼬리말이 화면 가운데에 떠 보인다.
@@ -48,15 +55,15 @@ main{width:420px;margin:0 auto;padding:56px 0 100px}
 
 <main>
   <div class="auth">
-    <h1>로그인</h1>
-    <p class="sh">케어쉐어에 오신 것을 환영합니다.</p>
+    <h1><%= pageTxt.text("member.login.title") %></h1>
+    <p class="sh"><%= pageTxt.text("member.login.desc") %></p>
 
     <% if (errMsg != null) { %>
     <div class="err"><%= errMsg %></div>
     <% } %>
     <% if ("ok".equals(join)) { %>
     <div class="err" style="background:var(--mint-soft);border-color:#9ed9cf;color:var(--mint-dark)">
-      가입이 끝났습니다. 로그인해 주세요.</div>
+      <%= pageTxt.text("member.login.joined") %></div>
     <% } %>
 
     <form method="post" action="<%=request.getContextPath()%>/member/loginProc.jsp">
@@ -74,7 +81,7 @@ main{width:420px;margin:0 auto;padding:56px 0 100px}
 
     <div class="sep">또는</div>
     <p class="join-line">
-      아직 회원이 아니신가요?
+      <%= pageTxt.text("member.login.join.ask") %>
       <a href="<%=request.getContextPath()%>/member/join.jsp">회원가입</a>
     </p>
 

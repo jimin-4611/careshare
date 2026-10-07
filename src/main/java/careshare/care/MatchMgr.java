@@ -52,8 +52,20 @@ public class MatchMgr {
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
+		String oldGrade = null;
 
 		try {
+			// 등급 변경 여부 비교를 위해 기존 등급을 먼저 확인한다.
+			sql = "select match_grade from member where member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) oldGrade = rs.getString(1);
+			rs.close();
+			rs = null;
+			pstmt.close();
+			pstmt = null;
+
 			// 확정 후 취소 건수 조회 (matched_date 가 있는 상태에서 CANCELED 된 건)
 			sql = "select count(*)"
 			    + "  from care_request"
@@ -93,8 +105,29 @@ public class MatchMgr {
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, newGrade);
 			pstmt.setString(2, memberId);
-			pstmt.executeUpdate();
+			int changed = pstmt.executeUpdate();
 			pstmt.close();
+			pstmt = null;
+
+			String updatedGrade = null;
+			sql = "select match_grade from member where member_id = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) updatedGrade = rs.getString(1);
+			rs.close();
+			rs = null;
+			pstmt.close();
+			pstmt = null;
+
+			/* 실제 매칭 등급이 바뀐 회원에게만 기존 매칭 알림으로 안내한다. */
+			if (changed == 1 && oldGrade != null && updatedGrade != null
+					&& !oldGrade.equals(updatedGrade)) {
+				insertAlarm(con, memberId, "MATCH",
+						"매칭 신뢰 등급이 변경되었습니다. 현재 등급은 "
+						+ updatedGrade + "입니다. 마이페이지에서 확인해 주세요.",
+						"/mypage/index.jsp?tab=trust");
+			}
 
 		} catch (Exception e) {
 			e.printStackTrace();

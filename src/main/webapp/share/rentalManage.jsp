@@ -22,6 +22,25 @@ private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keywo
 
     return userName.contains(keyword) || itemName.contains(keyword);
 }
+
+private String getRentGradeLabel(String rentGrade) {
+
+    if ("EXCELLENT".equals(rentGrade)) return "우수";
+    if ("CAUTION".equals(rentGrade)) return "주의";
+    if ("LIMITED".equals(rentGrade)) return "제한";
+    if ("NORMAL".equals(rentGrade)) return "일반";
+
+    return null;
+}
+
+private String getRentGradeBadgeClass(String rentGrade) {
+
+    if ("EXCELLENT".equals(rentGrade)) return "b-mint";
+    if ("CAUTION".equals(rentGrade)) return "b-yellow";
+    if ("LIMITED".equals(rentGrade)) return "b-danger";
+
+    return "b-gray";
+}
 %>
 
 <%
@@ -154,6 +173,7 @@ for(String memberId : overdueMembers){
 
 /* 대여 목록 조회 */
 Vector<RentalBean> rlist = rmgr.getRentalList(agencyNo);
+HashMap<Integer, String> rentGradeMap = rmgr.getRentalRentGradeMap(agencyNo);
 
 /*
  * 신청·반납 처리 공통 페이지네이션
@@ -675,6 +695,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      for(int i = pageStart; i < pageEnd; i++){ 
 	    	  RentalBean rbean = pageList.get(i);
 	    	  ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
+	          String rentGrade = rentGradeMap.get(rbean.getRentalNo());
+	          String rentGradeLabel = getRentGradeLabel(rentGrade);
 	   %>
 	      	<tr>
 	      		<td><%=rbean.getRentalNo()%></td>
@@ -684,6 +706,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      		</td>
 	      		<td>
 	      			<%=rbean.getUserName()%>
+	                  <%if (rentGradeLabel != null) { %>
+	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
+	                  <%} %>
 	      			<span class="sm"><%=rbean.getUserPhone()%></span>
 	      			
 	      			<%-- 요청사항에 큰따옴표가 있으면 onclick 이 끊기므로 &quot; 로 바꾼다 (10월 6일 팀장 수정) --%>
@@ -740,6 +765,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
 
     	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
+	          String rentGrade = rentGradeMap.get(rbean.getRentalNo());
+	          String rentGradeLabel = getRentGradeLabel(rentGrade);
 		  %>
 		  	<tr>
 		  		<td><%=rbean.getRentalNo()%></td>
@@ -749,6 +776,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  		</td>
 		  		<td>
 		  			<%=rbean.getUserName()%>
+	                  <%if ("REQUESTED".equals(rbean.getExtStatus()) && rentGradeLabel != null) { %>
+	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
+	                  <%} %>
 		  			<span class="sm"><%=rbean.getUserPhone()%></span>
 		  		</td>
 		  		<td>
@@ -792,7 +822,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     	  for (int i = pageStart; i < pageEnd; i++) {
 
     	        RentalBean rbean = pageList.get(i);
-
+    	        /* 10월 7일 */
+    	        String rentGrade = rentGradeMap.get(rbean.getRentalNo());
+    	        
     	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
 
     	        ItemBean ibean = imgr.getItem(rbean.getItemNo());
@@ -840,6 +872,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<%} %>
       				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
       					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+	                    <%if ("EXCELLENT".equals(rentGrade)) { %>
+	                      <span class="badge b-mint">우선</span>
+	                    <%} %>
       				<%} %>
       			</td>
       			<td>
@@ -880,7 +915,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     	  for (int i = pageStart; i < pageEnd; i++) {
 
     	        RentalBean rbean = pageList.get(i);
-
+			
     	        ProductBean pbean = pmgr.getProduct(rbean.getProductNo());
 
     	        ItemBean ibean = imgr.getItem(rbean.getItemNo());

@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
+<%@ page import="careshare.common.*" %>
 <%@ page import="java.util.Vector" %>
 <%@ page import="careshare.share.ProductBean" %>
 <%@ page import="careshare.share.ProductMgr" %>
@@ -15,6 +16,7 @@
    ── 상세 틀(화면 6)과 같은 구조다. 좌 본문 + 우 액션 카드. */
 request.setAttribute("menu",  "share");
 request.setAttribute("title", "기관 상세");
+PageText pageTxt = new PageText("share/agencydetail", "ADMIN".equals(session.getAttribute("typeKey")));
 
 String agencyNoValue = request.getParameter("agency_no");
 if (agencyNoValue == null || agencyNoValue.trim().isEmpty()) {
@@ -148,8 +150,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">복지용구 &nbsp;›&nbsp; <b>기관 상세</b></div>
-    <h1>기관 상세</h1>
-    <p>이 기관이 빌려드리는 물품과 이용 방법을 확인하세요.</p>
+    <h1><%= pageTxt.text("share.agencydetail.head.title") %></h1>
+    <p><%= pageTxt.text("share.agencydetail.head.desc") %></p>
   </div>
 </section>
 
@@ -198,32 +200,32 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     </div>
 
     <div class="blk">
-      <h2>이용 안내</h2>
+      <h2><%= pageTxt.text("share.agencydetail.guide.title") %></h2>
       <dl class="dl">
-        <dt>대여 방법</dt><dd>신청 후 기관에서 승인하면 기관을 방문해 받아갑니다</dd>
-        <dt>대여 기간</dt><dd>기본 1개월, 최대 6개월까지 연장할 수 있습니다</dd>
-        <dt>보증금</dt><dd>품목에 따라 다릅니다. 반납하시면 돌려드립니다</dd>
-        <dt>배송</dt><dd>해운대구, 수영구 안에서는 배송해 드립니다 (실비)</dd>
-        <dt>연체</dt><dd>반납일이 지나면 알림이 가고, 계속 늦어지면 이용이 제한됩니다</dd>
+        <dt>대여 방법</dt><dd><%= pageTxt.text("share.agencydetail.guide.method") %></dd>
+        <dt>대여 기간</dt><dd><%= pageTxt.text("share.agencydetail.guide.period") %></dd>
+        <dt>보증금</dt><dd><%= pageTxt.text("share.agencydetail.guide.deposit") %></dd>
+        <dt>배송</dt><dd><%= pageTxt.text("share.agencydetail.guide.delivery") %></dd>
+        <dt>연체</dt><dd><%= pageTxt.text("share.agencydetail.guide.overdue") %></dd>
       </dl>
     </div>
 
     <div class="blk">
-      <h2>기관 소개</h2>
+      <h2><%= pageTxt.text("share.agencydetail.intro.title") %></h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
         <%=agency.getIntro() %>
       </p>
     </div>
 
     <div class="blk">
-      <h2>빌릴 수 있는 물품 <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개 (※ 현재 대여 중인 실물이 있는 제품만 반납 알림을 신청할 수 있습니다.)</span></h2>
+      <h2><%= pageTxt.text("share.agencydetail.products.title") %> <span style="font-weight:400;color:#9ba7a4;font-size:14px"><%=productList.size()%>개 (※ 현재 대여 중인 실물이 있는 제품만 반납 알림을 신청할 수 있습니다.)</span></h2>
 
 	<div class="pgrid">
 		<%
 		if (productList.size() == 0) {
 		%>
 			<div class="empty">
-				등록된 물품이 없습니다.
+				<%= pageTxt.text("share.agencydetail.products.empty") %>
 			</div>
 		<%
 		} else {
@@ -357,7 +359,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 	<div class="blk">
 		<h2>
-			질문과 답변
+			<%= pageTxt.text("share.agencydetail.qna.title") %>
 			<span style="font-weight:400;color:#9ba7a4;font-size:14px">
 			<%=qnaList.size()%>
 		</span>
@@ -367,7 +369,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	if (qnaList.size() == 0) {
 	%>
 		<div class="qa">
-			아직 등록된 질문이 없습니다.
+			<%= pageTxt.text("share.agencydetail.qna.empty") %>
 		</div>
 	<%
 	} else {
@@ -437,7 +439,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	<!--  -->
 	<div class="blk">
 	<h2>
-		이용 후기
+		<%= pageTxt.text("share.agencydetail.review.title") %>
 		<span style="font-weight:400;color:#9ba7a4;font-size:14px">
 			<%=reviewList.size()%>
 		</span>
@@ -447,7 +449,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	if (reviewList.size() == 0) {
 	%>
 		<div class="qa">
-			아직 등록된 후기가 없습니다.
+			<%= pageTxt.text("share.agencydetail.review.empty") %>
 		</div>
 	<%
 	} else {

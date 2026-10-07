@@ -33,8 +33,22 @@ public class PageText {
 
 	public PageText(String pageKey, boolean admin) {
 		this.pageKey = pageKey;
-		this.admin   = admin;
+		this.admin   = admin || preview();
 		this.map     = new SiteTextMgr().getPage(pageKey);
+	}
+
+	/* 관리자 문구 수정 탭이 돌보미 · 기관 화면을 그 회원 화면으로 띄우는 중인지 (10월 7일 추가).
+	   그때는 화면이 보는 로그인 정보가 그 회원이라 admin 값이 false 로 들어오므로 여기서 켠다.
+	   켜고 끄는 일은 SiteTextPreviewFilter 가 요청 하나가 도는 동안만 한다 */
+	private static final ThreadLocal<Boolean> PREVIEW = new ThreadLocal<Boolean>();
+
+	public static void setPreview(boolean on) {
+		if (on) PREVIEW.set(Boolean.TRUE);
+		else PREVIEW.remove();
+	}
+
+	public static boolean preview() {
+		return Boolean.TRUE.equals(PREVIEW.get());
 	}
 
 	/** 한 줄 문구 (여러 줄 문구면 줄마다 <br>) */
