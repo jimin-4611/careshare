@@ -2,6 +2,8 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+<%@ page import="java.time.LocalDate" %>
+<%@ page import="java.time.temporal.ChronoUnit" %>
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
@@ -28,7 +30,7 @@ private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keywo
    ── 승인할 때 item 1대를 고른다. 이때 item.status 가 ABLE → RENT 로 바뀐다.
    ── 반납 처리하면 RENT → CHECK(점검) 또는 ABLE 로 돌아간다. */
    
-request.setAttribute("menu",  "share");
+request.setAttribute("menu",  "agency");
 request.setAttribute("title", "신청·반납 처리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }
 String st = request.getParameter("st");
@@ -69,6 +71,82 @@ rmgr.updateOverdueRental(agencyNo);
 
 /* 연체 회원 신뢰등급 재산정 */
 Vector<String> overdueMembers = rmgr.getOverdueMemberList(agencyNo);
+
+/* (참고) 별도의 자동 배치/스케줄러 방식은 사용하지 않음. 
+	대여 관리 페이지 접근 시점에 알림 처리를 수행하도록 구현*/
+/* 연체 대여 건 알림 생성 */
+AlarmMgr alarmMgr = new AlarmMgr();
+
+Vector<RentalBean> overdueRentals = rmgr.getOverdueRentalList(agencyNo);
+
+for (RentalBean overdueRental : overdueRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + overdueRental.getItemName()
+        + "'의 반납 예정일이 지났습니다. 물품을 반납해 주세요.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + overdueRental.getRentalNo();
+
+    /* 같은 대여 건의 동일한 연체 알림이 이미 있으면 생성하지 않음 */
+    boolean exists = alarmMgr.existsRentalAlarm(
+        overdueRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(overdueRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
+
+/* 반납 1일 전 알림 생성 */
+Vector<RentalBean> tomorrowRentals =
+    rmgr.getTomorrowReturnRentalList(agencyNo);
+
+for (RentalBean tomorrowRental : tomorrowRentals) {
+
+    String alarmKind = "RENTAL";
+
+    String alarmContent =
+        "'" + tomorrowRental.getItemName()
+        + "'의 반납 예정일이 내일입니다.";
+
+    String linkUrl =
+        "/mypage/index.jsp?tab=rental&rental_no="
+        + tomorrowRental.getRentalNo();
+
+    boolean exists = alarmMgr.existsRentalAlarm(
+        tomorrowRental.getMemberId(),
+        alarmKind,
+        linkUrl,
+        alarmContent
+    );
+
+    if (!exists) {
+
+        AlarmBean alarm = new AlarmBean();
+
+        alarm.setMemberId(tomorrowRental.getMemberId());
+        alarm.setAlarmKind(alarmKind);
+        alarm.setContent(alarmContent);
+        alarm.setLinkUrl(linkUrl);
+
+        alarmMgr.insertAlarm(alarm);
+    }
+}
 
 for(String memberId : overdueMembers){
 	rmgr.updateRentGrade(memberId);
@@ -745,7 +823,18 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%} %>
       			</td>
       			<td>
-      				<span class="badge b-yellow">대여 중</span>
+      				<% 
+      					LocalDate today = LocalDate.now();
+      					LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
+      					long dDay = ChronoUnit.DAYS.between(today, dueDate);
+      				%>
+      				<%if (dDay > 7){ %>
+      					<span class="badge b-yellow">대여 중</span>
+      				<%}else if (dDay > 0){ %>
+      					<span class="badge b-yellow">D-<%=dDay%></span>
+      				<%}else{ %>
+      					<span class="badge b-yellow">오늘</span>
+      				<%} %>
       				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
       					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
       				<%} %>

@@ -9,7 +9,7 @@
    테이블 : product, item
    ════════════════════════════════════════════════════════════════ */
 
-request.setAttribute("menu",  "share");            // 헤더 메뉴 활성화
+request.setAttribute("menu",  "agency");            // 헤더 메뉴 활성화
 request.setAttribute("title", "보유 물품 관리");   // 브라우저 탭 제목
 
 /* 로그인 확인 — 기관 회원만 들어올 수 있다 */
