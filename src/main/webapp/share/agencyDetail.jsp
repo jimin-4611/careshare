@@ -56,6 +56,22 @@ try {
 
 String loginType = (String) session.getAttribute("typeKey");
 String loginId = (String) session.getAttribute("idKey");
+String alertMessage = null;
+String alertMessageCode = request.getParameter("msg");
+
+if ("alertApplyOk".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청이 완료되었습니다.";
+} else if ("alertAlready".equals(alertMessageCode)) {
+	alertMessage = "이미 반납 알림을 신청한 물품입니다.";
+} else if ("alertApplyCondition".equals(alertMessageCode)) {
+	alertMessage = "현재 반납 알림을 신청할 수 없는 물품입니다.";
+} else if ("alertApplyFail".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청에 실패했습니다. 다시 시도해 주세요.";
+} else if ("alertCancelOk".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청이 취소되었습니다.";
+} else if ("alertCancelFail".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청을 취소하지 못했습니다.";
+}
 
 AgencyMgr agencyMgr = new AgencyMgr();
 AgencyBean agency = agencyMgr.getAgency(agencyNo);
@@ -169,6 +185,10 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 <main>
   <div class="detail-col">
+	<% if (alertMessage != null) { %>
+	<div class="card" role="status"><%=alertMessage%></div>
+	<% } %>
+
     <div class="a-top">
       <div class="ph">기관 사진</div>
       <div class="tx">
@@ -244,12 +264,15 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			for (int i = 0; i < productList.size(); i++) {
 				ProductBean product = productList.get(i);
 				
-			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
-			boolean hasRentedItem = itemMgr.hasRentedItem(product.getProductNo());
+			int[] itemStatusCount = itemMgr.getItemStatusCount(product.getProductNo());
+			int totalCount = itemStatusCount[0];
+			int availableCount = itemStatusCount[1];
+			int rentedCount = itemStatusCount[2];
 
 			boolean hasReturnAlert = false;
 
-			if ("USER".equals(loginType) && loginId != null) {
+			if ("USER".equals(loginType) && loginId != null
+					&& totalCount > 0 && availableCount == 0 && rentedCount > 0) {
 				hasReturnAlert = returnAlertMgr.hasAlert(
 					product.getProductNo(),
 					loginId
@@ -279,8 +302,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	<div class="pcard-info">
 
 		<div class="pcard-line">
-			전체 <b><%=itemCount[0]%>개</b> · 대여 가능
-			<b class="available-count"><%=itemCount[1]%>개</b>
+			전체 <b><%=totalCount%>개</b> · 대여 가능
+			<b class="available-count"><%=availableCount%>개</b>
 		</div>
 
 		<div class="pcard-line">
@@ -298,14 +321,14 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 	<div class="pcard-actions">
 	<%
-	if (itemCount[1] > 0) {
+	if (availableCount > 0) {
 	%>
 			<a href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>"
 			   class="btn btn-primary btn-sm">
 				대여 신청
 			</a>
 	<%
-	} else {
+	} else if (!hasReturnAlert) {
 	%>
 			<button type="button" class="btn btn-ghost btn-sm btn-none" disabled>
 				수량 없음
@@ -315,7 +338,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	%>
 
 	<%
-	if ("USER".equals(loginType) && hasRentedItem) {
+	if ("USER".equals(loginType)
+			&& totalCount > 0 && availableCount == 0 && rentedCount > 0) {
 	%>
 
 			<%
@@ -325,8 +349,30 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 				<button type="button"
 				        class="btn btn-ghost btn-sm"
 				        disabled>
-					반납 알림 신청 완료
+					알림 신청 완료
 				</button>
+
+				<form method="post"
+				      action="<%=request.getContextPath()%>/share/returnAlertProc.jsp">
+
+					<input type="hidden"
+					       name="product_no"
+					       value="<%=product.getProductNo()%>">
+
+					<input type="hidden"
+					       name="agency_no"
+					       value="<%=agencyNo%>">
+
+					<input type="hidden"
+					       name="act"
+					       value="cancel">
+
+					<button type="submit"
+					        class="btn btn-ghost btn-sm">
+						알림 취소
+					</button>
+
+				</form>
 
 			<%
 			} else {
