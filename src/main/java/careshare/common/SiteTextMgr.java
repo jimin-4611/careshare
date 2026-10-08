@@ -186,6 +186,7 @@ public class SiteTextMgr {
 	   주소의 {...} 는 previewPath 가 시연 자료의 번호로 채운다.
 	   다섯째 칸이 비어 있으면 관리자 그대로 띄운다. CAREGIVER · USER · AGENCY 면 관리자가 들어갈 수 없는
 	   화면이라, 시연 자료에서 그 회원을 하나 골라 그 회원 화면으로 띄운다 (SiteTextPreviewFilter).
+	   AGENCYNEW 는 아직 기관 가입 신청을 하지 않은(또는 반려된) 기관 회원이다. 그런 회원이 없으면 목록으로만 고친다.
 	   여기 없는 화면은 "기타" 묶음에 page_key 그대로 보이고, 화면 없이 목록으로만 고친다.
 	   메뉴 이름처럼 관리자 화면에서만 쓰는 이름이라 DB 로 빼지 않는다. */
 	private static final String[][] PAGES = {
@@ -197,6 +198,7 @@ public class SiteTextMgr {
 		{"member/zipcode",        "회원",     "주소 찾기 (작은 창)", "/member/zipcode.jsp",                         ""},
 		{"mypage",                "회원",     "마이페이지",         "/mypage/index.jsp",                           ""},
 		{"member/caregiverjoin",  "회원",     "돌보미 등록",        "/member/caregiverJoin.jsp?mode=edit",         "CAREGIVER"},
+		{"share/agencyjoin",      "회원",     "기관 가입 신청",     "/share/agencyJoin",                           "AGENCYNEW"},
 		{"care/home",             "케어",     "돌봄 찾기 홈",       "/care/home.jsp",                              ""},
 		{"care/requestform",      "케어",     "요청서 작성",        "/care/requestForm.jsp",                       ""},
 		{"care/recommend",        "케어",     "추천 돌보미",        "/care/recommend.jsp?request_no={myreq}",      "USER"},
@@ -219,6 +221,7 @@ public class SiteTextMgr {
 		{"share/qnamanage",       "쉐어",     "기관 후기·질문 관리", "/share/qnaManage.jsp",                        "AGENCY"},
 		{"community/home",        "커뮤니티", "커뮤니티 홈",        "/community/home.jsp",                         ""},
 		{"community/list",        "커뮤니티", "게시글 목록",        "/community/list.jsp",                         ""},
+		{"community/read",        "커뮤니티", "게시글 보기",        "/community/read.jsp?board_no={board}&stxView=1", ""},
 		{"community/write",       "커뮤니티", "글쓰기",             "/community/write.jsp",                        ""}
 	};
 	/** 화면 묶음 순서. 맨 끝은 PAGES 에 없는 화면 */
@@ -251,6 +254,7 @@ public class SiteTextMgr {
 		if ("CAREGIVER".equals(p[4])) return "돌보미";
 		if ("USER".equals(p[4])) return "보호자";
 		if ("AGENCY".equals(p[4])) return "기관";
+		if ("AGENCYNEW".equals(p[4])) return "가입 신청 전 기관";
 		return null;
 	}
 
@@ -322,6 +326,13 @@ public class SiteTextMgr {
 			                + "                   or (r.status = 'RENTED' and r.due_date <= date_add(curdate(), interval 1 day))))"
 			                + " order by (select count(*) from rental r join product d on d.product_no = r.product_no"
 			                + "           where d.agency_no = a.agency_no) desc, a.agency_no limit 1");
+		} else if ("AGENCYNEW".equals(p[4])) {
+			/* 기관 가입 신청 화면은 아직 신청하지 않았거나 반려된 기관 회원만 열린다 (AgencyJoinServlet).
+			   그런 회원이 없으면 null 이 되어 목록으로만 고친다 (10월 8일 추가) */
+			asId = firstValue("select m.member_id from member m left join agency a on a.member_id = m.member_id"
+			                + " where m.member_type = 'AGENCY' and m.status = 'ACTIVE'"
+			                + " and (a.agency_no is null or a.approve_status = 'REJECTED')"
+			                + " order by m.member_id limit 1");
 		}
 		if (p[4].length() > 0 && asId == null) return null;
 
@@ -343,6 +354,15 @@ public class SiteTextMgr {
 			                    + " order by p.rental_count desc, p.product_no limit 1");
 			if (v == null) return null;
 			path = path.replace("{product}", v);
+		}
+		/* 숨김 · 삭제가 아닌 질문 글 중 답변과 댓글이 가장 많은 글 (게시글 보기) — 답변 · 댓글 칸 문구가 다 보이게 (10월 8일 추가) */
+		if (path.indexOf("{board}") >= 0) {
+			String v = firstValue("select b.board_no from board b where b.category = 'QNA' and b.status not in ('HIDDEN', 'DELETED')"
+			                    + " order by (select count(*) from answer a where a.board_no = b.board_no)"
+			                    + "        + (select count(*) from comment c where c.target_kind = 'BOARD' and c.target_no = b.board_no) desc,"
+			                    + " b.board_no desc limit 1");
+			if (v == null) return null;
+			path = path.replace("{board}", v);
 		}
 		/* 보호자 본인의 모집 중 요청서 (추천 돌보미) */
 		if (path.indexOf("{myreq}") >= 0) {

@@ -63,8 +63,11 @@ if (hiddenBoardPage < 1) hiddenBoardPage = 1;
 String adminReturnUrl = request.getContextPath()
 		+ "/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=" + hiddenBoardPage;
 
-mgr.increaseHit(boardNo);
-board.setHit(board.getHit() + 1);
+/* 관리자 문구 수정 탭이 이 화면을 띄울 때(stxView=1)는 조회수를 올리지 않는다 (10월 8일 추가) */
+if (!(adminViewer && "1".equals(request.getParameter("stxView")))) {
+	mgr.increaseHit(boardNo);
+	board.setHit(board.getHit() + 1);
+}
 
 HashMap<String, String> catMap = mgr.getCategoryMap();
 String categoryName = catMap.get(board.getCategory());
