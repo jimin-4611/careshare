@@ -164,6 +164,12 @@
 		String rentalNoStr = request.getParameter("rental_no");
 		String reason = request.getParameter("reason");
 		
+		/* 거절 사유 길이 검증 */
+		if (reason != null && reason.trim().length() > 200) {
+		    response.sendError(400, "거절 사유는 200자 이내로 입력해주세요.");
+		    return;
+		}
+		
 		/* 대여 번호와 거절 사유 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || reason == null || reason.trim().equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");

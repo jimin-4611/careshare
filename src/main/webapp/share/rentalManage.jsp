@@ -1265,7 +1265,7 @@ if (totalPage > 0) {
         <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
             <input type="hidden" name="act" value="reject">
             <input type="hidden" name="rental_no" id="rejectRentalNo">
-            <textarea name="reason" class="reject-reason" placeholder="거절 사유를 입력해주세요." required></textarea>
+            <textarea name="reason" class="reject-reason" maxlength="200" placeholder="거절 사유를 입력해주세요." required></textarea>
             <div class="reject-buttons">
                 <button type="button" class="btn btn-ghost" onclick="closeReject()">취소</button>
                 <button type="submit" class="btn btn-primary">거절</button>
