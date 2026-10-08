@@ -7,7 +7,26 @@
       if ("SENIOR".equals(t)) return "어르신";
       if ("DISABLED".equals(t)) return "장애인";
       if ("INFANT".equals(t)) return "영유아·아동";
-      return (t != null) ? t : "기타";
+      return "기타";                                        // ETC 같은 코드가 그대로 나오지 않게 한다
+  }
+
+  /** 돌봄 대상 — 그 밖(ETC)이면 요청서에 직접 적은 말을 쓴다 */
+  public String getTargetLabel(String t, String etc) {
+      if ("ETC".equals(t) && etc != null && !"".equals(etc.trim())) return h(etc.trim());
+      return getTargetTypeLabel(t);
+  }
+
+  /** 돌봄 형태 — 기타(ETC)이면 요청서에 직접 적은 말을 쓴다 */
+  public String getCareTypeLabel(String t, String etc) {
+      if ("ONEDAY".equals(t)) return "하루";
+      if ("REGULAR".equals(t)) return "정기";
+      return (etc != null && !"".equals(etc.trim())) ? h(etc.trim()) : "기타";
+  }
+
+  public String getGenderLabel(String g) {
+      if ("M".equals(g)) return "남성";
+      if ("F".equals(g)) return "여성";
+      return "";
   }
 
   public String getDayBitLabel(String bit) {
@@ -331,13 +350,13 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <h2><%= pageTxt.text(termTitle) %></h2>
       <dl class="dl">
         <dt>대상</dt>
-        <dd><%= getTargetTypeLabel(req.getTargetType()) %><%
+        <dd><%= getTargetLabel(req.getTargetType(), req.getTargetEtc()) %><%
             String tAge = (req.getAgeRange() != null && !"".equals(req.getAgeRange())) ? h(req.getAgeRange()) : "";
-            String tGen = (req.getTargetGender() != null && !"".equals(req.getTargetGender())) ? h(req.getTargetGender()) : "";
+            String tGen = getGenderLabel(req.getTargetGender());
             if (tAge.length() > 0 || tGen.length() > 0) out.print(" (" + tAge + (tAge.length() > 0 && tGen.length() > 0 ? ", " : "") + tGen + ")");
         %></dd>
         <dt>기간</dt>
-        <dd><%= termStart %><%= termEnd.length() > 0 ? " ~ " + termEnd : " 부터" %> (<%= "ONEDAY".equals(req.getCareType()) ? "하루" : "정기" %>)</dd>
+        <dd><%= termStart %><%= termEnd.length() > 0 ? " ~ " + termEnd : " 부터" %> (<%= getCareTypeLabel(req.getCareType(), req.getCareTypeEtc()) %>)</dd>
         <dt>요일·시각</dt>
         <dd><%= getDayBitLabel(req.getDayBit()) %> &nbsp; <%= hm(req.getStartTime()) %> ~ <%= hm(req.getEndTime()) %></dd>
         <dt>하는 일</dt>

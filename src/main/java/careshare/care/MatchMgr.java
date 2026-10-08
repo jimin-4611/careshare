@@ -29,15 +29,38 @@ public class MatchMgr {
 		PreparedStatement pstmt = null;
 		String sql = "insert into alarm (member_id, alarm_kind, content, link_url, read_yn, reg_date)"
 		           + " values (?, ?, ?, ?, 'N', now())";
+		/* 알림 문구 칸은 200자다. 취소 사유처럼 사람이 쓴 말이 붙으면 넘칠 수 있어, 넘으면 줄이고 "…" 를 붙인다
+		   (넘치면 저장이 막혀 알림이 통째로 사라지고, 같은 연결의 다른 일까지 되돌려진다) */
+		String text = (content == null) ? "" : content;
+		if (text.length() > 200) text = text.substring(0, 199) + "…";
 		try {
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
 			pstmt.setString(2, kind);
-			pstmt.setString(3, content);
+			pstmt.setString(3, text);
 			pstmt.setString(4, linkUrl);
 			pstmt.executeUpdate();
 		} finally {
 			if (pstmt != null) pstmt.close();
+		}
+	}
+
+	/** 등급 코드를 화면에 쓰는 이름으로 (알림에 CAUTION 같은 영어가 그대로 나가지 않게) */
+	public static String gradeName(String grade) {
+		if ("EXCELLENT".equals(grade)) return "우수";
+		if ("NORMAL".equals(grade))    return "일반";
+		if ("CAUTION".equals(grade))   return "주의";
+		if ("LIMITED".equals(grade))   return "제한";
+		return grade == null ? "" : grade;
+	}
+
+	/** 이 돌보미가 들어 있던 요청서의 추천을 다시 계산한다 (등급·평점·경험이 바뀌면 점수가 달라진다). 연결을 닫은 뒤에 부른다 */
+	private void recalcRecommend(String caregiverId) {
+		if (caregiverId == null || "".equals(caregiverId)) return;
+		try {
+			new CaregiverMgr().recalcRecommend(caregiverId);
+		} catch (Exception e) {
+			e.printStackTrace();
 		}
 	}
 
@@ -47,6 +70,9 @@ public class MatchMgr {
 	 * 주의: 확정 후 취소 1~2회
 	 * 제한: 확정 후 취소 3회 이상
 	 * 일반: 기본
+	 *
+	 * 취소 건수는 그 회원이 직접 취소한 것만 센다 (canceled_by). 취소를 당한 쪽은 세지 않는다.
+	 * 누가 취소했는지 모르는 옛 건(canceled_by 가 NULL)은 예전처럼 낀 쪽 모두에게 센다.
 	 */
 	public void updateMatchGrade(Connection con, String memberId) {
 		PreparedStatement pstmt = null;
@@ -69,10 +95,12 @@ public class MatchMgr {
 			// 확정 후 취소 건수 조회 (matched_date 가 있는 상태에서 CANCELED 된 건)
 			sql = "select count(*)"
 			    + "  from care_request"
-			    + " where (member_id = ? or caregiver_id = ?) and status = 'CANCELED' and matched_date is not null";
+			    + " where (member_id = ? or caregiver_id = ?) and status = 'CANCELED' and matched_date is not null"
+			    + "   and (canceled_by = ? or canceled_by is null)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
 			pstmt.setString(2, memberId);
+			pstmt.setString(3, memberId);
 			rs = pstmt.executeQuery();
 			int cancelCnt = 0;
 			if (rs.next()) cancelCnt = rs.getInt(1);
@@ -125,7 +153,7 @@ public class MatchMgr {
 					&& !oldGrade.equals(updatedGrade)) {
 				insertAlarm(con, memberId, "MATCH",
 						"매칭 신뢰 등급이 변경되었습니다. 현재 등급은 "
-						+ updatedGrade + "입니다. 마이페이지에서 확인해 주세요.",
+						+ gradeName(updatedGrade) + "입니다. 마이페이지에서 확인해 주세요.",
 						"/mypage/index.jsp?tab=trust");
 			}
 
@@ -147,6 +175,10 @@ public class MatchMgr {
 	/**
 	 * ver 가 있으면 수락하려는 사람이 본 제안과 지금 제안이 같을 때만 수락한다 (제안은 수락 전까지 고칠 수 있다).
 	 * 수락해도 요청서의 일정·금액은 바꾸지 않는다. 협의된 일정과 금액은 연결(care_link.offer_*)에 남는다.
+	 *
+	 * 한 트랜잭션으로 처리한다. 요청서 행을 먼저 잠그고(for update) 모집 중(RECRUIT)인지, 연결이 아직 제안됨(OFFERED)인지,
+	 * 돌보미가 지금 확정될 수 있는 상태인지를 다시 확인한 뒤에 바꾼다.
+	 * 그래서 같은 요청서의 서로 다른 제안을 동시에 수락해도 확정은 한 건만 생기고, 하나라도 실패하면 모두 되돌린다.
 	 */
 	public void acceptOffer(int linkNo, String memberId, String ver) {
 		Connection con = null;
@@ -155,57 +187,92 @@ public class MatchMgr {
 		String sql = null;
 
 		try {
-			con = pool.getConnection();
+			// 받은 쪽만 수락할 수 있다 (MAT-10). 돌보미가 보낸 제안은 보호자가, 보호자가 보낸 돌봄 요청은 돌보미가 받는다
+			if (!isOfferReceiver(linkNo, memberId)) return;
 
-			// 1. 연결 정보 및 요청서 조회
-			sql = "select l.request_no, l.caregiver_id, l.offer_start, l.offer_end, l.offer_pay, r.member_id as client_id"
-			    + "  from care_link l"
-			    + "  join care_request r on l.request_no = r.request_no"
-			    + " where l.link_no = ? and l.status = 'OFFERED'";
+			con = pool.getConnection();
+			con.setAutoCommit(false);
+
+			// 1. 연결이 속한 요청서와 보호자
+			sql = "select l.request_no, l.caregiver_id, r.member_id"
+			    + "  from care_link l join care_request r on l.request_no = r.request_no"
+			    + " where l.link_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			rs = pstmt.executeQuery();
+			if (!rs.next()) { con.rollback(); return; }
+			int requestNo = rs.getInt(1);
+			String caregiverId = rs.getString(2);
+			String clientId = rs.getString(3);
+			rs.close();
+			pstmt.close();
 
-			int requestNo = 0;
-			String caregiverId = null;
-			String offerStart = null;
-			String offerEnd = null;
-			int offerPay = 0;
-			String clientId = null;
+			// 2. 요청서 행을 잠그고 아직 모집 중인지 본다 — 동시에 다른 제안이 수락되는 것을 한 줄로 세운다
+			sql = "select status from care_request where request_no = ? for update";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, requestNo);
+			rs = pstmt.executeQuery();
+			if (!rs.next() || !"RECRUIT".equals(rs.getString(1))) { con.rollback(); return; }
+			rs.close();
+			pstmt.close();
 
-			if (rs.next()) {
-				requestNo = rs.getInt(1);
-				caregiverId = rs.getString(2);
-				offerStart = rs.getString(3);
-				offerEnd = rs.getString(4);
-				offerPay = rs.getInt(5);
-				clientId = rs.getString(6);
+			// 3. 연결을 잠그고 아직 제안됨(OFFERED)인지, 내가 본 제안 그대로인지 본다
+			sql = "select status, offer_start, offer_end, offer_pay, offer_date from care_link where link_no = ? for update";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			if (!rs.next() || !"OFFERED".equals(rs.getString(1))) { con.rollback(); return; }
+			if (ver != null) {                       // 내가 본 제안이 그 사이 고쳐졌으면 수락하지 않는다
+				CareLinkBean cur = new CareLinkBean();
+				cur.setOfferStart(rs.getString(2));
+				cur.setOfferEnd(rs.getString(3));
+				cur.setOfferPay(rs.getInt(4));
+				cur.setOfferDate(rs.getString(5));
+				if (!ver.equals(offerVersion(cur))) { con.rollback(); return; }
 			}
 			rs.close();
 			pstmt.close();
 
-			// 받은 쪽만 수락할 수 있다 (MAT-10). 돌보미가 보낸 제안은 보호자가, 보호자가 보낸 돌봄 요청은 돌보미가 받는다
-			if (requestNo == 0 || clientId == null || !isOfferReceiver(linkNo, memberId)) return;
-			if (ver != null) {                       // 내가 본 제안이 그 사이 고쳐졌으면 수락하지 않는다
-				CareLinkBean cur = getLink(linkNo);
-				if (cur == null || !ver.equals(offerVersion(cur))) return;
-			}
+			// 4. 돌보미가 지금 확정될 수 있는 상태인지 — 승인되고 활동 중이며 제한 등급이 아니어야 한다 (쉬는 중·정지·제한은 확정할 수 없다)
+			sql = "select count(*) from caregiver c join member m on m.member_id = c.member_id"
+			    + " where c.member_id = ? and c.approve_status = 'APPROVED' and c.active_yn = 'Y'"
+			    + "   and m.status = 'ACTIVE' and m.match_grade != 'LIMITED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, caregiverId);
+			rs = pstmt.executeQuery();
+			boolean okCgv = rs.next() && rs.getInt(1) > 0;
+			rs.close();
+			pstmt.close();
+			if (!okCgv) { con.rollback(); return; }
 
-			// 2. 해당 연결 ACCEPTED 변경
+			// 5. 해당 연결 ACCEPTED 변경
 			sql = "update care_link set status = 'ACCEPTED', reply_date = now() where link_no = ? and status = 'OFFERED'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
-			pstmt.executeUpdate();
+			if (pstmt.executeUpdate() != 1) { con.rollback(); return; }
 			pstmt.close();
 
-			// 3. 탈락된 다른 돌보미들 조회 후 알림 생성 & CLOSED 처리
+			// 6. 요청서 MATCHED 처리 — 요청서 자체는 그대로 두고 확정 돌보미와 확정 일시만 적는다
+			sql = "update care_request"
+			    + "   set status = 'MATCHED', caregiver_id = ?, matched_date = now()"
+			    + " where request_no = ? and member_id = ? and status = 'RECRUIT'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, caregiverId);
+			pstmt.setInt(2, requestNo);
+			pstmt.setString(3, clientId);
+			if (pstmt.executeUpdate() != 1) { con.rollback(); return; }
+			pstmt.close();
+
+			// 7. 탈락된 다른 돌보미들 조회 후 알림 생성 & CLOSED 처리 — 알림은 그 사람의 대화방으로 이어진다
 			sql = "select link_no, caregiver_id from care_link where request_no = ? and link_no != ? and status in ('CHAT', 'OFFERED')";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			pstmt.setInt(2, linkNo);
 			rs = pstmt.executeQuery();
+			Vector<Integer> otherLinks = new Vector<Integer>();
 			Vector<String> otherCaregivers = new Vector<String>();
 			while (rs.next()) {
+				otherLinks.addElement(rs.getInt(1));
 				otherCaregivers.addElement(rs.getString(2));
 			}
 			rs.close();
@@ -218,32 +285,22 @@ public class MatchMgr {
 			pstmt.executeUpdate();
 			pstmt.close();
 
-			for (String otherId : otherCaregivers) {
-				insertAlarm(con, otherId, "MATCH", "문의/제안을 진행하던 요청서(#" + requestNo + ")가 다른 돌보미와 매칭이 확정되어 대화가 종료되었습니다.", "/care/chat.jsp?link_no=" + linkNo);
+			for (int i = 0; i < otherCaregivers.size(); i++) {
+				insertAlarm(con, otherCaregivers.get(i), "MATCH", "문의/제안을 진행하던 요청서(#" + requestNo + ")가 다른 돌보미와 매칭이 확정되어 대화가 종료되었습니다.",
+				            "/care/chat.jsp?link_no=" + otherLinks.get(i));
 			}
 
-			// 4. 요청서 MATCHED 처리 — 요청서 자체는 그대로 두고 확정 돌보미와 확정 일시만 적는다
-			sql = "update care_request"
-			    + "   set status = 'MATCHED', caregiver_id = ?, matched_date = now()"
-			    + " where request_no = ? and member_id = ? and status = 'RECRUIT'";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, caregiverId);
-			pstmt.setInt(2, requestNo);
-			pstmt.setString(3, clientId);
-			pstmt.executeUpdate();
-			pstmt.close();
-
-			// 5. 구직 공고는 여기서 닫지 않는다. 매칭이 확정되면 돌보미가 마감할지 고른다 (CGV-07)
+			// 8. 구직 공고는 여기서 닫지 않는다. 매칭이 확정되면 돌보미가 마감할지 고른다 (CGV-07)
 			//    → 매칭 상세(8)·돌보미 마이페이지(9-1) 의 안내에서 jobProc.jsp 로 마감한다
 
-			// 6. 추천 결과 삭제
+			// 9. 추천 결과 삭제
 			sql = "delete from recommend where request_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			pstmt.executeUpdate();
 			pstmt.close();
 
-			// 7. 양측 매칭 확정 알림 생성 (NTF-02)
+			// 10. 양측 매칭 확정 알림 생성 (NTF-02)
 			String url = "/care/matchDetail.jsp?link_no=" + linkNo;
 			if (memberId.equals(clientId)) {         // 보호자가 돌보미의 제안을 수락
 				insertAlarm(con, clientId, "MATCH", "돌봄 매칭이 확정되었습니다. 상대방의 실명과 연락처를 확인해 보세요.", url);
@@ -253,11 +310,43 @@ public class MatchMgr {
 				insertAlarm(con, clientId, "MATCH", "돌보미가 돌봄 요청을 수락하여 매칭이 확정되었습니다.", url);
 			}
 
+			con.commit();
+
+		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
+			e.printStackTrace();
+		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
+	/**
+	 * 이 연결의 돌보미가 지금 확정될 수 있는 상태인지 — 승인되고 활동 중이며 정지·탈퇴·제한 등급이 아니어야 한다.
+	 * acceptOffer 가 안에서 같은 확인을 하지만, 화면에 이유를 알려 주려고 먼저 물어볼 수 있게 따로 둔다.
+	 */
+	public boolean isCaregiverConfirmable(int linkNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		boolean ok = false;
+		try {
+			con = pool.getConnection();
+			String sql = "select count(*) from care_link l"
+			           + "  join caregiver c on c.member_id = l.caregiver_id"
+			           + "  join member m on m.member_id = c.member_id"
+			           + " where l.link_no = ? and c.approve_status = 'APPROVED' and c.active_yn = 'Y'"
+			           + "   and m.status = 'ACTIVE' and m.match_grade != 'LIMITED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			ok = rs.next() && rs.getInt(1) > 0;
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
+		return ok;
 	}
 
 	/**
@@ -289,6 +378,82 @@ public class MatchMgr {
 	}
 
 	/**
+	 * 수락 전의 대화·제안을 끝낸다 — 문의 중(CHAT)이든 제안됨(OFFERED)이든 연결의 두 사람 누구나 할 수 있다.
+	 *   · 문의 중에 끝내기 = 문의 종료
+	 *   · 제안됨에서 보낸 쪽이 끝내기 = 제안(돌봄 요청) 철회
+	 *   · 제안됨에서 받은 쪽이 끝내기 = 거절 (rejectOffer 와 같다)
+	 * 모두 연결이 거절됨(REJECTED)이 되어 대화가 닫히고, 신뢰 등급에는 아무 영향이 없다 (패널티 없음).
+	 * 수락된 뒤의 거절은 취소(cancelMatch)이고 그쪽에서 먼저 거절한 사람이 패널티를 받는다.
+	 * 상대에게 알림이 간다. 수락과 동시에 눌러도 상태 조건(where)이 하나만 통과시킨다.
+	 * 반환 : 끝냈으면 true
+	 */
+	public boolean endLink(int linkNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		boolean done = false;
+
+		try {
+			con = pool.getConnection();
+			con.setAutoCommit(false);
+
+			// 연결 행을 잠그고 당사자 · 상태를 확인한다
+			sql = "select l.status, l.caregiver_id, r.member_id"
+			    + "  from care_link l join care_request r on r.request_no = l.request_no"
+			    + " where l.link_no = ? for update";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			if (!rs.next()) { con.rollback(); return false; }
+			String status = rs.getString(1);
+			String cgv = rs.getString(2);
+			String guard = rs.getString(3);
+			rs.close();
+			pstmt.close();
+			if (memberId == null || (!memberId.equals(cgv) && !memberId.equals(guard))) { con.rollback(); return false; }
+			if (!"CHAT".equals(status) && !"OFFERED".equals(status)) { con.rollback(); return false; }
+
+			// 제안됨이면 보낸 쪽이 누구인지로 알림 문구를 정한다 (같은 트랜잭션 안에서 안내 메시지를 읽는다)
+			String note;
+			if ("CHAT".equals(status)) {
+				note = "상대가 문의를 종료했습니다. 더 이상 대화할 수 없습니다.";
+			} else {
+				sql = "select sender_id from chat_message where link_no = ?"
+				    + "   and (content like '[제안]%' or content like '[돌봄 요청]%') order by msg_no desc limit 1";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setInt(1, linkNo);
+				rs = pstmt.executeQuery();
+				String offerer = rs.next() ? rs.getString(1) : cgv;
+				rs.close();
+				pstmt.close();
+				note = memberId.equals(offerer) ? "상대가 보낸 제안을 철회했습니다. 더 이상 대화할 수 없습니다."
+				                                 : "상대가 제안을 거절했습니다. 더 이상 대화할 수 없습니다.";
+			}
+
+			sql = "update care_link set status = 'REJECTED', reply_date = now() where link_no = ? and status = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			pstmt.setString(2, status);
+			if (pstmt.executeUpdate() != 1) { con.rollback(); return false; }
+			pstmt.close();
+			pstmt = null;
+
+			String partner = memberId.equals(cgv) ? guard : cgv;
+			insertAlarm(con, partner, "MATCH", note, "/care/chat.jsp?link_no=" + linkNo);
+			con.commit();
+			done = true;
+		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
+			e.printStackTrace();
+		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return done;
+	}
+
+	/**
 	 * 확정 매칭 취소 (MAT-11, TRS-02, NTF-02)
 	 */
 	public void cancelMatch(int requestNo, String memberId, String cancelReason) {
@@ -296,9 +461,11 @@ public class MatchMgr {
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
+		String recalcId = null;          // 등급이 바뀐 돌보미 — 연결을 닫은 뒤 추천을 다시 계산한다
 
 		try {
 			con = pool.getConnection();
+			con.setAutoCommit(false);
 
 			// 상대방 확인
 			// 계약 종료일(수락된 제안의 종료일)이 지나면 취소할 수 없다. 종료일이 없는 옛 연결은 제한하지 않는다
@@ -320,15 +487,17 @@ public class MatchMgr {
 
 			if (clientId == null || (!clientId.equals(memberId) && !caregiverId.equals(memberId))) return;
 
-			// 1. 요청서 상태 변경 (취소)
-			sql = "update care_request set status = 'CANCELED', cancel_reason = ?"
+			// 1. 요청서 상태 변경 (취소) — 누가 취소했는지 함께 적는다 (취소를 당한 쪽의 등급을 깎지 않으려고)
+			//    이미 취소·완료된 건이면 0건이 바뀐다. 두 번 눌렀을 때 등급과 알림이 두 번 처리되지 않게 여기서 멈춘다
+			sql = "update care_request set status = 'CANCELED', cancel_reason = ?, canceled_by = ?"
 			    + " where request_no = ? and status = 'MATCHED' and (member_id = ? or caregiver_id = ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, cancelReason);
-			pstmt.setInt(2, requestNo);
-			pstmt.setString(3, memberId);
+			pstmt.setString(2, memberId);
+			pstmt.setInt(3, requestNo);
 			pstmt.setString(4, memberId);
-			pstmt.executeUpdate();
+			pstmt.setString(5, memberId);
+			if (pstmt.executeUpdate() != 1) { con.rollback(); return; }
 			pstmt.close();
 
 			// 2. 취소자 매칭 신뢰 등급 재산정 (TRS-02)
@@ -338,11 +507,17 @@ public class MatchMgr {
 			String partnerId = memberId.equals(clientId) ? caregiverId : clientId;
 			insertAlarm(con, partnerId, "MATCH", "확정되었던 돌봄 매칭(#" + requestNo + ")이 취소되었습니다. 사유: " + cancelReason, "/care/matchDetail.jsp?request_no=" + requestNo);
 
+			con.commit();
+			if (memberId.equals(caregiverId)) recalcId = caregiverId;      // 돌보미가 취소했으면 등급이 바뀌어 추천 점수가 달라진다
+
 		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
 			e.printStackTrace();
 		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
 			pool.freeConnection(con, pstmt, rs);
 		}
+		recalcRecommend(recalcId);
 	}
 
 	/**
@@ -353,15 +528,18 @@ public class MatchMgr {
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
+		String recalcId = null;          // 경험·등급이 바뀐 돌보미 — 연결을 닫은 뒤 추천을 다시 계산한다
 
 		try {
 			con = pool.getConnection();
+			con.setAutoCommit(false);
 
 			// 1. 대상 조회
-			// 계약 종료일이 지난 뒤에만 완료할 수 있다. 종료일이 없는 옛 연결은 제한하지 않는다
+			// 계약 종료일이 지난 뒤에만 완료할 수 있다.
+			// 종료일이 없는 건(끝을 정하지 않은 정기 돌봄)은 돌봄이 시작된 뒤(시작일 이후)에만 완료할 수 있다 — 확정한 날 바로 완료되지 않게
 			sql = "select caregiver_id, member_id from care_request r where request_no = ? and member_id = ? and status = 'MATCHED'"
 			    + " and not exists (select 1 from care_link l where l.request_no = r.request_no and l.status = 'ACCEPTED'"
-			    + "                  and l.offer_end is not null and l.offer_end >= curdate())";
+			    + "                  and (l.offer_end >= curdate() or (l.offer_end is null and l.offer_start > curdate())))";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			pstmt.setString(2, memberId);
@@ -378,13 +556,14 @@ public class MatchMgr {
 
 			if (caregiverId == null) return;
 
-			// 2. 상태 DONE 변경
+			// 2. 상태 DONE 변경 — 이미 완료·취소된 건이면 0건이 바뀐다. 두 번 눌렀을 때
+			//    완료 수와 경험 태그가 두 번 올라가지 않게 여기서 멈춘다
 			sql = "update care_request set status = 'DONE', done_date = now()"
 			    + " where request_no = ? and member_id = ? and status = 'MATCHED'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			pstmt.setString(2, memberId);
-			pstmt.executeUpdate();
+			if (pstmt.executeUpdate() != 1) { con.rollback(); return; }
 			pstmt.close();
 
 			// 3. 상황 태그 누적 (MAT-12)
@@ -441,11 +620,17 @@ public class MatchMgr {
 			// 6. 보호자에게 후기 작성 알림 발송
 			insertAlarm(con, clientId, "MATCH", "돌봄이 완료되었습니다. 돌보미에 대한 솔직한 후기를 남겨주세요.", "/care/matchDetail.jsp?request_no=" + requestNo);
 
+			con.commit();
+			recalcId = caregiverId;          // 완료 수·경험 태그·등급이 바뀌어 추천 점수가 달라진다
+
 		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
 			e.printStackTrace();
 		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
 			pool.freeConnection(con, pstmt, rs);
 		}
+		recalcRecommend(recalcId);
 	}
 
 	/**
@@ -456,6 +641,7 @@ public class MatchMgr {
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
+		String recalcId = null;          // 평점이 바뀐 돌보미 — 연결을 닫은 뒤 추천을 다시 계산한다
 
 		try {
 			con = pool.getConnection();
@@ -504,12 +690,14 @@ public class MatchMgr {
 			pstmt.setInt(2, reviewCount);
 			pstmt.setString(3, caregiverId);
 			pstmt.executeUpdate();
+			recalcId = caregiverId;
 
 		} catch (Exception e) {
 			e.printStackTrace();
 		} finally {
 			pool.freeConnection(con, pstmt, rs);
 		}
+		recalcRecommend(recalcId);       // 평점이 바뀌면 추천 점수도 달라진다
 	}
 
 	public CareLinkBean getLink(int linkNo) {
@@ -950,7 +1138,7 @@ public class MatchMgr {
 			con.setAutoCommit(false);
 
 			// 보호자와 요청서 기간
-			sql = "select member_id, start_date, end_date from care_request where request_no = ?";
+			sql = "select member_id, start_date, end_date, care_type from care_request where request_no = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, requestNo);
 			rs = pstmt.executeQuery();
@@ -959,6 +1147,9 @@ public class MatchMgr {
 			if (!fromCaregiver) {
 				offerStart = rs.getString(2);
 				offerEnd   = rs.getString(3);
+				/* 하루 돌봄은 종료일을 적지 않아 end_date 가 비어 있다. 그대로 두면 계약 종료일이 없는 것이 되어
+				   확정한 날 바로 "돌봄 완료" 를 누를 수 있다. 하루 돌봄은 시작한 그날이 종료일이다 */
+				if (offerEnd == null && "ONEDAY".equals(rs.getString(4))) offerEnd = offerStart;
 			}
 			rs.close();
 			pstmt.close();
@@ -1152,8 +1343,13 @@ public class MatchMgr {
 		CareRequestBean q = getRequest(requestNo);
 		CareLinkBean l = getAcceptedLink(requestNo);
 		if (q == null || l == null || !"MATCHED".equals(q.getStatus())) return false;
+		String today = java.time.LocalDate.now().toString();
 		String end = l.getOfferEnd();
-		return end == null || end.length() < 10 || end.substring(0, 10).compareTo(java.time.LocalDate.now().toString()) < 0;
+		if (end != null && end.length() >= 10) return end.substring(0, 10).compareTo(today) < 0;
+		/* 종료일이 없는 건(끝을 정하지 않은 정기 돌봄)은 돌봄이 시작된 뒤에만 완료할 수 있다.
+		   시작일도 없는 아주 옛 건만 제한하지 않는다 (completeCare 의 where 절과 같은 기준) */
+		String start = l.getOfferStart();
+		return start == null || start.length() < 10 || start.substring(0, 10).compareTo(today) <= 0;
 	}
 
 	/**

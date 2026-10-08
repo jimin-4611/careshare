@@ -171,6 +171,9 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 
   <div class="body">
 <% if ("PENDING".equals(appr)) { %>
+<%   if ("certpending".equals(msg)) { %>
+    <div class="notice-line">보유 자격이 바뀌어 관리자가 다시 확인합니다. 승인될 때까지 검색·추천·제안에서 빠집니다.</div>
+<%   } %>
     <div class="notice-line"><%= pageTxt.text("care.caregivermypage.state.pending") %></div>
 <% } else if ("REJECTED".equals(appr)) { %>
     <div class="notice-line" style="background:#fff;border:1px solid var(--danger);color:var(--danger)">
@@ -255,10 +258,17 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
 <%     for (CareRequestBean r : reviews) {
          StringBuilder stars = new StringBuilder();
          for (int s = 1; s <= 5; s++) stars.append(s <= r.getRating() ? "★" : "☆");
-         String w = r.getMemberId();
-         w = (w != null && w.length() > 1) ? w.substring(0, 1) + "○○" : w; %>
+         /* 작성자는 돌보미 프로필과 같게 보인다 — 보호자 이름의 첫 글자만, 탈퇴한 회원은 "탈퇴한 회원" (MEM-07).
+            전에는 아이디 첫 글자를 보여 주었고 탈퇴 회원 처리가 없었다 */
+         String w;
+         if ("WITHDRAWN".equals(r.getWriterStatus())) {
+           w = "탈퇴한 회원";
+         } else {
+           String wn = r.getWriterName();
+           w = (wn == null || wn.length() == 0) ? "보호자" : "보호자 " + wn.substring(0, 1) + "○○";
+         } %>
       <div class="rv">
-        <div class="rh"><b>보호자 <%=h(w)%></b><span class="star"><%=stars%></span><span><%=day10(r.getReviewDate())%></span></div>
+        <div class="rh"><b><%=h(w)%></b><span class="star"><%=stars%></span><span><%=day10(r.getReviewDate())%></span></div>
         <p><%=h(r.getReview())%></p>
       </div>
 <%     } %>

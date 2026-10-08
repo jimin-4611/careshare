@@ -102,6 +102,9 @@ public class RecommendMgr {
 
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
+			/* 필요한 도움의 "기타" 는 보호자가 직접 적은 말이라 돌보미의 업무 목록과 맞춰 볼 수 없다.
+			   그대로 두면 분모만 늘어 기타를 고른 요청서의 업무 점수가 깎인다 (돌보미 쪽 RequestRecommendMgr 도 같게 뺀다) */
+			rHelp.removeAll(java.util.Collections.singleton("기타"));
 			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
 			/* 추천 이유 문장에는 태그 이름을 쓴다. 코드(S01)가 그대로 화면에 나가지 않게 (10월 6일 수정) */
 			Vector<String> rTagName = getTagName(con, rTag);

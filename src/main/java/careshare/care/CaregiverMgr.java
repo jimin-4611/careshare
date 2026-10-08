@@ -689,12 +689,13 @@ public class CaregiverMgr {
 		careshare.common.MemberBean bean = null;
 		try {
 			con = pool.getConnection();
-			String sql = "select member_id, name, phone, gu, match_grade, profile_img from member where member_id = ?";
+			String sql = "select member_id, name, phone, gu, match_grade, profile_img, status from member where member_id = ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
 			rs = pstmt.executeQuery();
 			if (rs.next()) {
 				bean = new careshare.common.MemberBean();
+				bean.setStatus(rs.getString(7));
 				bean.setMemberId(rs.getString(1));
 				bean.setName(rs.getString(2));
 				bean.setPhone(rs.getString(3));
@@ -1004,6 +1005,8 @@ public class CaregiverMgr {
 	 * 추천을 다시 계산해야 하는 요청서 번호들. 프로필·활동 상태가 바뀔 때 부른다 (5장 "추천 다시 계산").
 	 * 이 돌보미가 이미 추천 결과에 들어 있는 요청서(빠져야 할 수 있다)와,
 	 * 모집 중이면서 이 돌보미의 활동 지역에 있는 요청서(새로 들어갈 수 있다)를 합친다.
+	 * 모집 중이 아닌 요청서(만료·취소·확정)는 뺀다. makeRecommend 는 요청서 상태를 보지 않고 계산해서,
+	 * 끝난 요청서의 옛 추천 줄까지 다시 계산하면 이미 지운 추천이 되살아난다.
 	 */
 	public Vector<Integer> listRecalcRequestNo(String memberId) {
 		Connection con = null;
@@ -1014,7 +1017,8 @@ public class CaregiverMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select request_no from recommend where caregiver_id = ? and request_no is not null"
+			sql = "select rc.request_no from recommend rc join care_request q on q.request_no = rc.request_no"
+			    + "  where rc.caregiver_id = ? and q.status = 'RECRUIT'"
 			    + " union"
 			    + " select r.request_no from care_request r where r.status = 'RECRUIT'"
 			    + "    and r.gu in (select o.code_value from caregiver_option o where o.member_id = ? and o.kind = 'REGION')"
@@ -1030,6 +1034,79 @@ public class CaregiverMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return vlist;
+	}
+
+	/**
+	 * 승인된 돌보미가 보유 자격을 새로 더하거나 바꿨을 때 승인 대기로 되돌린다 (CGV-03).
+	 * 활동 여부(active_yn)는 그대로 둔다. 승인되면 관리자 화면이 updateApprove 로 다시 승인 상태로 바꾼다.
+	 */
+	public void requestReapproval(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		try {
+			con = pool.getConnection();
+			pstmt = con.prepareStatement("update caregiver set approve_status = 'PENDING', reject_reason = null"
+			                           + " where member_id = ? and approve_status = 'APPROVED'");
+			pstmt.setString(1, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
+	 * 지금 이 돌보미에게 문의할 수 있는지 — 승인되고 활동 중이며, 회원 상태가 정상(탈퇴·정지 아님)이고 제한 등급이 아니어야 한다.
+	 * 돌보미 찾기·추천·돌봄 요청(checkRequestSend)과 같은 기준이다.
+	 */
+	public boolean isInquirable(String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		boolean ok = false;
+		try {
+			con = pool.getConnection();
+			String sql = "select count(*) from caregiver c join member m on m.member_id = c.member_id"
+			           + " where c.member_id = ? and c.approve_status = 'APPROVED' and c.active_yn = 'Y'"
+			           + "   and m.status = 'ACTIVE' and m.match_grade != 'LIMITED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			ok = rs.next() && rs.getInt(1) > 0;
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return ok;
+	}
+
+	/**
+	 * 이 돌보미가 들어 있던(또는 들어갈 수 있는) 요청서의 추천을 모두 다시 계산한다.
+	 * 프로필·활동 상태·공고 말고도 등급·평점·완료 횟수·경험 태그가 바뀌면 점수가 달라지므로 그때마다 부른다.
+	 * 이미 끝난 요청서에 남은 이 돌보미의 옛 추천 줄은 함께 지운다. 계산이 연결을 따로 열므로 열어 둔 연결 없이 부른다.
+	 */
+	public void recalcRecommend(String memberId) {
+		if (memberId == null || "".equals(memberId)) return;
+
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		try {
+			con = pool.getConnection();
+			pstmt = con.prepareStatement("delete from recommend where caregiver_id = ? and request_no in"
+			                           + " (select request_no from care_request where status <> 'RECRUIT')");
+			pstmt.setString(1, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+
+		RecommendMgr rec = new RecommendMgr();
+		Vector<Integer> nos = listRecalcRequestNo(memberId);
+		for (int i = 0; i < nos.size(); i++) rec.makeRecommend(nos.get(i).intValue());
 	}
 
 	/**

@@ -302,7 +302,9 @@ Vector<UploadFileBean> fileList = new Vector<UploadFileBean>();
 
 if (photoSaved != null) {
 	File src = new File(tempDir, photoSaved);
-	String newSavedName = memberId + "_profile_" + System.currentTimeMillis() + "_" + photoSaved;
+	/* 저장 이름에는 올린 파일의 원래 이름을 붙이지 않는다 — 이름에 ".." 나 공백·특수문자가 있으면 파일을 열 수 없다.
+	   확장자는 위에서 허용 목록으로 검사한 값만 쓴다 */
+	String newSavedName = memberId + "_profile_" + System.currentTimeMillis() + "." + photoSaved.substring(photoSaved.lastIndexOf('.') + 1).toLowerCase();
 	File dest = new File(UploadPath.PROFILE, newSavedName);
 	try {
 		Files.move(src.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -318,7 +320,7 @@ if (photoSaved != null) {
 }
 if (certSaved != null) {
 	File src = new File(tempDir, certSaved);
-	String newSavedName = memberId + "_cert_" + System.currentTimeMillis() + "_" + certSaved;
+	String newSavedName = memberId + "_cert_" + System.currentTimeMillis() + "." + certSaved.substring(certSaved.lastIndexOf('.') + 1).toLowerCase();
 	File dest = new File(UploadPath.CERT, newSavedName);
 	try {
 		Files.move(src.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -335,13 +337,35 @@ if (certSaved != null) {
 
 // 9. DB 저장 — 반려 후 재신청이면 고치고, 처음이면 새로 넣는다
 if (edit) {
+	/* 보유 자격은 관리자가 자격증 사본으로 확인한 값이다. 고치기에서 자격을 새로 더하거나 바꾸거나 사본을 새로 올리면
+	   승인을 다시 받아야 한다. 자격을 빼는 것만이면 확인할 것이 없으므로 바로 반영한다.
+	   (고치기 전의 자격은 updateCaregiver 가 옵션을 지우기 전에 읽어 둔다) */
+	boolean certChanged = certSaved != null;
+	Vector<CaregiverOptionBean> oldCerts = cMgr.listOption(memberId, "CERT");
+	if (certs != null) {
+		for (int i = 0; i < certs.length && !certChanged; i++) {
+			boolean had = false;
+			for (CaregiverOptionBean oc : oldCerts) {
+				if (certs[i].equals(oc.getCodeValue())) {
+					had = true;
+					// "그 밖" 은 직접 적은 말이 달라졌어도 바뀐 것이다
+					if ("ETC".equals(certs[i]) && !certEtc.trim().equals(oc.getEtcText() == null ? "" : oc.getEtcText().trim())) had = false;
+					break;
+				}
+			}
+			if (!had) certChanged = true;
+		}
+	}
+
 	cMgr.updateCaregiver(cBean, optList);
 	cMgr.insertUploadFiles(memberId, fileList);
+	boolean wasApproved = "APPROVED".equals(old.getApproveStatus());
+	if (certChanged && wasApproved) cMgr.requestReapproval(memberId);      // 승인 대기로 되돌린다 — 검색·추천·제안에서 빠지고 관리자가 다시 확인한다
 	// 프로필이 바뀌었으니 이 돌보미가 들어 있던 추천을 다시 계산한다
 	RecommendMgr rec = new RecommendMgr();
 	Vector<Integer> recNos = cMgr.listRecalcRequestNo(memberId);
 	for (int i = 0; i < recNos.size(); i++) rec.makeRecommend(recNos.get(i).intValue());
-	response.sendRedirect(request.getContextPath() + "/care/caregiverMypage.jsp");
+	response.sendRedirect(request.getContextPath() + "/care/caregiverMypage.jsp" + ((certChanged && wasApproved) ? "?msg=certpending" : ""));
 	return;
 } else if (reapply) {
 	cMgr.reapplyCaregiver(cBean, optList, fileList);

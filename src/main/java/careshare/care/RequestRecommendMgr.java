@@ -3,6 +3,7 @@ package careshare.care;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Date;
 import java.sql.Time;
 import java.util.Vector;
 
@@ -16,7 +17,8 @@ import careshare.common.DBConnectionMgr;
  * (listForProfile 처럼 저장하지 않는다. 새 요청서가 올라올 때마다 모든 돌보미의 결과를 고쳐 둘 필요가 없다)
  *
  * 기준은 같은 점수다. 일정 28 · 업무 24 · 상황 경험 14 · 평점 14 · 신뢰와 응답 15 · 선호 성별 5
- *   - 일정은 모집 중인 내 구직 공고가 있으면 그 공고의 요일·시각을, 없으면 프로필의 값을 쓴다.
+ *   - 일정은 모집 중인 내 구직 공고의 기간이 그 요청서의 기간과 겹치면 공고의 요일·시각을, 아니면 프로필의 값을 쓴다.
+ *     하루 돌봄은 시작일의 요일로 보고, 필요한 도움의 "기타" 는 업무 점수에서 뺀다 (RecommendMgr 와 같은 규칙).
  *   - 후보 : 모집 중 · 제안 받기가 켜짐 · 내 활동 지역 · 내가 돌볼 수 있는 대상 · 내가 쓴 것이 아님
  *   - 요일과 시각이 절반도 안 겹치면 후보에서 뺀다 (RecommendMgr 와 같은 기준).
  *
@@ -67,17 +69,22 @@ public class RequestRecommendMgr {
 			rs.close();
 			pstmt.close();
 
-			/* 모집 중인 구직 공고가 있으면 그 공고의 요일·시각이 기준이다 */
-			sql = "select day_bit, start_time, end_time from job_post"
-			    + " where member_id = ? and status = 'OPEN' and end_date >= curdate()"
+			/* 모집 중인 구직 공고가 있으면, 공고 기간이 요청 기간과 하루라도 겹치는 요청서에 한해 그 공고의 요일·시각이 기준이다.
+			   기간이 안 겹치는 요청서는 프로필의 요일·시각으로 본다. 보호자 쪽 추천(RecommendMgr)이 같은 규칙이라, 그래야
+			   같은 돌보미와 요청서 한 쌍의 점수가 두 방향에서 어긋나지 않는다. 공고는 하나만 게시할 수 있다(CGV-06) */
+			String pDay = null;  Time pStart = null, pEnd = null;  Date pFrom = null, pTo = null;
+			sql = "select day_bit, start_time, end_time, start_date, end_date from job_post"
+			    + " where member_id = ? and status = 'OPEN'"
 			    + " order by post_no desc limit 1";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
 			rs = pstmt.executeQuery();
 			if (rs.next()) {
-				cDay   = rs.getString("day_bit");
-				cStart = rs.getTime("start_time");
-				cEnd   = rs.getTime("end_time");
+				pDay   = rs.getString("day_bit");
+				pStart = rs.getTime("start_time");
+				pEnd   = rs.getTime("end_time");
+				pFrom  = rs.getDate("start_date");
+				pTo    = rs.getDate("end_date");
 			}
 			rs.close();
 			pstmt.close();
@@ -86,7 +93,8 @@ public class RequestRecommendMgr {
 			Vector<String> cExp  = getCgvOption(con, memberId, "EXP");
 
 			/* 2. 후보 요청서 */
-			sql = "select r.request_no, r.day_bit, r.start_time, r.end_time, r.pref_gender"
+			sql = "select r.request_no, r.day_bit, r.start_time, r.end_time, r.pref_gender,"
+			    + "       r.care_type, r.start_date, r.end_date"
 			    + "  from care_request r"
 			    + " where r.status = 'RECRUIT' and r.offer_yn = 'Y' and r.member_id != ?"
 			    + "   and r.gu in (select o.code_value from caregiver_option o where o.member_id = ? and o.kind = 'REGION')"
@@ -100,12 +108,33 @@ public class RequestRecommendMgr {
 			while (rs.next()) {
 				int reqNo = rs.getInt("request_no");
 
-				double dayRate  = dayOverlap(rs.getString("day_bit"), cDay);
-				double timeRate = timeOverlap(rs.getTime("start_time"), rs.getTime("end_time"), cStart, cEnd);
+				/* 요청 기간 — 하루 돌봄은 시작일 하루, 끝을 안 정한 정기는 끝이 없는 것으로 본다 (RecommendMgr 와 같다) */
+				String rType = rs.getString("care_type");
+				Date rSDate = rs.getDate("start_date");
+				Date rEDate = rs.getDate("end_date");
+				if (rSDate == null) rSDate = new Date(System.currentTimeMillis());
+				Date rLast = "ONEDAY".equals(rType) ? rSDate : (rEDate != null ? rEDate : Date.valueOf("9999-12-31"));
+
+				/* 하루 돌봄은 그날 하루뿐이다. 요일은 시작일의 요일로 본다 — 요일을 안 골라 0000000 이면 요일 비율이 1.0 이 되어
+				   그날 일할 수 없는 돌보미도 일정 기준을 통과하기 때문이다 */
+				String rDay = rs.getString("day_bit");
+				if ("ONEDAY".equals(rType)) rDay = dayBitOf(rSDate);
+
+				/* 일정 기준 — 공고 기간이 요청 기간과 겹치면 공고, 아니면 프로필 */
+				boolean byPost = pFrom != null && pTo != null && !pFrom.after(rLast) && !pTo.before(rSDate);
+				String useDay   = byPost ? pDay   : cDay;
+				Time   useStart = byPost ? pStart : cStart;
+				Time   useEnd   = byPost ? pEnd   : cEnd;
+
+				double dayRate  = dayOverlap(rDay, useDay);
+				double timeRate = timeOverlap(rs.getTime("start_time"), rs.getTime("end_time"), useStart, useEnd);
 				if (dayRate < MIN_DAY_RATE || timeRate < MIN_TIME_RATE) continue;
 				double sched = dayRate * timeRate;
 
 				Vector<String> rHelp = getReqOption(con, reqNo, "HELP");
+				/* 필요한 도움의 "기타" 는 보호자가 직접 적은 말이라 돌보미의 업무 목록과 맞춰 볼 수 없다.
+				   그대로 두면 분모만 늘어 기타를 고른 요청서의 업무 점수가 깎인다 (RecommendMgr 도 같게 뺀다) */
+				rHelp.removeAll(java.util.Collections.singleton("기타"));
 				Vector<String> rTag  = getReqOption(con, reqNo, "SITUATION");
 				double task = ratio(rHelp, cTask);
 				double expr = ratio(rTag, cExp);
@@ -135,6 +164,14 @@ public class RequestRecommendMgr {
 	}
 
 	/* ── 아래는 RecommendMgr 와 같은 계산이다. 그쪽이 private 이라 같은 식을 둔다 ── */
+
+	/** 날짜의 요일 하나만 켠 요일 비트. 예 : 2026-10-26(월) → 1000000 */
+	private String dayBitOf(Date d) {
+		int idx = d.toLocalDate().getDayOfWeek().getValue() - 1;     // 월=0 … 일=6
+		StringBuffer sb = new StringBuffer("0000000");
+		sb.setCharAt(idx, '1');
+		return sb.toString();
+	}
 
 	private double dayOverlap(String rDay, String cDay) {
 		if (rDay == null || cDay == null || rDay.length() < 7 || cDay.length() < 7) return 0;

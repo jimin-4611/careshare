@@ -71,7 +71,7 @@ String backUrl = (linkNo > 0)
 String err = request.getParameter("err");
 String errMsg = null;
 if      ("date".equals(err))  errMsg = "가능한 기간을 다시 확인해 주세요. 시작일은 오늘 이후, 종료일은 꼭 적어야 하며 시작일보다 빠를 수 없습니다.";
-else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의) 이상의 숫자로 적어 주세요.";
+else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의)부터 1,000,000원까지 10원 단위로 적어 주세요.";
 else if ("msg".equals(err))   errMsg = "메시지는 500자까지 적을 수 있습니다.";
 else if ("save".equals(err))  errMsg = (editMode ? "제안을 수정하지 못했습니다." : "제안을 보내지 못했습니다.") + " 잠시 뒤 다시 시도해 주세요.";
 
@@ -193,7 +193,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2><%= pageTxt.text("care.offer.pay.title") %><span class="req">*</span></h2>
     <div class="field">
-      <input type="number" name="offer_pay" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)" value="<%=dPay%>">
+      <input type="number" name="offer_pay" min="0" max="1000000" step="10" placeholder="예 : 15000 (0 을 적으면 협의)" value="<%=dPay%>">
     </div>
   </div>
 
@@ -226,6 +226,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     if (!f.offer_end.value) return fail('종료일을 적어 주세요.');
     if (f.offer_end.value < f.offer_start.value) return fail('종료일은 시작일보다 빠를 수 없습니다.');
     if (f.offer_pay.value === '' || Number(f.offer_pay.value) < 0) return fail('시간당 금액을 적어 주세요. 협의라면 0 을 적습니다.');
+    if (Number(f.offer_pay.value) > 1000000 || Number(f.offer_pay.value) % 10 !== 0) return fail('시간당 금액은 10원 단위로, 1,000,000원까지 적을 수 있습니다.');
   });
 })();
 </script>

@@ -283,6 +283,11 @@ for (CareRequestBean r : list) {
     <div class="side">
       <div class="pay"><% if (r.getPay() > 0) { %><%= String.format("%,d", r.getPay()) %>원<small>시간당<%= "Y".equals(r.getPayNego()) ? " · 협의 가능" : "" %></small><% } else { %>협의<small>금액을 적지 않음</small><% } %></div>
       <a class="btn btn-primary btn-sm" href="<%=request.getContextPath()%>/care/offer.jsp?request_no=<%=r.getRequestNo()%>"<%= "ok".equals(offerMode) ? "" : " onclick=\"return offerBlock('" + offerMode + "')\"" %>>제안하기</a>
+      <form method="post" action="<%=request.getContextPath()%>/care/chatStart.jsp" style="margin:6px 0 0">
+        <input type="hidden" name="mode" value="cgv">
+        <input type="hidden" name="request_no" value="<%=r.getRequestNo()%>">
+        <button type="submit" class="btn btn-ghost btn-sm"<%= "ok".equals(offerMode) ? "" : " onclick=\"return offerBlock('" + offerMode + "')\"" %>>문의하기</button>
+      </form>
       <div class="ago"><%=ago(r.getRegDate())%></div>
     </div>
   </div>
@@ -324,7 +329,7 @@ function offerBlock(kind) {
   var rest = (kind === 'rest');
   document.getElementById('offerText').textContent = rest
     ? '쉬어가기 상태입니다. 활동 중으로 바꾸시겠습니까?'
-    : '승인된 돌보미만 제안할 수 있습니다.';
+    : '승인된 돌보미만 제안하거나 문의할 수 있습니다.';
   document.getElementById('offerNo').style.display = rest ? '' : 'none';
   document.getElementById('offerYes').textContent = rest ? '예' : '확인';
   document.getElementById('offerModal').style.display = 'grid';
@@ -335,6 +340,15 @@ function doOffer() {
   if (offerKind === 'rest') document.getElementById('restForm').submit();
   else closeOffer();
 }
+</script>
+
+<script>
+/* 문의하기가 막혔을 때 chatStart.jsp 가 inq=이유 로 돌려보낸다 */
+(function () {
+  var q = new URLSearchParams(location.search).get('inq');
+  var m = { 1: '문의를 받을 수 없는 요청서입니다.', 3: '문의를 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', 4: '승인되고 활동 중인 돌보미만 문의할 수 있습니다.', 5: '이 요청서는 지금 대화가 가득 차 더 문의할 수 없습니다.' };
+  if (q && m[q]) window.addEventListener('DOMContentLoaded', function () { toast(m[q], true); });
+})();
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>
