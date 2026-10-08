@@ -7,6 +7,19 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+}
+%>
+
 <%
 /* 화면 23 · 후기·질문 관리   담당 : 쉐어 ②
    기능 : MYP-07 / 테이블 : answer, comment, rental, agency
@@ -187,9 +200,9 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   					<div class="item">
   						<div class="ih">
   							<div>
-  								<strong><%=review.getTitle()%></strong>
+  								<strong><%=escapeHtml(review.getTitle())%></strong>
   								<div class="pd">
-  									<%=review.getMemberId()%> · <%=review.getRegDate()%>
+  									<%=escapeHtml(review.getMemberId())%> · <%=review.getRegDate()%>
   								</div>
   							</div>
 	  						<div class="stars2">
@@ -211,7 +224,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 	  							<%} %>
 	  						</div>		
   						</div>
-  						<div class="ic"><%=review.getContent()%></div>
+  						<div class="ic"><%=escapeHtml(review.getContent())%></div>
   						<%-- 상황 태그 --%>
 						<%
 							String tagNames = review.getTagNames();
@@ -220,7 +233,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 						%>
     							<div class="review-tags">
         							<% for(String tag : tags){ %>
-            							<span class="review-tag">#<%=tag%></span>
+            							<span class="review-tag">#<%=escapeHtml(tag)%></span>
         							<% } %>
     							</div>
 						<%}%>
@@ -238,7 +251,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     						<div class="ans">
 	        					<i>기관</i>
 	        					<span>
-	            					<%=agencyComment.getContent()%>
+	            					<%=escapeHtml(agencyComment.getContent())%>
 	            					<span class="tm2"><%=agencyComment.getRegDate()%></span>
 	        					</span>
     						</div>
@@ -272,15 +285,15 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     %>
     	<div class="item <%=hasAnswer ? "" : "no-ans"%>">
     		<div class="ih">
-    			<b><%=qbean.getMemberId()%></b>
+    			<b><%=escapeHtml(qbean.getMemberId())%></b>
     			<span class="tm"><%=qbean.getRegDate()%></span>
     			<%if(!hasAnswer){ %>
     				<span class="badge b-yellow">답 없음</span>
     			<%} %>
     		</div>
     		<p class="ic">
-    			<b><%=qbean.getTitle()%></b><br>
-    			<%=qbean.getContent()%>
+    			<b><%=escapeHtml(qbean.getTitle())%></b><br>
+    			<%=escapeHtml(qbean.getContent())%>
     		</p>
     		<%if(hasAnswer){ 
     				AnswerBean answer = answerList.get(0);
@@ -288,7 +301,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     			<div class="ans">
     				<i>기관</i>
     				<span>
-    					<%=answer.getContent()%>
+    					<%=escapeHtml(answer.getContent())%>
     					<span class="tm2"><%=answer.getRegDate()%></span>
     				</span>
     			</div>
