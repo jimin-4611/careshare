@@ -15,7 +15,7 @@ public class ReportMgr {
 
 	/** 신고할 수 있다 */
 	public static final int OK = 0;
-	/** 없는 대상이거나 신고할 수 없는 상태(지운 글 · 승인 안 된 기관) */
+	/** 없는 대상이거나 신고할 수 없는 상태(숨김·지운 글 · 승인 안 된 기관) */
 	public static final int NO_TARGET = 1;
 	/** 본인 글이거나, 매칭의 보호자가 아니다 */
 	public static final int NOT_ALLOWED = 2;
@@ -35,7 +35,7 @@ public class ReportMgr {
 
 	/**
 	 * 이 회원이 이 대상을 신고할 수 있는지 확인한다.
-	 *  BOARD  : 지워지지 않은 글이고 본인 글이 아닐 것
+	 *  BOARD  : 공개된 글이고 본인 글이 아닐 것
 	 *  AGENCY : 승인된 기관일 것
 	 *  LINK   : 그 매칭의 보호자(요청서를 쓴 회원)만. care_link 에는 보호자 칸이 없어 요청서를 타고 간다
 	 * 이미 신고했는지도 본다. 결과는 OK / NO_TARGET / NOT_ALLOWED / DUPLICATE.
@@ -67,7 +67,8 @@ public class ReportMgr {
 
 			if (rs.next()) {
 				if ("BOARD".equals(kind)) {
-					if ("DELETED".equals(rs.getString("status"))) result = NO_TARGET;
+					String status = rs.getString("status");
+					if ("HIDDEN".equals(status) || "DELETED".equals(status)) result = NO_TARGET;
 					else if (memberId.equals(rs.getString("member_id"))) result = NOT_ALLOWED;
 					else result = OK;
 				} else if ("AGENCY".equals(kind)) {
@@ -127,7 +128,7 @@ public class ReportMgr {
 		try {
 			con = pool.getConnection();
 			if ("BOARD".equals(kind)) {
-				sql = "select title from board where board_no = ?";
+				sql = "select title from board where board_no = ? and status not in ('HIDDEN', 'DELETED')";
 			} else if ("AGENCY".equals(kind)) {
 				sql = "select agency_name from agency where agency_no = ?";
 			} else {
