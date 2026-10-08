@@ -13,9 +13,7 @@
      ── 지금 화면에 안 보이는 문구(목록이 비었을 때만 나오는 문구 등)는 화면 아래에 따로 모은다.
      저장은 모두 admin/siteTextProc.jsp 가 한다.
      ════════════════════════════════════════════════════════════════ --%>
-<%@page import="careshare.common.SiteTextBean"%>
-<%@page import="java.util.Vector"%>
-<%@page import="careshare.common.SiteTextMgr"%>
+
 <%!
 	/* HTML 특수문자 (이 조각 전용) */
 	static String stxH(String v) {

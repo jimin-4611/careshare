@@ -11,7 +11,10 @@
 	/* 자바스크립트 문자열에 넣을 값 */
 	static String js(String v) {
 		if (v == null) return "";
-		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+		/* 스크립트 안에 문자열로 넣을 값 — "</script>" 를 넣어 스크립트를 끊지 못하게 <, >, & 도 유니코드 기호로 바꾼다 */
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
+		        .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+		        .replace(String.valueOf((char) 0x2028), "\\u2028").replace(String.valueOf((char) 0x2029), "\\u2029");
 	}
 %>
 <%
@@ -332,6 +335,13 @@ for (JobPostBean p : myPost) {
     if (raw==='' && f.pay_nego.value!=='Y') return fail(f.pay, "시간당 금액을 적거나 '협의 가능'을 골라 주세요");
     if (!Number.isInteger(pay) || pay<0 || pay>1000000) return fail(f.pay, '시간당 금액은 0원부터 1,000,000원까지 적어 주세요');
     if (pay % 10 !== 0) return fail(f.pay, '시간당 금액은 10원 단위로 적어 주세요');
+    /* 검사를 통과했으면 보내는 동안 버튼을 잠근다 — 빠르게 두 번 눌러 같은 공고가 두 번 올라가지 않게 (서버도 한 번 더 막는다) */
+    var sb = f.querySelector('button[type=submit]');
+    if (sb) { sb.setAttribute('data-t', sb.textContent); sb.disabled = true; sb.textContent = '보내는 중…'; }
+  });
+  window.addEventListener('pageshow', function(){          // 뒤로 가기로 돌아왔을 때 버튼이 잠겨 있지 않게
+    var sb = document.querySelector('#jobForm button[type=submit]');
+    if (sb && sb.getAttribute('data-t')) { sb.disabled = false; sb.textContent = sb.getAttribute('data-t'); }
   });
 <% if (errMsg != null) { %>
   /* 서버에서 막혀 돌아온 경우에도 같은 하단 토스트로 한 번 더 알린다 (toast 는 페이지 맨 아래에서 정의된다) */

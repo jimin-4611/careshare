@@ -100,14 +100,41 @@ public class JobMgr {
 		return count;
 	}
 
-	/** 공고 등록. 상태는 OPEN 으로 들어간다 */
-	public void insertPost(JobPostBean bean) {
+	/**
+	 * 공고 등록. 상태는 OPEN 으로 들어간다.
+	 * 돌보미 한 명이 동시에 올릴 수 있는 공고는 1개인데, "모집 중인 공고가 있는지 보고 → 넣는" 두 걸음 사이에
+	 * 같은 요청이 한 번 더 들어오면(올리기를 빠르게 두 번 누르면) 둘 다 통과해 2건이 생긴다.
+	 * 그래서 돌보미 행을 잠가서(for update) 같은 돌보미의 등록을 한 줄로 세우고, 잠근 채로 확인하고 넣는다.
+	 * 반환 : 1 올렸다 / 0 이미 모집 중인 공고가 있다 / -1 저장하지 못했다
+	 */
+	public int insertPost(JobPostBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
+		ResultSet rs = null;
 		String sql = null;
+		int result = -1;
 
+		expireOld();                      // 기간이 지난 옛 공고가 "모집 중" 으로 남아 막지 않게 먼저 정리한다
 		try {
 			con = pool.getConnection();
+			con.setAutoCommit(false);
+
+			sql = "select member_id from caregiver where member_id = ? for update";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getMemberId());
+			rs = pstmt.executeQuery();
+			if (!rs.next()) { con.rollback(); return -1; }
+			rs.close();
+			pstmt.close();
+
+			sql = "select count(*) from job_post where member_id = ? and status = 'OPEN'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, bean.getMemberId());
+			rs = pstmt.executeQuery();
+			if (rs.next() && rs.getInt(1) > 0) { con.rollback(); return 0; }
+			rs.close();
+			pstmt.close();
+
 			sql = "insert into job_post (member_id, start_date, end_date, day_bit, start_time, end_time,"
 			    + "                      care_type, care_type_etc, pay, pay_nego, intro, status, reg_date)"
 			    + " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', now())";
@@ -124,11 +151,16 @@ public class JobMgr {
 			pstmt.setString(10, bean.getPayNego());
 			pstmt.setString(11, bean.getIntro());
 			pstmt.executeUpdate();
+			con.commit();
+			result = 1;
 		} catch (Exception e2) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
 			e2.printStackTrace();
 		} finally {
-			pool.freeConnection(con, pstmt);
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
+			pool.freeConnection(con, pstmt, rs);
 		}
+		return result;
 	}
 
 	/** 공고 고치기. 모집 중인 내 공고만 고쳐진다 */

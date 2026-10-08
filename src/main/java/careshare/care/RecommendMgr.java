@@ -102,9 +102,7 @@ public class RecommendMgr {
 
 			/* 요청서의 필요한 도움과 상황 태그 */
 			Vector<String> rHelp = getOption(con, requestNo, "HELP");
-			/* "기타" 는 보호자가 직접 적는 말이라 돌보미가 고를 수 있는 항목이 아니다.
-			   비교에 넣으면 어떤 돌보미도 그 칸을 채울 수 없어 업무 점수가 모두 깎인다 (10월 7일 수정, C-21) */
-			rHelp.remove("기타");
+
 			Vector<String> rTag  = getOption(con, requestNo, "SITUATION");
 			/* 추천 이유 문장에는 태그 이름을 쓴다. 코드(S01)가 그대로 화면에 나가지 않게 (10월 6일 수정) */
 			Vector<String> rTagName = getTagName(con, rTag);

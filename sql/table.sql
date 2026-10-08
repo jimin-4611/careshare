@@ -94,9 +94,9 @@ CREATE TABLE `alarm` (
 DROP TABLE IF EXISTS `upload_file`;
 CREATE TABLE `upload_file` (
   `file_no` INT NOT NULL AUTO_INCREMENT  COMMENT '파일 번호',
-  `use_kind` VARCHAR(10) NOT NULL  COMMENT '용도 — PRODUCT / ITEM / RETURN / PROFILE / CERT / BOARD',
-  `target_no` INT NULL  COMMENT '번호가 있는 대상 — BOARD / PRODUCT / ITEM / RETURN',
-  `member_id` VARCHAR(20) NULL  COMMENT '회원에 붙는 파일(PROFILE·CERT)의 주인',
+  `use_kind` VARCHAR(10) NOT NULL  COMMENT '용도 — PRODUCT / ITEM / RETURN / PROFILE / CERT / BOARD / CHAT',
+  `target_no` INT NULL  COMMENT '번호가 있는 대상 — BOARD / PRODUCT / ITEM / RETURN / CHAT(메시지 번호 chat_message.msg_no)',
+  `member_id` VARCHAR(20) NULL  COMMENT '회원에 붙는 파일(PROFILE·CERT)의 주인, 대화 첨부(CHAT)는 보낸 사람',
   `origin_name` VARCHAR(200) NOT NULL  COMMENT '업로드한 원본 파일명',
   `saved_name` VARCHAR(200) NOT NULL  COMMENT '서버에 저장된 파일명. 중복을 피해 앞에 시간값을 붙인다',
   `file_size` INT NULL  COMMENT '바이트 단위 크기',
@@ -195,6 +195,7 @@ CREATE TABLE `care_request` (
   `matched_date` DATETIME NULL  COMMENT '매칭 확정 일시',
   `done_date` DATETIME NULL  COMMENT '돌봄 완료 확인 일시',
   `cancel_reason` VARCHAR(200) NULL  COMMENT '취소 사유 (MAT-11)',
+  `canceled_by` VARCHAR(20) NULL  COMMENT '확정 뒤 취소한 회원. 옛 취소 건은 NULL (MAT-11, TRS-02)',
   `rating` TINYINT NULL  COMMENT '돌보미 평점 1~5 (MAT-13)',
   `review` TEXT NULL  COMMENT '돌보미 후기 내용',
   `review_date` DATETIME NULL  COMMENT '후기 작성 일시',

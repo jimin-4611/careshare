@@ -11,7 +11,10 @@
 	/* 자바스크립트 문자열에 넣을 값 */
 	static String js(String v) {
 		if (v == null) return "";
-		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "");
+		/* 스크립트 안에 문자열로 넣을 값 — "</script>" 를 넣어 스크립트를 끊지 못하게 <, >, & 도 유니코드 기호로 바꾼다 */
+		return v.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "")
+		        .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+		        .replace(String.valueOf((char) 0x2028), "\\u2028").replace(String.valueOf((char) 0x2029), "\\u2029");
 	}
 %>
 <%
