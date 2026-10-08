@@ -213,120 +213,53 @@
 	bean.setMaxDays(maxDays);
 	bean.setBenefitYn(benefitYn);
 
-	/* 등록 / 수정 */
-	if (productNo > 0) {
+	/* 다른 기관 제품 수정 차단 */
+    if (productNo > 0) {
+        ProductBean existing = pmgr.getProduct(productNo);
+        if (existing == null || existing.getAgencyNo() != agencyNo) {
+            if (pendingPhoto != null && pendingPhoto.exists()) pendingPhoto.delete();
+            response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
+            return;
+        }
+    }
 
-	    ProductBean pBean = pmgr.getProduct(productNo);
+    /* 새 이미지가 있으면 DB 처리 전에 파일명을 변경한다. */
+    String photoOrigin = multi.getOriginalFileName("photo");
+    String photoSaved = multi.getFilesystemName("photo");
+    UploadFileBean oldFile = productNo > 0 && photoSaved != null
+            ? pmgr.getProductFile(productNo) : null;
+    UploadFileBean fileBean = null;
+    File newPhoto = null;
 
-	    /* 존재하지 않거나 다른 기관의 제품이면 수정 불가 */
-	    if (pBean == null || pBean.getAgencyNo() != agencyNo) {
-	    	/* 처리 실패 시 새로 업로드한 파일 삭제 */
-			if (pendingPhoto != null && pendingPhoto.exists()) pendingPhoto.delete();
-	    	
-	        response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
-	        return;
-	    }
+    if (photoSaved != null) {
+        File uploadedFile = new File(productDir, photoSaved);
+        String renamedName = UploadPath.savedName(photoOrigin);
+        newPhoto = new File(productDir, renamedName);
+        if (!uploadedFile.renameTo(newPhoto)) {
+            uploadedFile.delete();
+            out.println("<script>alert('이미지 저장에 실패했습니다. 다시 시도해 주세요.');history.back();</script>");
+            return;
+        }
+        fileBean = new UploadFileBean();
+        fileBean.setOriginName(photoOrigin);
+        fileBean.setSavedName(renamedName);
+        fileBean.setFileSize((int) newPhoto.length());
+    }
 
-	    /* 상품 수정 실패 시 신규 업로드 이미지 삭제 */
-	    boolean updateSuccess = pmgr.updateProduct(bean);
+    /* 제품 + 사진 DB 정보를 하나의 트랜잭션으로 저장 */
+    int savedProductNo = pmgr.saveProductWithPhoto(bean, fileBean);
+    if (savedProductNo <= 0) {
+        if (newPhoto != null && newPhoto.exists()) newPhoto.delete();
+        out.println("<script>alert('제품 저장에 실패했습니다. 다시 시도해 주세요.');history.back();</script>");
+        return;
+    }
 
-	    if (!updateSuccess) {
+    /* DB 저장 성공 후에만 이전 사진 파일을 삭제 */
+    if (oldFile != null && oldFile.getSavedName() != null && newPhoto != null
+            && !oldFile.getSavedName().equals(newPhoto.getName())) {
+        File oldPhoto = new File(productDir, oldFile.getSavedName());
+        if (oldPhoto.exists()) oldPhoto.delete();
+    }
 
-	        if (pendingPhoto != null && pendingPhoto.exists()) {
-	            pendingPhoto.delete();
-	        }
-
-	        out.println("<script>");
-	        out.println("alert('상품 수정에 실패했습니다. 다시 시도해 주세요.');");
-	        out.println("history.back();");
-	        out.println("</script>");
-	        return;
-	    }
-
-	}else {
-
-	    /* 제품 등록 후 생성된 product_no 받기 */
-	    productNo = pmgr.insertProduct(bean);
-
-	    /* 제품 등록 실패 시 신규 업로드 파일 삭제 */
-	    if (productNo <= 0) {
-	        if (pendingPhoto != null && pendingPhoto.exists()) {
-	            pendingPhoto.delete();
-	        }
-
-	        out.println("<script>");
-	        out.println("alert('상품 등록에 실패했습니다. 다시 시도해 주세요.');");
-	        out.println("history.back();");
-	        out.println("</script>");
-	        return;
-	    }
-	}
-
-	/* 제품 사진 처리 (수정) */ 
-	String photoOrigin = multi.getOriginalFileName("photo");
-	String photoSaved = multi.getFilesystemName("photo");
-	
-	if (photoSaved != null && productNo > 0) {
-	
-	    File uploadedFile = new File(productDir, photoSaved);
-	    String renamedName = UploadPath.savedName(photoOrigin);
-	    File renamedFile = new File(productDir, renamedName);
-	
-	    /* 새 이미지 파일명 변경 */
-	    if (!uploadedFile.renameTo(renamedFile)) {
-	        uploadedFile.delete();
-	
-	        out.println("<script>");
-	        out.println("alert('이미지 저장에 실패했습니다. 다시 시도해 주세요.');");
-	        out.println("history.back();");
-	        out.println("</script>");
-	        return;
-	    }
-	
-	    photoSaved = renamedName;
-	
-	    /* 기존 대표 사진 정보 조회 */
-	    UploadFileBean oldFile = pmgr.getProductFile(productNo);
-	
-	    /* 새 대표 사진 정보 준비 */
-	    UploadFileBean fileBean = new UploadFileBean();
-	    fileBean.setTargetNo(productNo);
-	    fileBean.setOriginName(photoOrigin);
-	    fileBean.setSavedName(photoSaved);
-	    fileBean.setFileSize((int) renamedFile.length());
-	
-	    /* DB에서 사진 정보 교체 */
-	    boolean photoSuccess = pmgr.replaceProductFile(fileBean);
-	
-	    if (!photoSuccess) {
-	
-	        /* 새로 업로드한 이미지만 삭제 */
-	        if (renamedFile.exists()) {
-	            renamedFile.delete();
-	        }
-	
-	        out.println("<script>");
-	        out.println("alert('이미지 정보 저장에 실패했습니다.');");
-	        out.println("history.back();");
-	        out.println("</script>");
-	        return;
-	    }
-	
-	    /* 새 사진 정보 저장 성공 후 기존 파일 삭제 */
-	    if (oldFile != null
-	            && oldFile.getSavedName() != null
-	            && !oldFile.getSavedName().equals(photoSaved)) {
-	
-	        File oldPhoto = new File(
-	            productDir,
-	            oldFile.getSavedName()
-	        );
-	
-	        if (oldPhoto.exists()) {
-	            oldPhoto.delete();
-	        }
-	    }
-	}
-	
 	response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
 %>

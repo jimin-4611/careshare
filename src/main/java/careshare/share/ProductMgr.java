@@ -681,4 +681,88 @@ public class ProductMgr {
 	    }
 	    return success;
 	}
+
+    /** (추가)
+     * 제품 정보와 대표 사진 정보를 하나의 트랜잭션으로 저장한다. 
+     */
+    public int saveProductWithPhoto(ProductBean bean, UploadFileBean photo) {
+        Connection con = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
+        int productNo = bean.getProductNo();
+        try {
+            con = pool.getConnection();
+            con.setAutoCommit(false);
+
+            if (productNo > 0) {
+                String sql = "update product set category=?, target_type=?, item_name=?, maker=?, "
+                    + "model_name=?, spec=?, rent_fee=?, max_days=?, benefit_yn=? "
+                    + "where product_no=? and agency_no=?";
+                pstmt = con.prepareStatement(sql);
+                pstmt.setString(1, bean.getCategory());
+                pstmt.setString(2, bean.getTargetType());
+                pstmt.setString(3, bean.getItemName());
+                pstmt.setString(4, bean.getMaker());
+                pstmt.setString(5, bean.getModelName());
+                pstmt.setString(6, bean.getSpec());
+                pstmt.setInt(7, bean.getRentFee());
+                pstmt.setInt(8, bean.getMaxDays());
+                pstmt.setString(9, bean.getBenefitYn());
+                pstmt.setInt(10, productNo);
+                pstmt.setInt(11, bean.getAgencyNo());
+                if (pstmt.executeUpdate() != 1) throw new java.sql.SQLException("제품 수정 실패 또는 접근 권한 없음");
+                pstmt.close(); pstmt = null;
+            } else {
+                String sql = "insert into product (agency_no, category, target_type, item_name, maker, "
+                    + "model_name, spec, rent_fee, max_days, benefit_yn) values (?,?,?,?,?,?,?,?,?,?)";
+                pstmt = con.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS);
+                pstmt.setInt(1, bean.getAgencyNo());
+                pstmt.setString(2, bean.getCategory());
+                pstmt.setString(3, bean.getTargetType());
+                pstmt.setString(4, bean.getItemName());
+                pstmt.setString(5, bean.getMaker());
+                pstmt.setString(6, bean.getModelName());
+                pstmt.setString(7, bean.getSpec());
+                pstmt.setInt(8, bean.getRentFee());
+                pstmt.setInt(9, bean.getMaxDays());
+                pstmt.setString(10, bean.getBenefitYn());
+                if (pstmt.executeUpdate() != 1) throw new java.sql.SQLException("제품 등록 실패");
+                rs = pstmt.getGeneratedKeys();
+                if (!rs.next()) throw new java.sql.SQLException("제품 번호 생성 실패");
+                productNo = rs.getInt(1);
+                rs.close(); rs = null;
+                pstmt.close(); pstmt = null;
+            }
+
+            if (photo != null) {
+                // 기존 대표 사진 정보는 새 사진 등록 성공 시에만 교체된다.
+                pstmt = con.prepareStatement("delete from upload_file where use_kind='PRODUCT' and target_no=?");
+                pstmt.setInt(1, productNo);
+                pstmt.executeUpdate();
+                pstmt.close(); pstmt = null;
+
+                pstmt = con.prepareStatement("insert into upload_file "
+                    + "(use_kind, target_no, origin_name, saved_name, file_size) values ('PRODUCT',?,?,?,?)");
+                pstmt.setInt(1, productNo);
+                pstmt.setString(2, photo.getOriginName());
+                pstmt.setString(3, photo.getSavedName());
+                pstmt.setInt(4, photo.getFileSize());
+                if (pstmt.executeUpdate() != 1) throw new java.sql.SQLException("제품 사진 등록 실패");
+            }
+            con.commit();
+            return productNo;
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (con != null) {
+                try { con.rollback(); } catch (Exception ex) { ex.printStackTrace(); }
+            }
+            return 0;
+        } finally {
+            if (con != null) {
+                try { con.setAutoCommit(true); } catch (Exception ex) { ex.printStackTrace(); }
+            }
+            pool.freeConnection(con, pstmt, rs);
+        }
+    }
+
 }
