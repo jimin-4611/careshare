@@ -8,6 +8,19 @@
 <%@ page import="careshare.common.*" %>
 <%@ page import="java.time.LocalDate" %>
 <%@ page import="java.time.temporal.ChronoUnit" %>
+
+<%-- HTML 특수문자를 이스케이프하여 화면에서 태그로 해석되지 않도록 처리 --%>
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+}
+%>
+
 <%
 /* 화면 14 · 기관 대시보드   담당 : 쉐어 ②
    기능 : AGN-03, AGN-04 / 테이블 : agency, product, item, rental, return_alert
@@ -89,7 +102,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 
 <section class="page-head">
   <div class="page-head-inner">
-    <h1><%=agency.getAgencyName()%></h1>
+    <h1><%=escapeHtml(agency.getAgencyName())%></h1>
     <p><%=pageTxt.text("share.dashboard.head.desc")%></p>
   </div>
 </section>
@@ -196,8 +209,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
       			<div class="r">
         			<span class="<%=statusClass %>"><%=statusName%></span>
 					<span class="t">
-						<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
-            			<small>신청일 <%=rbean.getRegDate()%></small>
+						<b><%=escapeHtml(rbean.getItemName())%> · <%=escapeHtml(rbean.getUserName())%></b>
+            			<small>신청일 <%=escapeHtml(rbean.getRegDate())%></small>
         			</span>
         			<!-- 경과시간 표시 -->
         			<span class="d"><%=relativeTime%></span>
@@ -234,10 +247,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
 				    <span class="badge b-yellow">오늘</span>
 				<% } %>
 				<span class="t"> 
-					<b><%=rbean.getItemName()%> · <%=rbean.getUserName()%></b>
-					<small> <%=rbean.getUserPhone()%> · 반납일 <%=rbean.getDueDate()%></small>
+					<b><%=escapeHtml(rbean.getItemName())%> · <%=escapeHtml(rbean.getUserName())%></b>
+					<small> <%=escapeHtml(rbean.getUserPhone())%> · 반납일 <%=escapeHtml(rbean.getDueDate())%></small>
 				</span> 
-				<span class="d"><%=rbean.getDueDate()%></span>
+				<span class="d"><%=escapeHtml(rbean.getDueDate())%></span>
 			</div>
 			<%
 					}
@@ -268,7 +281,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
     	}
     %>
 			<div class="brow">
-				<span class="nm2"><%=pbean.getItemName()%></span> 
+				<span class="nm2"><%=escapeHtml(pbean.getItemName())%></span> 
 				<span class="track"> 
 				<i class="able" style="width:<%=availableWidth%>%"></i> 
 				<i class="rent" style="width:<%=rentedWidth%>%"></i> 
