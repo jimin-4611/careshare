@@ -90,7 +90,29 @@ VALUES
 ('share.agencyjoin.intro.title', 'share/agencyjoin', '기관 소개 제목', '기관 소개', 'N', 14),
 ('share.agencyjoin.foot', 'share/agencyjoin', '하단 승인 안내', '등록 뒤 관리자 승인을 기다립니다.', 'N', 15);
 ('share.agencyjoin.cert.file.hint', 'share/agencyjoin', '첨부파일 안내', 'PDF 파일, 5MB 이하','N', 14)
+
+
 SELECT COUNT(*) AS 문구수
 FROM site_text
 WHERE page_key = 'share/agencyjoin';
+
+-- community/read.jsp 안내 문구
+
+INSERT IGNORE INTO `site_text`
+(`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`)
+VALUES
+('community.read.head.title', 'community/read', '페이지 제목', '게시글 상세', 'N', 1),
+('community.read.board.title', 'community/read', '게시글 영역 제목', '게시글', 'N', 2),
+('community.read.hidden.notice', 'community/read', '비공개 게시글 안내', '관리자에 의해 비공개 처리된 글입니다', 'N', 3),
+('community.read.comment.title', 'community/read', '댓글 영역 제목', '댓글', 'N', 4),
+('community.read.comment.login.before', 'community/read', '댓글 로그인 안내 앞부분', '댓글을 작성하려면', 'N', 5),
+('community.read.comment.login.after', 'community/read', '댓글 로그인 안내 뒷부분', '해 주세요.', 'N', 6),
+('community.read.answer.title', 'community/read', '답변 영역 제목', '답변', 'N', 7),
+('community.read.answer.login', 'community/read', '답변 로그인 안내', '답변을 작성하려면 로그인해 주세요.', 'N', 8),
+('community.read.info.title', 'community/read', '게시글 정보 제목', '게시글 정보', 'N', 9);
+
+SELECT text_key, content
+FROM site_text
+WHERE page_key = 'community/read'
+ORDER BY sort_no;
 

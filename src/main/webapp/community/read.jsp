@@ -6,6 +6,7 @@
 <%@ page import="careshare.common.UploadFileBean" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
+<%@ page import="careshare.common.PageText" %>
 <%!
 	static String h(String v) {
 		if (v == null) return "";
@@ -126,7 +127,13 @@ boolean canPick = session.getAttribute("idKey") != null
 		&& board.getPickAnswerNo() == 0
 		&& !"SOLVED".equals(board.getStatus())
 		&& !"HIDDEN".equals(board.getStatus());
+
+PageText pageTxt = new PageText(
+"community/read",
+"ADMIN".equals(session.getAttribute("typeKey"))
+);
 %>
+
 <%@ include file="/inc/top.jsp" %>
 
 <style>
@@ -155,7 +162,7 @@ boolean canPick = session.getAttribute("idKey") != null
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">커뮤니티 &nbsp;›&nbsp; <b><%=h(categoryName)%></b></div>
-    <h1>게시글 상세</h1>
+  <h1><%= pageTxt.text("community.read.head.title") %></h1>
   </div>
 </section>
 
@@ -163,9 +170,9 @@ boolean canPick = session.getAttribute("idKey") != null
   <div class="detail-col" style="display:grid;gap:18px;">
   <article class="card">
     <div class="card-head">
-      <h2>게시글</h2>
+      <h2><%= pageTxt.text("community.read.board.title") %></h2>
       <% if ("HIDDEN".equals(board.getStatus())) { %>
-        <strong class="badge b-yellow" style="margin-left:auto;">관리자에 의해 비공개 처리된 글입니다</strong>
+        <strong class="badge b-yellow" style="margin-left:auto;"><%= pageTxt.text("community.read.hidden.notice") %></strong>
       <% } %>
       <span><%=h(board.getRegDate())%></span>
     </div>
@@ -225,7 +232,7 @@ boolean canPick = session.getAttribute("idKey") != null
 
   <section class="card">
     <div class="card-head">
-      <h2>댓글</h2>
+<h2><%= pageTxt.text("community.read.comment.title") %></h2>
       <span><%=boardCommentList.size()%>개</span>
     </div>
     <% for (int i = 0; i < boardCommentList.size(); i++) {
@@ -276,14 +283,14 @@ boolean canPick = session.getAttribute("idKey") != null
       </form>
     <% } else if (session.getAttribute("idKey") == null) { %>
       <%-- 비로그인 댓글 작성 안내와 로그인 연결  --%>
-      <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a>해 주세요.</div>
+    <div class="notice-line"><%= pageTxt.text("community.read.comment.login.before") %> <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a><%= pageTxt.text("community.read.comment.login.after") %></div>
     <% } %>
   </section>
 
   <% if ("QNA".equals(board.getCategory())) { %>
     <section class="card">
       <div class="card-head">
-        <h2>답변</h2>
+		<h2><%= pageTxt.text("community.read.answer.title") %></h2>
         <span><%=answerList.size()%>개</span>
       </div>
 
@@ -468,7 +475,7 @@ boolean canPick = session.getAttribute("idKey") != null
           <button type="submit" class="btn btn-primary btn-sm">답변 등록</button>
         </form>
       <% } else if (session.getAttribute("idKey") == null && !"HIDDEN".equals(board.getStatus())) { %>
-        <div class="notice-line">답변을 작성하려면 로그인해 주세요.</div>
+		<div class="notice-line">답변을 작성하려면 로그인해 주세요.</div>
       <% } %>
     </section>
   <% } %>
@@ -477,7 +484,7 @@ boolean canPick = session.getAttribute("idKey") != null
 
   <aside class="side-col" style="width:280px;">
     <section class="act-card">
-      <h3>게시글 정보</h3>
+    <h3><%= pageTxt.text("community.read.info.title") %></h3>
       <p class="sh"><%=h(boardWriterName)%>
         <% if (boardWriterRoleName.length() > 0) { %>
           <span class="badge <%=boardWriterRoleClass%>"><%=h(boardWriterRoleName)%></span>
