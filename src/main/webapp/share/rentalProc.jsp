@@ -25,10 +25,12 @@
 	if (act != null && !"".equals(act)) {
 
 		if ("cancel".equals(act)) {
-			/* 대여 신청 취소는 일반 이용자만 가능 */
-			if (!"USER".equals(session.getAttribute("typeKey"))) {
-				response.sendRedirect(request.getContextPath() + "/index.jsp");
-				return;
+			/* 보호자와 돌보미 모두 본인의 대여 신청 취소 가능 */
+			String memberType = (String) session.getAttribute("typeKey");
+
+			if (!"USER".equals(memberType) && !"CAREGIVER".equals(memberType)) {
+			    response.sendRedirect(request.getContextPath() + "/index.jsp");
+			    return;
 			}
 			
 			String rentalNoStr = request.getParameter("rental_no");
