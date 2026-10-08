@@ -46,6 +46,10 @@ if ("BOARD".equals(targetKind)) {
 		response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 		return;
 	}
+	if (idKey.equals(answer.getMemberId())) {
+		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + answer.getBoardNo());
+		return;
+	}
 	BoardBean board = boardMgr.getBoard(answer.getBoardNo(), idKey);
 	if (board == null) {
 		response.sendRedirect(request.getContextPath() + "/community/list.jsp");

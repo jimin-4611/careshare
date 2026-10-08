@@ -308,47 +308,54 @@ boolean canPick = session.getAttribute("idKey") != null
 		  <% int answerHelpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
 		     boolean answerHelpful = helpfulMemberId != null
 					 && mgr.isHelpful("ANSWER", answer.getAnswerNo(), helpfulMemberId);
-		     boolean answerPicked = "Y".equals(answer.getPickYn()); %>
+		     boolean answerPicked = "Y".equals(answer.getPickYn());
+		     boolean answerOwner = helpfulMemberId != null
+					 && helpfulMemberId.equals(answer.getMemberId());
+		     boolean canPickThisAnswer = canPick && !answerOwner; %>
 					 
 		  <%-- 답변 도움됐어요와 채택 버튼 한 줄 정렬  --%>
 		  <div class="submit-bar answer-actions">
-		    <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
-		      <input type="hidden" name="target_kind" value="ANSWER">
-		      <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
-		      <input type="hidden" name="board_no" value="<%=boardNo%>">
-		      <% if (helpfulMemberId == null) { %>
-		        <button type="submit" class="answer-action-link">
+		    <% if (answerOwner) { %>
+		      <span class="answer-action-note">도움됐어요 <%=answerHelpfulCount%></span>
+		    <% } else { %>
+		      <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+		        <input type="hidden" name="target_kind" value="ANSWER">
+		        <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
+		        <input type="hidden" name="board_no" value="<%=boardNo%>">
+		        <% if (helpfulMemberId == null) { %>
+		          <button type="submit" class="answer-action-link">
 		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
 		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
 		          </svg>
 		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		        </button>
-		        <span class="answer-action-note">로그인 후 이용</span>
-		      <% } else if (answerHelpful) { %>
-		        <span class="answer-action-link is-active" aria-label="도움됐어요를 눌렀습니다">
+		          </button>
+		          <span class="answer-action-note">로그인 후 이용</span>
+		        <% } else if (answerHelpful) { %>
+		          <span class="answer-action-link is-active" aria-label="도움됐어요를 눌렀습니다">
 		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
 		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
 		          </svg>
 		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		        </span>
-		      <% } else { %>
-		        <button type="submit" class="answer-action-link">
+		          </span>
+		        <% } else { %>
+		          <button type="submit" class="answer-action-link">
 		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
 		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
 		          </svg>
 		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		        </button>
-		      <% } %>
-		    </form>
+		          </button>
+		        <% } %>
+		      </form>
+		    <% } %>
 
-		    <% if (canPick || answerPicked) { %>
+		    <% if (canPickThisAnswer || answerPicked) { %>
 		      <span class="answer-action-divider" aria-hidden="true"></span>
 		    <% } %>
 
-		    <% if (canPick) { %>
+		    <% if (canPickThisAnswer) { %>
 		      <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
 		        <input type="hidden" name="act" value="pick">
 		        <input type="hidden" name="board_no" value="<%=boardNo%>">
