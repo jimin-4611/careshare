@@ -45,6 +45,7 @@ AgencyBean agency = amgr.getAgency(agencyNo);
 
 int requestedCount = rmgr.countRequestedRental(agencyNo);
 int todayReturnCount = rmgr.countTodayReturn(agencyNo);
+rmgr.updateOverdueRental(agencyNo);
 int overdueCount = rmgr.countOverdueRental(agencyNo);
 int unansweredCount = bmgr.countUnansweredAgencyQna(agencyNo);
 
