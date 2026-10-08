@@ -1067,24 +1067,29 @@ public class AdminMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select r.rental_no, r.member_id"
+			// [2026-10-08 수정] 연장 후 변경된 반납 예정일별 알림 중복 판정
+			sql = "select r.rental_no, r.member_id, date_format(r.due_date, '%Y-%m-%d')"
 				+ " from rental r"
 				+ " where r.status = 'RENTED'"
 				+ "   and date(r.due_date) = date_add(curdate(), interval 1 day)"
 				+ "   and not exists (select 1 from alarm a"
 				+ "       where a.member_id = r.member_id"
 				+ "         and a.alarm_kind = 'RENTAL'"
-				+ "         and a.link_url = concat('/mypage/index.jsp?tab=rental&rental_no=', r.rental_no))"
+				+ "         and (a.link_url = concat('/mypage/index.jsp?tab=rental&rental_no=', r.rental_no,"
+				+ "                 '&due_date=', date_format(r.due_date, '%Y-%m-%d'))"
+				+ "              or (a.link_url = concat('/mypage/index.jsp?tab=rental&rental_no=', r.rental_no)"
+				+ "                  and date(a.reg_date) = date_sub(date(r.due_date), interval 1 day))))"
 				+ " order by 1";
 			pstmt = con.prepareStatement(sql);
 			rs = pstmt.executeQuery();
 			while (rs.next()) {
 				int rentalNo = rs.getInt(1);
+				String dueDate = rs.getString(3);
 				AlarmBean bean = new AlarmBean();
 				bean.setMemberId(rs.getString(2));
 				bean.setAlarmKind("RENTAL");
 				bean.setContent("대여하신 물품의 반납 예정일이 내일입니다. 마이페이지에서 대여 내역을 확인해 주세요.");
-				bean.setLinkUrl("/mypage/index.jsp?tab=rental&rental_no=" + rentalNo);
+				bean.setLinkUrl("/mypage/index.jsp?tab=rental&rental_no=" + rentalNo + "&due_date=" + dueDate);
 				alarms.addElement(bean);
 			}
 		} catch (Exception e) {
