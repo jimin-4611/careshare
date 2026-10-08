@@ -146,8 +146,27 @@ if (memberTotalPage == 0) memberNowPage = 1;
 if (memberTotalPage > 0 && memberNowPage > memberTotalPage) memberNowPage = memberTotalPage;
 int memberStart = (memberNowPage - 1) * memberPageSize;
 
-// 신고 처리 하위 탭 페이징 (처리 완료 / 숨김 게시글)
+// 신고 처리 대기 탭 페이징
 int reportPageSize = 20;
+int reportWaitNowPage = 1;
+int reportWaitTotalCount = mgr.countWaitReport();
+int reportWaitTotalPage = (int)Math.ceil((double)reportWaitTotalCount / reportPageSize);
+int reportWaitStart = 0;
+Vector<ReportBean> waitReport = new Vector<ReportBean>();
+
+if ("report".equals(tab) && "wait".equals(reportTab)) {
+  String reportWaitPageParam = request.getParameter("reportWaitPage");
+  if (reportWaitPageParam != null) {
+    try { reportWaitNowPage = Integer.parseInt(reportWaitPageParam); } catch (NumberFormatException e6) { reportWaitNowPage = 1; }
+  }
+  if (reportWaitNowPage < 1) reportWaitNowPage = 1;
+  if (reportWaitTotalPage == 0) reportWaitNowPage = 1;
+  if (reportWaitTotalPage > 0 && reportWaitNowPage > reportWaitTotalPage) reportWaitNowPage = reportWaitTotalPage;
+  reportWaitStart = (reportWaitNowPage - 1) * reportPageSize;
+  waitReport = mgr.listReport(reportWaitStart, reportPageSize);
+}
+
+// 신고 처리 하위 탭 페이징 (처리 완료 / 숨김 게시글)
 int reportDoneNowPage = 1;
 int reportDoneTotalCount = 0;
 int reportDoneTotalPage = 0;
@@ -198,8 +217,7 @@ Map<String, Integer> memberWarnCount = new HashMap<String, Integer>();
 if ("member".equals(tab)) {
   memberWarnCount = mgr.listMemberWarnCount();
 }
-// 처리 대기 신고 목록 조회 (10월2일21시수정)
-Vector<ReportBean> waitReport = mgr.listReport();
+// 처리 대기 신고 목록은 신고 대기 탭에서 페이지 단위로 조회한다.
 // 태그 관리 목록 조회 (10월2일21시수정)
 Vector<TagBean> tags = tagMgr.listAllTag(tagStart, tagPageSize);
 CaregiverMgr caregiverMgr = new CaregiverMgr();
@@ -244,7 +262,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 .tagbox .tagtable .tag-col-sort{width:8%}
 .tagbox .tagtable .tag-col-use{width:9%}
 .tagbox .tagtable .tag-col-action{width:17%}
-.tagbox .tagtable th{white-space:nowrap}
+.tagbox .tagtable.list thead th{white-space:nowrap;text-align:center}
 .tagbox .tagtable input[type=text],.tagbox .tagtable input[type=number],
 .tagbox .tagtable select{width:100%;min-width:0;height:46px;box-sizing:border-box}
 .tagbox .tagtable td.tag-code-cell{white-space:nowrap;text-align:center}
@@ -253,6 +271,26 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 .tagbox .tagtable td.tag-action-cell{text-align:center}
 .tagbox .tagtable td.tag-action-cell{white-space:nowrap}
 .tagbox .tagtable td.tag-action-cell .act2{gap:6px;justify-content:center}
+.membertable{table-layout:fixed}
+.membertable .member-col-id{width:12%}
+.membertable .member-col-name{width:14%}
+.membertable .member-col-type{width:10%}
+.membertable .member-col-region{width:12%}
+.membertable .member-col-date{width:20%}
+.membertable .member-col-warn{width:8%}
+.membertable .member-col-status{width:10%}
+.membertable .member-col-action{width:14%}
+.membertable.list thead th{white-space:nowrap;text-align:center}
+.membertable td.member-id-cell,.membertable td.member-type-cell,
+.membertable td.member-region-cell,.membertable td.member-date-cell,
+.membertable td.member-warn-cell,.membertable td.member-status-cell,
+.membertable td.member-action-cell{text-align:center}
+.membertable td.member-name-cell .sm{white-space:nowrap}
+.membertable td.member-date-cell,.membertable td.member-action-cell{white-space:nowrap}
+.membertable td.member-action-cell .act2{justify-content:center}
+.agency-approval-table.list thead th,
+.caregiver-approval-table.list thead th,
+.report-table.list thead th{text-align:center}
 </style>
 
 <section class="page-head">
@@ -266,7 +304,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <%-- 관리자 상단 KPI 카드 출력 (10월2일21시수정) --%>
   <div class="kpi">
     <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=totalCount%><small>곳</small></div></div>
-    <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=waitReport.size()%><small>건</small></div></div>
+    <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=reportWaitTotalCount%><small>건</small></div></div>
     <div class="k"><div class="lb">전체 회원</div><div class="nm"><%=memberTotalCount%><small>명</small></div></div>
     <div class="k"><div class="lb">진행 중 매칭</div><div class="nm"><%=activeMatch%><small>건</small></div></div>
     <div class="k"><div class="lb">대여 중 물품</div><div class="nm"><%=activeRental%><small>대</small></div></div>
@@ -277,7 +315,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <a class="<%= "agency".equals(tab)?"on":"" %>" href="?tab=agency">기관 승인 <b><%=totalCount%></b></a>
     <a class="<%= "agencyData".equals(tab)?"on":"" %>" href="?tab=agencyData">기관 데이터</a>
     <a class="<%= "caregiver".equals(tab)?"on":"" %>" href="?tab=caregiver">돌보미 승인 <b><%=caregiverTotalCount%></b></a>
-    <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b><%=waitReport.size()%></b></a>
+    <a class="<%= "report".equals(tab)?"on":"" %>" href="?tab=report">신고 처리 <b><%=reportWaitTotalCount%></b></a>
     <a class="<%= "tag".equals(tab)?"on":"" %>"    href="?tab=tag">상황 태그</a>
     <a class="<%= "member".equals(tab)?"on":"" %>" href="?tab=member">회원 관리</a>
     <a class="<%= "status".equals(tab)?"on":"" %>" href="?tab=status">상태 갱신</a>
@@ -344,7 +382,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <%-- 돌보미 승인·반려 영역 (10월2일21시수정) --%>
   <% } else if ("caregiver".equals(tab)) { %>
   <div class="tb">
-    <table class="list">
+     <table class="list caregiver-approval-table">
       <thead><tr>
         <th style="width:110px">아이디</th><th style="width:70px">성별</th><th style="width:90px">연령대</th>
         <th style="width:80px">경력</th><th>활동 가능 시간</th><th style="width:110px">자격증</th>
@@ -432,7 +470,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   <% if ("done".equals(reportTab)) { %>
   <div class="tb">
-    <table class="list">
+     <table class="list report-table">
       <thead><tr>
         <th style="width:56px">번호</th><th style="width:96px">종류</th><th>내용</th>
         <th style="width:110px">신고한 사람</th><th style="width:100px">신고일</th>
@@ -489,7 +527,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   <% } else if ("hidden".equals(reportTab)) { %>
   <div class="tb">
-    <table class="list">
+     <table class="list report-table">
       <thead><tr>
         <th style="width:90px">게시글 번호</th><th>게시글 제목</th><th style="width:130px">작성자</th>
         <th style="width:150px">작성일</th><th style="width:90px">상태</th><th style="width:90px">보기</th>
@@ -534,7 +572,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 
   <% } else { %>
   <div class="tb">
-    <table class="list">
+    <table class="list report-table">
       <thead><tr>
         <th style="width:56px">번호</th><th style="width:96px">종류</th><th>내용</th>
         <th style="width:110px">신고한 사람</th><th style="width:100px">날짜</th><th style="width:200px">처리</th>
@@ -578,6 +616,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
           <% } %>
           <form method="post" action="<%=request.getContextPath()%>/admin/reportProc.jsp">
             <input type="hidden" name="report_no" value="<%=report.getReportNo()%>">
+            <input type="hidden" name="reportWaitPage" value="<%=reportWaitNowPage%>">
             <% if (!"LINK".equals(kind)) { %>
             <button type="submit" name="act" value="hide" class="btn btn-primary btn-sm">숨기기</button>
             <% } %>
@@ -592,6 +631,21 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       </tbody>
     </table>
   </div>
+  <% if (reportWaitTotalPage > 1) { %>
+  <div class="pager">
+  <%   int reportWaitFrom = Math.max(1, reportWaitNowPage - 4);
+       int reportWaitTo = Math.min(reportWaitTotalPage, reportWaitFrom + 9);
+       if (reportWaitNowPage > 1) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=wait&reportWaitPage=<%=reportWaitNowPage - 1%>">이전</a>
+  <%   }
+       for (int i = reportWaitFrom; i <= reportWaitTo; i++) { %>
+    <a class="<%=i == reportWaitNowPage ? "on" : ""%>" href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=wait&reportWaitPage=<%=i%>"><%=i%></a>
+  <%   }
+       if (reportWaitNowPage < reportWaitTotalPage) { %>
+    <a href="<%=request.getContextPath()%>/admin/index.jsp?tab=report&reportTab=wait&reportWaitPage=<%=reportWaitNowPage + 1%>">다음</a>
+  <%   } %>
+  </div>
+  <% } %>
   <% } %>
 
   <%-- 태그 관리 영역 (10월2일21시수정) --%>
@@ -726,10 +780,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <%-- 회원 정지·해제 영역 (10월2일21시수정) --%>
   <% } else if ("member".equals(tab)) { %>
   <div class="tb">
-    <table class="list">
+    <table class="list membertable">
+      <colgroup>
+        <col class="member-col-id"><col class="member-col-name"><col class="member-col-type"><col class="member-col-region">
+        <col class="member-col-date"><col class="member-col-warn"><col class="member-col-status"><col class="member-col-action">
+      </colgroup>
       <thead><tr>
-        <th style="width:110px">아이디</th><th style="width:100px">이름</th><th style="width:90px">유형</th>
-        <th>지역</th><th style="width:100px">가입일</th><th style="width:80px">경고</th><th style="width:90px">상태</th><th style="width:180px">처리</th>
+        <th>아이디</th><th>이름</th><th>유형</th><th>지역</th><th>가입일</th><th>경고</th><th>상태</th><th>처리</th>
       </tr></thead>
       <tbody>
       <% if (members.size() == 0) { %>
@@ -747,11 +804,11 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                  : "ADMIN".equals(bean.getMemberType()) ? "관리자" : "-";
       %>
       <tr>
-        <td class="nm3"><%=siteTextHtml(bean.getMemberId())%></td>
-        <td><%=siteTextHtml(bean.getName())%><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
-        <td><%=typeName%></td><td><%=siteTextHtml(bean.getGu())%></td><td><%=siteTextHtml(bean.getRegDate())%></td>
-        <td><%=warn%>회</td>
-        <td>
+        <td class="nm3 member-id-cell"><%=siteTextHtml(bean.getMemberId())%></td>
+        <td class="member-name-cell"><%=siteTextHtml(bean.getName())%><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
+        <td class="member-type-cell"><%=typeName%></td><td class="member-region-cell"><%=siteTextHtml(bean.getGu())%></td><td class="member-date-cell"><%=siteTextHtml(bean.getRegDate())%></td>
+        <td class="member-warn-cell"><%=warn%>회</td>
+        <td class="member-status-cell">
         <% if ("ACTIVE".equals(bean.getStatus())) { %>
           <span class="badge b-mint">정상</span>
         <% } else if ("SUSPENDED".equals(bean.getStatus())) { %>
@@ -762,7 +819,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
           <span class="badge b-gray">-</span>
         <% } %>
         </td>
-        <td><div class="act2">
+        <td class="member-action-cell"><div class="act2">
         <% if (!"ADMIN".equals(bean.getMemberType()) && "ACTIVE".equals(bean.getStatus())) { %>
           <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp" onsubmit="var reason = prompt('이용 정지 사유를 입력하세요.'); if (reason == null || reason.trim() === '') return false; reason = reason.trim(); if (reason.length > <%=maxSuspendReasonLength%>) { alert('정지 사유는 최대 <%=maxSuspendReasonLength%>자까지 입력할 수 있습니다.'); return false; } this.querySelector('input[name=reason]').value = reason;">
             <input type="hidden" name="member_id" value="<%=siteTextHtml(bean.getMemberId())%>">
@@ -805,7 +862,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <% } else { %>
   <%-- 기본 : 기관 승인 --%>
   <div class="tb">
-    <table class="list">
+    <table class="list agency-approval-table">
       <thead><tr>
         <th style="width:56px">번호</th><th>기관명</th><th style="width:130px">사업자번호</th>
         <th style="width:110px">대표자</th><th>주소</th><th style="width:100px">신청일</th>
@@ -817,8 +874,17 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td colspan="8" class="empty">승인 대기 중인 기관이 없습니다.</td>
       </tr>
       <% } else {
+           MemberMgr agencyMemberMgr = new MemberMgr();
            for (int i = 0; i < waitAgency.size(); i++) {
              AgencyBean bean = waitAgency.get(i);
+             String agencyRepresentativeName = "-";
+             if (bean.getMemberId() != null && !"".equals(bean.getMemberId())) {
+               MemberBean agencyMember = agencyMemberMgr.getMember(bean.getMemberId());
+               if (agencyMember != null && agencyMember.getName() != null
+                   && !"".equals(agencyMember.getName())) {
+                 agencyRepresentativeName = agencyMember.getName();
+               }
+             }
              UploadFileBean certFile = null;
              if ("RENTAL".equals(bean.getAgencyType()) && bean.getMemberId() != null) {
                certFile = agencyFileMgr.getRentalCertificateFile(bean.getAgencyNo(), bean.getMemberId());
@@ -827,7 +893,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <tr>
         <td><%=bean.getAgencyNo()%></td>
         <td><span class="nm3"><%=siteTextHtml(bean.getAgencyName())%></span><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
-        <td><%=siteTextHtml(bean.getBizNo())%></td><td>-</td>
+         <td><%=siteTextHtml(bean.getBizNo())%></td><td><%=siteTextHtml(agencyRepresentativeName)%></td>
         <td><%=siteTextHtml(bean.getAddr1())%><span class="sm"><%=siteTextHtml(bean.getAddr2())%></span></td>
         <td><%=siteTextHtml(bean.getRegDate())%></td>
         <td>

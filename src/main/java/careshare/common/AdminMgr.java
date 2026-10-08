@@ -741,6 +741,54 @@ public class AdminMgr {
 		return vlist;
 	}
 
+	/** 아직 처리하지 않은 신고 수를 조회한다 (ADM-05 대기 탭 페이징). */
+	public int countWaitReport() {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		int count = 0;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(*) from report where process_result = 'WAIT'";
+			pstmt = con.prepareStatement(sql);
+			rs = pstmt.executeQuery();
+			if (rs.next()) count = rs.getInt(1);
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return count;
+	}
+
+	/** 아직 처리하지 않은 신고 목록을 페이지 단위로 조회한다. */
+	public Vector<ReportBean> listReport(int start, int count) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		Vector<ReportBean> vlist = new Vector<ReportBean>();
+
+		try {
+			con = pool.getConnection();
+			sql = REPORT_SQL + " where r.process_result = 'WAIT' order by 8 desc, 1 desc limit ?, ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, start);
+			pstmt.setInt(2, count);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				vlist.addElement(bindReport(rs));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return vlist;
+	}
+
 	/** 처리 완료 신고 목록 수를 조회한다 (ADM-05 처리 완료 하위 탭). */
 	public int countProcessedReport() {
 		Connection con = null;
