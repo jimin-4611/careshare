@@ -607,6 +607,7 @@ public class RentalMgr {
 	 * 수리: REPAIR
 	 * 폐기: DISCARDED
 	 */
+
 	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;

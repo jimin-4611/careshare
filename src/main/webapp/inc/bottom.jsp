@@ -17,5 +17,10 @@
 <%-- 토스트와 관리자 문구 고치기는 조각 파일로 뗐다 (10월 7일). 주소 찾기 작은 창도 같이 쓴다 --%>
 <%@ include file="/WEB-INF/jspf/toast.jspf" %>
 <%@ include file="/WEB-INF/jspf/siteTextEdit.jspf" %>
+<%-- 대화방을 겹창(iframe, ?embed=1)으로 열었을 때는 안쪽 화면에 말풍선·도우미를 또 띄우지 않는다 --%>
+<% if (!"1".equals(request.getParameter("embed"))) { %>
+<%@ include file="/inc/chatdock.jsp" %>
+<%@ include file="/inc/chatbot.jsp" %>
+<% } %>
 </body>
 </html>

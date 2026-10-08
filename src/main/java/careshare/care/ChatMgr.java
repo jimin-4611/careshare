@@ -92,6 +92,78 @@ public class ChatMgr {
 	/**
 	 * 입장 권한 확인: 요청서 작성 보호자 또는 연결된 돌보미 본인인지 검증 (MAT-06)
 	 */
+	/**
+	 * 보낼 글 자체의 검사 — 비었는지, 500자 안인지, 안내 메시지 글머리("[제안]" "[돌봄 요청]")를 흉내 내는지,
+	 * 확정 전에 연락처를 적지 않았는지. 문제가 없으면 null, 있으면 이유 코드(empty / long / marker / contact).
+	 * disclosed 는 상대의 실명·연락처가 공개된 대화인지(매칭 확정 뒤)이다.
+	 */
+	public static String checkText(String content, boolean disclosed) {
+		if (content == null || content.trim().length() == 0) return "empty";
+		if (textLength(content.trim()) > MAX_LEN)             return "long";
+		if (MatchMgr.isMarker(content.trim()))               return "marker";
+		if (!disclosed && MatchMgr.hasContact(content))      return "contact";
+		return null;
+	}
+
+	/**
+	 * 이 대화방에 이 사람이 이 글을 보낼 수 있는지 — 대화방에 낀 사람인지, 종료된 대화가 아닌지, 글 자체가 괜찮은지.
+	 * 대화방 메시지를 저장하는 모든 길(chatSend · chatProc · chatStart)이 같은 검사를 하도록 한 곳에 둔다.
+	 * 문제가 없으면 null, 있으면 이유 코드(perm / empty / long / marker / ended / contact).
+	 */
+	public String checkSend(int linkNo, String senderId, String content) {
+		if (linkNo == 0 || senderId == null || !isMember(linkNo, senderId)) return "perm";
+		String bad = checkText(content, true);                    // 연락처는 확정 여부를 본 뒤에 따로 본다
+		if (bad != null && !"contact".equals(bad)) return bad;
+		if (isRoomEnded(linkNo)) return "ended";
+		CareLinkBean link = getLink(linkNo, senderId);
+		if (link == null) return "perm";
+		return checkText(content, MatchMgr.isDisclosed(link.getStatus(), link.getRequestStatus()));
+	}
+
+	/** 메시지 한 개의 글자 수 한도 (한글·영문·이모지 모두 한 글자로 센다). chat.jsp 의 글자 수 표시와 같은 값 */
+	public static final int MAX_LEN = 500;
+
+	/**
+	 * 글자 수 — 줄바꿈(\r\n)은 한 글자로, 이모지처럼 두 칸을 쓰는 글자도 한 글자로 센다.
+	 * 화면(chat.jsp)이 세는 방식과 같아야 화면에서 되던 글이 서버에서 막히지 않는다.
+	 */
+	public static int textLength(String s) {
+		if (s == null) return 0;
+		s = s.replace("\r\n", "\n");
+		return s.codePointCount(0, s.length());
+	}
+
+	/* ── "입력 중" 표시 ───────────────────────────────────────────────
+	   글을 치고 있다는 사실(글 내용은 아니다)만 서버 메모리에 짧게 둔다. 화면이 치는 동안 2초마다 알려 오고(chatTyping.jsp),
+	   상대의 대화방이 1.5초마다 묻는 chatPoll.jsp 가 "4초 안에 알려 온 사람이 있는지" 를 돌려준다.
+	   DB 에 쓰지 않으므로 서버가 다시 켜지면 사라지지만, 몇 초짜리 정보라 문제 없다. 키는 "연결번호:회원아이디". */
+	private static final java.util.concurrent.ConcurrentHashMap<String, Long> TYPING = new java.util.concurrent.ConcurrentHashMap<String, Long>();
+	private static final long TYPING_MS = 4000;
+
+	/** 이 사람이 지금 이 대화방에서 글을 치고 있다고 기록한다 */
+	public static void markTyping(int linkNo, String memberId) {
+		long now = System.currentTimeMillis();
+		TYPING.put(linkNo + ":" + memberId, now);
+		if (TYPING.size() > 200) {                                // 오래된 기록을 치운다
+			for (java.util.Map.Entry<String, Long> e : TYPING.entrySet()) if (now - e.getValue() > 60000) TYPING.remove(e.getKey());
+		}
+	}
+
+	/** 입력을 멈췄거나 메시지를 보냈다 — 기록을 지운다 */
+	public static void clearTyping(int linkNo, String memberId) {
+		TYPING.remove(linkNo + ":" + memberId);
+	}
+
+	/** 이 대화방에서 나 말고 다른 사람이 지금(4초 안에) 글을 치고 있는지 */
+	public static boolean isPartnerTyping(int linkNo, String myId) {
+		long now = System.currentTimeMillis();
+		String prefix = linkNo + ":";
+		for (java.util.Map.Entry<String, Long> e : TYPING.entrySet()) {
+			if (e.getKey().startsWith(prefix) && !e.getKey().equals(prefix + myId) && now - e.getValue() <= TYPING_MS) return true;
+		}
+		return false;
+	}
+
 	public boolean isMember(int linkNo, String memberId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -134,10 +206,12 @@ public class ChatMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select msg_no, link_no, sender_id, content, read_yn, reg_date"
-			    + "  from chat_message"
-			    + " where link_no = ?"
-			    + " order by 6, 1"; // 보낸 시각(reg_date) 오름차순, 같으면 번호 순 (컬럼 번호 정렬 규칙)
+			sql = "select m.msg_no, m.link_no, m.sender_id, m.content, m.read_yn, m.reg_date,"
+			    + "       ifnull(f.file_no, 0) as file_no, f.origin_name, ifnull(f.file_size, 0) as file_size"
+			    + "  from chat_message m"
+			    + "  left join upload_file f on f.use_kind = 'CHAT' and f.target_no = m.msg_no"
+			    + " where m.link_no = ?"
+			    + " order by m.reg_date, m.msg_no"; // 보낸 시각(reg_date) 오름차순, 같으면 번호 순 (컬럼 번호 정렬 규칙)
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			rs = pstmt.executeQuery();
@@ -150,6 +224,9 @@ public class ChatMgr {
 				bean.setContent(rs.getString("content"));
 				bean.setReadYn(rs.getString("read_yn"));
 				bean.setRegDate(rs.getString("reg_date"));
+				bean.setFileNo(rs.getInt("file_no"));
+				bean.setFileName(rs.getString("origin_name"));
+				bean.setFileSize(rs.getInt("file_size"));
 				vlist.addElement(bean);
 			}
 		} catch (Exception e2) {
@@ -169,10 +246,12 @@ public class ChatMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select msg_no, link_no, sender_id, content, read_yn, reg_date"
-			    + "  from chat_message"
-			    + " where link_no = ? and msg_no > ?"
-			    + " order by 1 asc";
+			sql = "select m.msg_no, m.link_no, m.sender_id, m.content, m.read_yn, m.reg_date,"
+			    + "       ifnull(f.file_no, 0) as file_no, f.origin_name, ifnull(f.file_size, 0) as file_size"
+			    + "  from chat_message m"
+			    + "  left join upload_file f on f.use_kind = 'CHAT' and f.target_no = m.msg_no"
+			    + " where m.link_no = ? and m.msg_no > ?"
+			    + " order by m.msg_no asc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			pstmt.setInt(2, lastMsgNo);
@@ -186,6 +265,9 @@ public class ChatMgr {
 				bean.setContent(rs.getString(4));
 				bean.setReadYn(rs.getString(5));
 				bean.setRegDate(rs.getString(6));
+				bean.setFileNo(rs.getInt(7));
+				bean.setFileName(rs.getString(8));
+				bean.setFileSize(rs.getInt(9));
 				vlist.addElement(bean);
 			}
 		} catch (Exception e2) {
@@ -197,7 +279,7 @@ public class ChatMgr {
 	}
 
 	/**
-	 * 상대방이 보낸 메시지 읽음 처리 (read_yn = 'Y')
+	 * 상대방이 보낸 메시지 읽음 처리 (read_yn = 'Y') + 이 대화방을 가리키는 내 알림 읽음 처리
 	 */
 	public void readAll(int linkNo, String memberId) {
 		Connection con = null;
@@ -212,6 +294,18 @@ public class ChatMgr {
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, linkNo);
 			pstmt.setString(2, memberId);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			// 이 대화방을 가리키는 내 알림도 읽은 것으로 본다 (새 메시지 · 제안 · 제안 수정 · 탈락 안내 등).
+			// 대화방을 열었다는 건 그 알림이 알리려던 내용을 본 것이다. 대화방을 열 때와 열려 있는 방에 메시지가 올 때 모두 부른다
+			String url = "/care/chat.jsp?link_no=" + linkNo;
+			sql = "update alarm set read_yn = 'Y'"
+			    + " where member_id = ? and read_yn = 'N' and (link_url = ? or link_url like ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			pstmt.setString(2, url);
+			pstmt.setString(3, url + "&%");
 			pstmt.executeUpdate();
 		} catch (Exception e2) {
 			e2.printStackTrace();
@@ -272,23 +366,62 @@ public class ChatMgr {
 	 * 메시지 저장 및 돌보미 응답률(response_rate) 갱신 (MAT-06)
 	 */
 	public void insertMessage(int linkNo, String senderId, String content) {
+		insertMessage(linkNo, senderId, content, null, null, 0);
+	}
+
+	/** 첨부 메시지의 본문 앞에 붙는 말머리 (목록·알림 미리보기에서 파일임을 알린다) */
+	public static final String MARK_FILE = "[파일] ";
+
+	/**
+	 * 파일을 첨부한 메시지를 저장한다 — chat_message 한 줄과 upload_file(use_kind = CHAT, target_no = 메시지 번호) 한 줄을
+	 * 한 트랜잭션으로 넣는다. 반환 : 새 메시지 번호, 저장하지 못했으면 0.
+	 * 본문은 "[파일] 원래이름" 이라 파일을 모르는 화면(대화방 목록 · 말풍선 미리보기)에서도 읽힌다.
+	 */
+	public int insertFileMessage(int linkNo, String senderId, String originName, String savedName, long fileSize) {
+		return insertMessage(linkNo, senderId, MARK_FILE + originName, originName, savedName, fileSize);
+	}
+
+	private int insertMessage(int linkNo, String senderId, String content, String fileOrigin, String fileSaved, long fileSize) {
+		int newNo = 0;
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
 		String sql = null;
+		String rateOf = null;          // 응답률을 다시 계산할 돌보미
 
 		try {
 			con = pool.getConnection();
 
-			// 1) 메시지 인서트
+			// 1) 메시지 인서트 (첨부가 있으면 파일 기록과 함께 한 번에 확정한다)
+			boolean withFile = fileSaved != null;
+			if (withFile) con.setAutoCommit(false);
 			sql = "insert into chat_message (link_no, sender_id, content, read_yn, reg_date)"
 			    + " values (?, ?, ?, 'N', now())";
-			pstmt = con.prepareStatement(sql);
+			pstmt = con.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS);
 			pstmt.setInt(1, linkNo);
 			pstmt.setString(2, senderId);
 			pstmt.setString(3, content);
 			pstmt.executeUpdate();
+			rs = pstmt.getGeneratedKeys();
+			if (rs.next()) newNo = rs.getInt(1);
+			rs.close();
 			pstmt.close();
+			if (withFile) {
+				sql = "insert into upload_file (use_kind, target_no, member_id, origin_name, saved_name, file_size)"
+				    + " values ('CHAT', ?, ?, ?, ?, ?)";
+				pstmt = con.prepareStatement(sql);
+				pstmt.setInt(1, newNo);
+				pstmt.setString(2, senderId);
+				pstmt.setString(3, fileOrigin);
+				pstmt.setString(4, fileSaved);
+				pstmt.setInt(5, (int) fileSize);
+				pstmt.executeUpdate();
+				pstmt.close();
+				con.commit();
+				con.setAutoCommit(true);
+			}
+
+			clearTyping(linkNo, senderId);                       // 보냈으니 "입력 중" 은 끝났다
 
 			// 2) 돌보미가 답장한 경우: 응답률 갱신 체크
 			// 해당 연결의 caregiver_id 확인
@@ -333,34 +466,83 @@ public class ChatMgr {
 				}
 			}
 
-			// 보호자가 시작(USER)한 문의에 돌보미가 첫 메시지를 남긴 경우 응답률 재계산
-			if (caregiverId != null && caregiverId.equals(senderId) && "USER".equals(startedBy)) {
-				// 돌보미가 받은 보호자 문의 건수 대비 답장한 비율 계산
-				sql = "select count(distinct l.link_no) as total_inquiries,"
-				    + "       count(distinct case when m.sender_id = ? then l.link_no end) as answered_inquiries"
-				    + "  from care_link l"
-				    + "  left join chat_message m on l.link_no = m.link_no"
-				    + " where l.caregiver_id = ? and l.started_by = 'USER'";
+			// 보호자가 시작(USER)한 문의에 돌보미가 답한 경우 응답률을 다시 계산한다 (연결을 돌려준 뒤에 계산한다)
+			if (caregiverId != null && caregiverId.equals(senderId) && "USER".equals(startedBy)) rateOf = caregiverId;
+		} catch (Exception e2) {
+			if (fileSaved != null && con != null) { try { con.rollback(); con.setAutoCommit(true); } catch (Exception ex) {} newNo = 0; }
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		if (rateOf != null) updateResponseRate(rateOf);
+		return newNo;
+	}
+
+	/**
+	 * 대화방 첨부 파일 한 개 — 이 사람이 그 대화방의 당사자일 때만 돌려준다 (다른 사람은 null).
+	 * 반환 : { origin_name, saved_name, file_size, link_no } 문자열 배열
+	 */
+	public String[] getChatFile(int fileNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String[] r = null;
+		try {
+			con = pool.getConnection();
+			String sql = "select f.origin_name, f.saved_name, f.file_size, m.link_no"
+			           + "  from upload_file f"
+			           + "  join chat_message m on m.msg_no = f.target_no"
+			           + "  join care_link l on l.link_no = m.link_no"
+			           + "  join care_request q on q.request_no = l.request_no"
+			           + " where f.file_no = ? and f.use_kind = 'CHAT' and (l.caregiver_id = ? or q.member_id = ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, fileNo);
+			pstmt.setString(2, memberId);
+			pstmt.setString(3, memberId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) r = new String[] { rs.getString(1), rs.getString(2), String.valueOf(rs.getInt(3)), String.valueOf(rs.getInt(4)) };
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return r;
+	}
+
+	/**
+	 * 돌보미 응답률 다시 계산 — 보호자가 시작한 문의(started_by = USER) 중 돌보미가 한 마디라도 답한 건의 비율.
+	 * 돌보미가 답할 때뿐 아니라 새 문의가 들어올 때도 부른다. 답하지 않은 문의가 쌓여도 비율이 그대로이면
+	 * 응답률이 실제보다 높게 남아 추천 점수(신뢰와 응답)가 부풀려진다.
+	 */
+	public void updateResponseRate(String caregiverId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "select count(distinct l.link_no) as total_inquiries,"
+			    + "       count(distinct case when m.sender_id = ? then l.link_no end) as answered_inquiries"
+			    + "  from care_link l"
+			    + "  left join chat_message m on l.link_no = m.link_no"
+			    + " where l.caregiver_id = ? and l.started_by = 'USER'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, caregiverId);
+			pstmt.setString(2, caregiverId);
+			rs = pstmt.executeQuery();
+			if (rs.next()) {
+				int total = rs.getInt("total_inquiries");
+				int answered = rs.getInt("answered_inquiries");
+				int rate = (total > 0) ? (int) Math.round(((double) answered / total) * 100) : 100;
+				rs.close();
+				pstmt.close();
+
+				sql = "update caregiver set response_rate = ? where member_id = ?";
 				pstmt = con.prepareStatement(sql);
-				pstmt.setString(1, caregiverId);
+				pstmt.setInt(1, rate);
 				pstmt.setString(2, caregiverId);
-				rs = pstmt.executeQuery();
-
-				if (rs.next()) {
-					int total = rs.getInt("total_inquiries");
-					int answered = rs.getInt("answered_inquiries");
-					int rate = (total > 0) ? (int) Math.round(((double) answered / total) * 100) : 100;
-
-					rs.close();
-					pstmt.close();
-
-					// caregiver 테이블 갱신
-					sql = "update caregiver set response_rate = ? where member_id = ?";
-					pstmt = con.prepareStatement(sql);
-					pstmt.setInt(1, rate);
-					pstmt.setString(2, caregiverId);
-					pstmt.executeUpdate();
-				}
+				pstmt.executeUpdate();
 			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
@@ -397,6 +579,58 @@ public class ChatMgr {
 				int limit = "CAUTION".equals(rs.getString(2)) ? 3 : 5;
 				result = (rs.getInt(3) >= limit) ? 2 : 0;
 			}
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return result;
+	}
+
+	/**
+	 * 돌보미가 이 요청서의 보호자에게 먼저 문의할 수 있는지 (돌보미 → 보호자 문의).
+	 * 반환 : 0 가능 / 1 문의를 받을 수 없는 요청서(모집 중 아님 · 제안 받기 꺼짐 · 내가 쓴 것)
+	 *        2 이미 이 돌보미와 연결이 있음(이어진 대화방으로 보낸다) / 4 승인·활동 중인 돌보미가 아님(제한 등급 포함)
+	 *        5 그 요청서의 진행 중 연결이 한도(일반 5개, 보호자 신뢰 등급이 주의이면 3개)에 참
+	 * 문의에는 하루 한도를 두지 않는다. 제안(checkOffer)과 달리 "오늘 보낸 제안 10건" 도 세지 않는다.
+	 */
+	public int checkCaregiverInquiry(int requestNo, String caregiverId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		int result = 1;
+
+		try {
+			con = pool.getConnection();
+
+			String sql = "select count(*) from caregiver c join member m on m.member_id = c.member_id"
+			           + " where c.member_id = ? and c.approve_status = 'APPROVED' and c.active_yn = 'Y'"
+			           + "   and m.status = 'ACTIVE' and m.match_grade != 'LIMITED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, caregiverId);
+			rs = pstmt.executeQuery();
+			boolean okCgv = rs.next() && rs.getInt(1) > 0;
+			rs.close();
+			pstmt.close();
+			if (!okCgv) return 4;
+
+			sql = "select g.match_grade,"
+			    + "       (select count(*) from care_link l where l.request_no = r.request_no"
+			    + "           and l.status in ('CHAT', 'OFFERED', 'ACCEPTED')) as link_cnt,"
+			    + "       (select count(*) from care_link l2 where l2.request_no = r.request_no and l2.caregiver_id = ?) as mine"
+			    + "  from care_request r join member g on g.member_id = r.member_id"
+			    + " where r.request_no = ? and r.status = 'RECRUIT' and r.offer_yn = 'Y' and r.member_id != ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, caregiverId);
+			pstmt.setInt(2, requestNo);
+			pstmt.setString(3, caregiverId);
+			rs = pstmt.executeQuery();
+			if (!rs.next()) return 1;
+			int limit = "CAUTION".equals(rs.getString(1)) ? 3 : 5;
+			int linkCnt = rs.getInt(2);
+			boolean has = rs.getInt(3) > 0;
+			if (has) return 2;
+			result = (linkCnt >= limit) ? 5 : 0;
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {
@@ -449,6 +683,8 @@ public class ChatMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+		// 보호자가 새로 문의하면 답하지 않은 문의가 하나 늘어난 것이다 — 응답률에 바로 반영한다
+		if ("USER".equals(startedBy)) updateResponseRate(caregiverId);
 	}
 
 	/* ═══════════════════════════════════════════════════════════════

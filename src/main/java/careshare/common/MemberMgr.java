@@ -103,7 +103,8 @@ public class MemberMgr {
 		return result;
 	}
 
-	/** 회원 한 줄을 넣는다. 비밀번호는 SQL 안에서 해시한다. */
+	/** 회원 한 줄을 넣는다. 비밀번호는 SQL 안에서 해시한다.
+	 *  장기요양등급 보유 여부는 보호자가 가입 화면에서 동의하고 고른 경우에만 Y (10월 7일 추가, B-12) */
 	public void insertMember(MemberBean bean) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
@@ -113,8 +114,8 @@ public class MemberMgr {
 			con = pool.getConnection();
 			sql = "insert into member"
 			    + " (member_id, passwd, member_type, name, phone, email,"
-			    + "  zipcode, addr1, addr2, gu)"
-			    + " values (?, sha2(?, 256), ?, ?, ?, ?, ?, ?, ?, ?)";
+			    + "  zipcode, addr1, addr2, gu, care_grade_yn)"
+			    + " values (?, sha2(?, 256), ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1,  bean.getMemberId());
 			pstmt.setString(2,  bean.getPasswd());      // 평문을 넣으면 sha2 가 해시한다
@@ -126,6 +127,7 @@ public class MemberMgr {
 			pstmt.setString(8,  bean.getAddr1());
 			pstmt.setString(9,  bean.getAddr2());
 			pstmt.setString(10, bean.getGu());
+			pstmt.setString(11, "Y".equals(bean.getCareGradeYn()) ? "Y" : "N");
 			pstmt.executeUpdate();
 		} catch (Exception e2) {
 			e2.printStackTrace();
@@ -320,6 +322,29 @@ public class MemberMgr {
 				vlist.addElement("대여 #" + rs.getInt(1) + " · " + rs.getString(2) + " (" + rs.getString(3) + ") · "
 				               + stName + " (" + how + ")");
 			}
+			rs.close();
+			pstmt.close();
+
+			/* 4) 기관 회원 — 우리 기관 물품의 진행 중인 대여 (10월 8일 추가)
+			      기관이 빠지면 빌려 간 이용자가 반납할 곳이 없어진다. 건수만 상태별로 알려 준다 */
+			sql = "select r.status, count(*)"
+			    + "  from rental r"
+			    + "  join product p on r.product_no = p.product_no"
+			    + "  join agency  a on p.agency_no  = a.agency_no"
+			    + " where a.member_id = ?"
+			    + "   and r.status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')"
+			    + " group by r.status"
+			    + " order by field(r.status, 'REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				String st = rs.getString(1);
+				String stName = "REQUESTED".equals(st) ? "승인 대기" : "APPROVED".equals(st) ? "수령 대기"
+				              : "RENTED".equals(st) ? "대여 중" : "연체";
+				vlist.addElement("우리 기관 물품 대여 " + rs.getInt(2) + "건 · " + stName
+				               + " (신청 관리에서 모두 정리하신 뒤 탈퇴하실 수 있습니다)");
+			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {
@@ -453,7 +478,10 @@ public class MemberMgr {
 	 * 관심 태그를 저장한다 (MYP-08). 옛 값을 지우고 새로 넣는다.
 	 *   tagCodes   : 고른 태그 코드. 최대 3개까지만 넣는다
 	 *   alarmCodes : 그중 알림을 받을 태그 코드
-	 * 관리자가 사용 중으로 둔 태그만 들어간다 (tag.use_yn = 'Y').
+	 * 관심 태그는 상황 태그만 된다 (설계서 6.6 "관심 태그(상황 태그, 최대 3개)", 10월 7일 수정, C-23).
+	 * 새로 고르는 태그는 관리자가 사용 중으로 둔 것만 들어간다 (tag.use_yn = 'Y').
+	 * 이미 가지고 있던 태그는 관리자가 미사용으로 바꿨어도 그대로 지킨다 (ADM-06 "이미 부여된 기록은 유지").
+	 * 전에는 미사용 태그가 프로필을 저장할 때마다 지워졌다.
 	 */
 	public void saveInterestTag(String memberId, String[] tagCodes, String[] alarmCodes) {
 		Connection con = null;
@@ -462,6 +490,16 @@ public class MemberMgr {
 
 		try {
 			con = pool.getConnection();
+			/* 지우기 전에 원래 가지고 있던 태그를 기억해 둔다 */
+			java.util.HashSet<String> had = new java.util.HashSet<String>();
+			sql = "select tag_code from member_option where member_id = ? and kind = 'INTEREST_TAG'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			ResultSet rs = pstmt.executeQuery();
+			while (rs.next()) had.add(rs.getString("tag_code"));
+			rs.close();
+			pstmt.close();
+
 			sql = "delete from member_option where member_id = ? and kind = 'INTEREST_TAG'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, memberId);
@@ -469,10 +507,10 @@ public class MemberMgr {
 			pstmt.close();
 
 			if (tagCodes != null) {
-				/* 사용 중인 태그일 때만 한 줄이 들어간다 */
+				/* 상황 태그이고, 사용 중이거나 원래 가지고 있던 태그일 때만 한 줄이 들어간다 */
 				sql = "insert into member_option (member_id, kind, tag_code, alarm_yn)"
 				    + " select ?, 'INTEREST_TAG', tag_code, ? from tag"
-				    + "  where tag_code = ? and use_yn = 'Y'";
+				    + "  where tag_code = ? and tag_kind = 'SITUATION' and (use_yn = 'Y' or ? = 'Y')";
 				pstmt = con.prepareStatement(sql);
 				int cnt = 0;
 				for (int i = 0; i < tagCodes.length && cnt < 3; i++) {
@@ -485,6 +523,7 @@ public class MemberMgr {
 					pstmt.setString(1, memberId);
 					pstmt.setString(2, alarm ? "Y" : "N");
 					pstmt.setString(3, tagCodes[i]);
+					pstmt.setString(4, had.contains(tagCodes[i]) ? "Y" : "N");
 					cnt += pstmt.executeUpdate();
 				}
 			}

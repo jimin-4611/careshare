@@ -70,7 +70,9 @@
 
 	// 문의는 로그인한 회원이 내 모집 중 요청서로 시작한다 (MAT-06). 돌보미도 보호자처럼 문의할 수 있고,
 	// 자기 프로필에는 문의 버튼을 보이지 않는다
-	boolean canAsk = myId != null && !cgvId.equals(myId) && "APPROVED".equals(c.getApproveStatus()) && "Y".equals(c.getActiveYn());
+	// 승인되고 활동 중이며 정지·탈퇴·제한 등급이 아닌 돌보미에게만 문의할 수 있다 (chatStart.jsp · CaregiverMgr.isInquirable 와 같은 기준)
+	boolean inquirable = mgr.isInquirable(cgvId);        // 판단은 한 곳(CaregiverMgr.isInquirable)에만 둔다
+	boolean canAsk = myId != null && !cgvId.equals(myId) && inquirable;
 	java.util.Vector<CareRequestBean> myReqs = new java.util.Vector<CareRequestBean>();
 	if (canAsk) myReqs = new RequestMgr().listByMember(myId, "RECRUIT");
 	
@@ -143,6 +145,10 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
   if ("ask1".equals(askErr)) askMsg = "모집 중인 내 요청서로만 문의할 수 있습니다.";
   else if ("ask2".equals(askErr)) askMsg = "이 요청서로 진행 중인 문의가 한도(일반 5개, 신뢰 등급이 주의이면 3개)에 찼습니다. 다른 문의를 정리한 뒤에 시도해 주세요.";
   else if ("ask3".equals(askErr)) askMsg = "문의를 시작하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+  else if ("ask4".equals(askErr)) askMsg = "지금은 문의를 받을 수 없는 돌보미입니다.";
+  else if ("textcontact".equals(askErr)) askMsg = "매칭 확정 전에는 연락처나 개인 연락 수단을 보낼 수 없습니다. 처음 남길 말에서 빼고 다시 문의해 주세요.";
+  else if ("textlong".equals(askErr)) askMsg = "처음 남길 말이 너무 깁니다. 500자 안으로 줄여 주세요.";
+  else if ("textmarker".equals(askErr)) askMsg = "\"[제안]\" 이나 \"[돌봄 요청]\" 으로 시작하는 말은 보낼 수 없습니다.";
   if (askMsg != null) {
 %>
 <div style="width:1200px;margin:20px auto 0">
@@ -366,7 +372,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       <a class="btn btn-primary" href="<%=request.getContextPath()%>/member/login.jsp?url=<%=URLEncoder.encode("/care/caregiverProfile.jsp?id=" + cgvId + ((reqNo != null && reqNo.matches("[0-9]+")) ? "&request_no=" + reqNo : ""), "UTF-8")%>">로그인하고 문의하기</a>
 <% } else if (self) { %>
       <p class="hide-note" style="margin-top:0"><%= pageTxt.text("care.caregiverprofile.act.self") %></p>
-<% } else if (!"APPROVED".equals(c.getApproveStatus()) || !"Y".equals(c.getActiveYn())) { %>
+<% } else if (!inquirable) { %>
       <p class="hide-note" style="margin-top:0"><%= pageTxt.text("care.caregiverprofile.act.closed") %></p>
 <% } %>
 <% if (canAsk && job != null) { %>

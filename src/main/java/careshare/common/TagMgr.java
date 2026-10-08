@@ -132,7 +132,8 @@ public class TagMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.keywords, t.sort_no,"
-			    + "       (select count(*) from board_tag b where b.tag_code = t.tag_code) as cnt"
+			    + "       (select count(*) from board_tag b join board d on d.board_no = b.board_no"
+			    + "         where b.tag_code = t.tag_code and d.status not in ('HIDDEN', 'DELETED')) as cnt"   // 숨김 · 삭제 글은 세지 않는다 (10월 8일)
 			    + "  from tag t"
 			    + " where t.use_yn = 'Y'"
 			    + " order by 3 desc, 6, 1";                    // 상황 태그(SITUATION)를 물품 태그보다 앞에
@@ -186,8 +187,9 @@ public class TagMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no,"
-			    + "       count(b.board_no) cnt"
+			    + "       count(d.board_no) cnt"
 			    + "  from tag t left join board_tag b on t.tag_code = b.tag_code"
+			    + "  left join board d on d.board_no = b.board_no and d.status not in ('HIDDEN', 'DELETED')"   // 숨김 · 삭제 글은 세지 않는다 (10월 8일)
 			    + " where t.tag_kind = 'SITUATION' and t.use_yn = 'Y'"
 			    + " group by t.tag_code, t.tag_name, t.tag_kind, t.target_type, t.sort_no"
 			    + " order by cnt desc, t.sort_no"

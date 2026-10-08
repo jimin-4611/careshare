@@ -252,6 +252,11 @@ public class RequestMgr {
 	 * 안 되기 때문이다.
 	 */
 	public int countOpen() {
+		return countOpen(null);
+	}
+
+	/** 열린 요청서 수. exceptId 가 있으면 그 회원이 쓴 요청서는 뺀다 (요청서 목록 화면과 같은 기준, 10월 8일 추가) */
+	public int countOpen(String exceptId) {
 		Connection con = null;
 		PreparedStatement pstmt = null;
 		ResultSet rs = null;
@@ -261,8 +266,10 @@ public class RequestMgr {
 		try {
 			con = pool.getConnection();
 			sql = "select count(*) from care_request"
-			    + " where status = 'RECRUIT' and offer_yn = 'Y'";
+			    + " where status = 'RECRUIT' and offer_yn = 'Y'"
+			    + (exceptId != null ? " and member_id != ?" : "");
 			pstmt = con.prepareStatement(sql);
+			if (exceptId != null) pstmt.setString(1, exceptId);
 			rs = pstmt.executeQuery();
 			if (rs.next()) count = rs.getInt(1);
 		} catch (Exception e2) {

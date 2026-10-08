@@ -18,7 +18,20 @@ if (loginId == null) {
 
 MemberMgr mgr = new MemberMgr();
 
-/* 1) 돌봄 대상 */
+/* 1) 돌봄 대상 — 보호자는 한 분 이상 골라야 한다 (회원가입과 같은 규칙, 10월 8일 추가) */
+if ("USER".equals(session.getAttribute("typeKey"))) {
+	boolean anyTarget = false;
+	String[] targets = request.getParameterValues("target");
+	if (targets != null) {
+		for (String t : targets) {
+			if ("SENIOR".equals(t) || "DISABLED".equals(t) || "INFANT".equals(t) || "ETC".equals(t)) anyTarget = true;
+		}
+	}
+	if (!anyTarget) {
+		response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=profile&msg=p2");
+		return;
+	}
+}
 mgr.saveTarget(loginId, request.getParameterValues("target"), request.getParameter("target_etc"));
 
 /* 2) 활동 지역 — 부산 안의 구·군만 받는다 */

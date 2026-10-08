@@ -65,6 +65,11 @@
 	try {
 	    fis = new FileInputStream(file);
 
+	    /* JSP 앞부분의 줄바꿈이 글자 출력(out)에 쌓여 있으면, 페이지가 끝날 때 getOutputStream 과 부딪쳐
+	       서버 로그에 IllegalStateException 이 남는다. 글자 출력을 비우고 따로 떼어 둔다 (10월 8일 수정) */
+	    out.clear();
+	    out = pageContext.pushBody();
+
 	    OutputStream os = response.getOutputStream();
 
 	    byte[] buffer = new byte[8192];

@@ -36,8 +36,10 @@ public class SuspendedMemberFilter implements Filter {
 
 		HttpServletRequest req = (HttpServletRequest) request;
 		HttpServletResponse res = (HttpServletResponse) response;
-		String uri = req.getRequestURI();
-		String path = uri.substring(req.getContextPath().length());
+		/* 처리 파일인지는 getServletPath 로 본다 (10월 8일 수정, 팀장).
+		   getRequestURI 는 "boardProc.jsp;x" 처럼 주소 뒤에 붙인 값이 그대로 남아,
+		   Proc.jsp 로 끝나지 않게 만들어 정지 회원이 이 필터를 건너뛸 수 있었다 */
+		String path = req.getServletPath();
 
 		if (!path.endsWith("Proc.jsp") || isExceptPath(path)) {
 			chain.doFilter(request, response);

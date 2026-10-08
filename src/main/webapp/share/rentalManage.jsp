@@ -342,13 +342,34 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	function openCheck(rentalNo, itemNo) {
 	    document.getElementById("checkRentalNo").value = rentalNo;
 	    document.getElementById("checkItemNo").value = itemNo;
-
+	    toggleCleanDate();
 	    document.getElementById("checkModal").style.display = "flex";
 	}
 
 	function closeCheck() {
 	    document.getElementById("checkModal").style.display = "none";
 	    document.getElementById("checkForm").reset();
+	    toggleCleanDate();
+	}
+	
+	/* 정상 점검일 때만 소독일을 입력한다. */
+	function toggleCleanDate() {
+	    const result = document.querySelector(
+	        'input[name="check_result"]:checked'
+	    );
+	    const cleanDate = document.getElementById("cleanDate");
+	    const cleanDateField = document.getElementById("cleanDateField");
+
+	    if (result && result.value === "NORMAL") {
+	        cleanDate.disabled = false;
+	        cleanDate.required = true;
+	        cleanDateField.style.display = "";
+	    } else {
+	        cleanDate.disabled = true;
+	        cleanDate.required = false;
+	        cleanDate.value = "";
+	        cleanDateField.style.display = "none";
+	    }
 	}
 	
 	/* 버튼의 data 속성에서 배송 정보를 읽어 팝업에 표시 */
@@ -978,20 +999,22 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<%} %>
       			</td>
       			<td>
-      				<% 
-      					LocalDate today = LocalDate.now();
-      					LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
-      					long dDay = ChronoUnit.DAYS.between(today, dueDate);
-      				%>
-      				<%if (dDay > 7){ %>
-      					<span class="badge b-yellow">대여 중</span>
-      				<%}else if (dDay > 0){ %>
-      					<span class="badge b-yellow">D-<%=dDay%></span>
-      				<%}else{ %>
-      					<span class="badge b-yellow">오늘</span>
-      				<%} %>
-      				<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
-      					<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+
+	      		<%
+	      			LocalDate today = LocalDate.now();
+	      			LocalDate dueDate = LocalDate.parse(rbean.getDueDate());
+	      			long dDay = ChronoUnit.DAYS.between(today, dueDate);
+	      		%>
+	      		<% if (dDay > 7) { %>
+	      			<span class="badge b-yellow">대여 중</span>
+	      		<% } else if (dDay > 0) { %>
+	      			<span class="badge b-yellow">D-<%=dDay%></span>
+	      		<% } else { %>
+	      			<span class="badge b-yellow">오늘</span>
+	      		<% } %>
+       			<%if("REQUESTED".equals(rbean.getExtStatus())){ %>
+       				<span class="sm">연장 신청 <%=rbean.getExtDays()%>일</span>
+
 	                    <%if ("EXCELLENT".equals(rentGrade)) { %>
 	                      <span class="badge b-mint">우선</span>
 	                    <%} %>
@@ -1303,11 +1326,15 @@ if (totalPage > 0) {
                 <label for="checkMemo">점검 비고</label>
                 <textarea id="checkMemo" name="check_memo" maxlength="200" placeholder="점검 내용을 입력해주세요."></textarea>
             </div>
-            <div class="field" id="cleanDateField">
-                <label>소독일</label>
-                <input type="date" name="clean_date" id="cleanDate" value="<%=java.time.LocalDate.now()%>" max="<%=java.time.LocalDate.now()%>">
-            	<div class="hint">정상 점검 시에만 소독일을 입력합니다.</div>
-            </div>
+
+	        <div class="field" id="cleanDateField" style="display:none;">
+	            <label for="cleanDate">소독일</label>
+	            <input type="date" name="clean_date" id="cleanDate"
+	                   value="<%=java.time.LocalDate.now()%>"
+	                   max="<%=java.time.LocalDate.now()%>" disabled>
+	            <div class="hint">정상 점검 시에만 소독일을 입력합니다.</div>
+	        </div>
+            
             <div class="check-actions">
                 <button type="button" class="btn btn-ghost" onclick="closeCheck()">취소</button>
                 <button type="submit" class="btn btn-primary">점검 완료</button>

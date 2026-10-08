@@ -54,6 +54,7 @@ public class AdminMgr {
 
 			sql = "select * from agency"
 				+ " where approve_status = ?"
+				+ " and member_id is not null"
 				+ " order by 16 desc";
 
 			pstmt = con.prepareStatement(sql);
@@ -103,7 +104,9 @@ public class AdminMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select count(*) from agency where approve_status = ?";
+			sql = "select count(*) from agency"
+				+ " where approve_status = ?"
+				+ " and member_id is not null";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, status);
 			rs = pstmt.executeQuery();
@@ -129,6 +132,7 @@ public class AdminMgr {
 			con = pool.getConnection();
 			sql = "select * from agency"
 				+ " where approve_status = ?"
+				+ " and member_id is not null"
 				+ " order by 16 desc"
 				+ " limit ?, ?";
 
@@ -186,7 +190,9 @@ public class AdminMgr {
 			con = pool.getConnection();
 			sql = "update agency"
 				+ " set approve_status = ?, reject_reason = ?"
-				+ " where agency_no = ? and approve_status = 'PENDING'";
+				+ " where agency_no = ?"
+				+ " and approve_status = 'PENDING'"
+				+ " and member_id is not null";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, approveStatus);
 			pstmt.setString(2, rejectReason);

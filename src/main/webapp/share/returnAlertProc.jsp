@@ -3,7 +3,7 @@
 
 <%
 /*
- * 반납 알림 신청 처리
+ * 반납 알림 신청·취소 처리
  * 담당 : 쉐어 ①
  * 기능 : NTF-01
  * 테이블 : return_alert
@@ -20,6 +20,7 @@ if (memberId == null || !"USER".equals(memberType)) {
 
 String productNoValue = request.getParameter("product_no");
 String agencyNoValue = request.getParameter("agency_no");
+String act = request.getParameter("act");
 
 if (productNoValue == null || agencyNoValue == null) {
 	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
@@ -51,20 +52,42 @@ if (product == null || product.getAgencyNo() != agencyNo) {
 ReturnAlertMgr returnAlertMgr = new ReturnAlertMgr();
 ItemMgr itemMgr = new ItemMgr();
 
-/* 현재 실제 대여 중인 물품이 있을 때만 신청 */
-if (itemMgr.hasRentedItem(productNo)) {
+String resultCode = null;
 
-	/* 같은 제품의 미처리 신청이 없을 때만 저장 */
-	if (!returnAlertMgr.hasAlert(productNo, memberId)) {
+/* 취소는 현재 수량과 관계없이 본인의 유효 신청만 취소한다. */
+if ("cancel".equals(act)) {
+	resultCode = returnAlertMgr.cancelAlert(productNo, memberId)
+			? "alertCancelOk" : "alertCancelFail";
 
-		returnAlertMgr.insertAlert(productNo, memberId);
+/* 신청은 제품의 실물·재고 상태를 서버에서 다시 검증한다. */
+} else if (act == null || act.trim().isEmpty()) {
+	int[] itemStatusCount = itemMgr.getItemStatusCount(productNo);
+	int totalCount = itemStatusCount[0];
+	int availableCount = itemStatusCount[1];
+	int rentedCount = itemStatusCount[2];
+
+	if (totalCount <= 0 || availableCount > 0 || rentedCount <= 0) {
+		resultCode = "alertApplyCondition";
+	} else if (returnAlertMgr.insertAlert(productNo, memberId)) {
+		resultCode = "alertApplyOk";
+	} else if (returnAlertMgr.hasAlert(productNo, memberId)) {
+		/* DB 처리 실패를 성공으로 표시하지 않고, 유효 신청 중복만 구분한다. */
+		resultCode = "alertAlready";
+	} else {
+		resultCode = "alertApplyFail";
 	}
+
+} else {
+	/* 정의하지 않은 동작은 DB 처리 없이 실패로 돌려보낸다. */
+	resultCode = "alertApplyFail";
 }
 
 response.sendRedirect(
 	request.getContextPath()
 	+ "/share/agencyDetail.jsp?agency_no="
 	+ agencyNo
+	+ "&msg="
+	+ resultCode
 );
 
 

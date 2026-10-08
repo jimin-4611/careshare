@@ -10,6 +10,18 @@
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.AnswerMgr" %>
 <%@ page import="careshare.community.AnswerBean" %>
+<%!
+  static String agencyTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&#39;");
+  }
+
+  static String agencyTextHtmlWithBreaks(String value) {
+    return agencyTextHtml(value).replace("\r\n", "<br>")
+        .replace("\r", "<br>").replace("\n", "<br>");
+  }
+%>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
    기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer, board, rental
@@ -44,6 +56,22 @@ try {
 
 String loginType = (String) session.getAttribute("typeKey");
 String loginId = (String) session.getAttribute("idKey");
+String alertMessage = null;
+String alertMessageCode = request.getParameter("msg");
+
+if ("alertApplyOk".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청이 완료되었습니다.";
+} else if ("alertAlready".equals(alertMessageCode)) {
+	alertMessage = "이미 반납 알림을 신청한 물품입니다.";
+} else if ("alertApplyCondition".equals(alertMessageCode)) {
+	alertMessage = "현재 반납 알림을 신청할 수 없는 물품입니다.";
+} else if ("alertApplyFail".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청에 실패했습니다. 다시 시도해 주세요.";
+} else if ("alertCancelOk".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청이 취소되었습니다.";
+} else if ("alertCancelFail".equals(alertMessageCode)) {
+	alertMessage = "반납 알림 신청을 취소하지 못했습니다.";
+}
 
 AgencyMgr agencyMgr = new AgencyMgr();
 AgencyBean agency = agencyMgr.getAgency(agencyNo);
@@ -157,11 +185,15 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 <main>
   <div class="detail-col">
+	<% if (alertMessage != null) { %>
+	<div class="card" role="status"><%=alertMessage%></div>
+	<% } %>
+
     <div class="a-top">
       <div class="ph">기관 사진</div>
       <div class="tx">
        <h1>
-			<%=agency.getAgencyName()%>
+			<%=agencyTextHtml(agency.getAgencyName())%>
 			<%
 			if ("APPROVED".equals(agency.getApproveStatus())) {
 			%>
@@ -179,16 +211,16 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			%>
 		</h1>
        <div class="sub2">
-			<%=agency.getAddr1()%>
+			<%=agencyTextHtml(agency.getAddr1())%>
 			<%
 			if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
 			%>
-				<%=agency.getAddr2()%>
+				<%=agencyTextHtml(agency.getAddr2())%>
 			<%
 			}
 			%>
 			<br>
-			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
+			<%=agencyTextHtml(agency.getPhone())%> · <%=agencyTextHtml(agency.getOpenTime())%>
 		</div>
         <div class="mt">
           <div><b class="star"><%=agencyReviewCount > 0 ? String.format("%.1f", agencyAvgSatisfaction) : "-"%></b>평균 평점</div>
@@ -213,7 +245,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     <div class="blk">
       <h2><%= pageTxt.text("share.agencydetail.intro.title") %></h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
-        <%=agency.getIntro() %>
+        <%=agencyTextHtmlWithBreaks(agency.getIntro()) %>
       </p>
     </div>
 
@@ -232,12 +264,15 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			for (int i = 0; i < productList.size(); i++) {
 				ProductBean product = productList.get(i);
 				
-			int[] itemCount = itemMgr.getItemCount(product.getProductNo());
-			boolean hasRentedItem = itemMgr.hasRentedItem(product.getProductNo());
+			int[] itemStatusCount = itemMgr.getItemStatusCount(product.getProductNo());
+			int totalCount = itemStatusCount[0];
+			int availableCount = itemStatusCount[1];
+			int rentedCount = itemStatusCount[2];
 
 			boolean hasReturnAlert = false;
 
-			if ("USER".equals(loginType) && loginId != null) {
+			if ("USER".equals(loginType) && loginId != null
+					&& totalCount > 0 && availableCount == 0 && rentedCount > 0) {
 				hasReturnAlert = returnAlertMgr.hasAlert(
 					product.getProductNo(),
 					loginId
@@ -249,16 +284,16 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 	<div class="im">물품 사진</div>
 
-	<h4><%=product.getItemName()%></h4>
+	<h4><%=agencyTextHtml(product.getItemName())%></h4>
 
 	<div class="ct">
-		<%=product.getMaker()%>
+		<%=agencyTextHtml(product.getMaker())%>
 
 		<%
 		if (product.getModelName() != null
 				&& !product.getModelName().equals("")) {
 		%>
-			· <%=product.getModelName()%>
+			· <%=agencyTextHtml(product.getModelName())%>
 		<%
 		}
 		%>
@@ -267,8 +302,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	<div class="pcard-info">
 
 		<div class="pcard-line">
-			전체 <b><%=itemCount[0]%>개</b> · 대여 가능
-			<b class="available-count"><%=itemCount[1]%>개</b>
+			전체 <b><%=totalCount%>개</b> · 대여 가능
+			<b class="available-count"><%=availableCount%>개</b>
 		</div>
 
 		<div class="pcard-line">
@@ -286,14 +321,14 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 	<div class="pcard-actions">
 	<%
-	if (itemCount[1] > 0) {
+	if (availableCount > 0) {
 	%>
 			<a href="<%=request.getContextPath()%>/share/rentalForm.jsp?product_no=<%=product.getProductNo()%>"
 			   class="btn btn-primary btn-sm">
 				대여 신청
 			</a>
 	<%
-	} else {
+	} else if (!hasReturnAlert) {
 	%>
 			<button type="button" class="btn btn-ghost btn-sm btn-none" disabled>
 				수량 없음
@@ -303,7 +338,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	%>
 
 	<%
-	if ("USER".equals(loginType) && hasRentedItem) {
+	if ("USER".equals(loginType)
+			&& totalCount > 0 && availableCount == 0 && rentedCount > 0) {
 	%>
 
 			<%
@@ -313,8 +349,30 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 				<button type="button"
 				        class="btn btn-ghost btn-sm"
 				        disabled>
-					반납 알림 신청 완료
+					알림 신청 완료
 				</button>
+
+				<form method="post"
+				      action="<%=request.getContextPath()%>/share/returnAlertProc.jsp">
+
+					<input type="hidden"
+					       name="product_no"
+					       value="<%=product.getProductNo()%>">
+
+					<input type="hidden"
+					       name="agency_no"
+					       value="<%=agencyNo%>">
+
+					<input type="hidden"
+					       name="act"
+					       value="cancel">
+
+					<button type="submit"
+					        class="btn btn-ghost btn-sm">
+						알림 취소
+					</button>
+
+				</form>
 
 			<%
 			} else {
@@ -382,8 +440,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			<div class="q">
 				<i>Q</i>
 				<span>
-					<strong><%=qna.getTitle()%></strong><br>
-					<%=qna.getContent()%>
+					<strong><%=agencyTextHtml(qna.getTitle())%></strong><br>
+					<%=agencyTextHtmlWithBreaks(qna.getContent())%>
 				</span>
 			</div>
 			
@@ -406,7 +464,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			
 					<div class="a2">
 						<i>A</i>
-						<span><%=answer.getContent()%></span>
+						<span><%=agencyTextHtmlWithBreaks(answer.getContent())%></span>
 					</div>
 			
 			<%
@@ -415,7 +473,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			%>
 			
 			<div class="tm">
-				<%=qna.getRegDate()%>
+				<%=agencyTextHtml(qna.getRegDate())%>
 			</div>
 		</div>
 	
@@ -462,7 +520,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 		<div class="qa">
 
 			<div style="margin-bottom:6px;">
-				<strong><%=review.getTitle()%></strong>
+				<strong><%=agencyTextHtml(review.getTitle())%></strong>
 			</div>
 
 			<div style="color:#c99a1f;font-weight:700;margin-bottom:6px;">
@@ -482,11 +540,11 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			</div>
 
 			<div style="font-size:14px;line-height:1.7;">
-				<%=review.getContent()%>
+				<%=agencyTextHtmlWithBreaks(review.getContent())%>
 			</div>
 
 			<div class="tm">
-				<%=review.getRegDate()%>
+				<%=agencyTextHtml(review.getRegDate())%>
 			</div>
 
 		</div>
@@ -509,21 +567,21 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
       <dl class="dl" style="grid-template-columns:62px 1fr;font-size:13px">
        <dt>주소</dt>
 			<dd>
-				<%=agency.getAddr1()%>
+				<%=agencyTextHtml(agency.getAddr1())%>
 				<%
 				if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
 				%>
-					<%=agency.getAddr2()%>
+					<%=agencyTextHtml(agency.getAddr2())%>
 				<%
 				}
 				%>
 			</dd>
 			
 			<dt>전화</dt>
-			<dd><%=agency.getPhone()%></dd>
+			<dd><%=agencyTextHtml(agency.getPhone())%></dd>
 			
 			<dt>운영</dt>
-			<dd><%=agency.getOpenTime()%></dd>
+			<dd><%=agencyTextHtml(agency.getOpenTime())%></dd>
       </dl>
     </div>
     <div class="act">

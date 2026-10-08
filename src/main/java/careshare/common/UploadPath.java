@@ -17,6 +17,7 @@ public class UploadPath {
 	public static final String PROFILE = ROOT + "/profile";   // 돌보미 프로필 사진
 	public static final String CERT    = ROOT + "/cert";      // 자격증 사본 (관리자만)
 	public static final String BOARD   = ROOT + "/board";     // 게시글 사진 (최대 3장)
+	public static final String CHAT    = ROOT + "/chat";      // 대화방 첨부 파일 (그 대화방의 두 사람만 — ChatFileServlet 을 거쳐 내려준다)
 
 	public static final int MAX_SIZE = 5 * 1024 * 1024;       // 파일 1개 최대 5MB
 
@@ -27,7 +28,28 @@ public class UploadPath {
 		if ("RETURN".equals(useKind))  return RETURN;
 		if ("PROFILE".equals(useKind)) return PROFILE;
 		if ("CERT".equals(useKind))    return CERT;
+		if ("CHAT".equals(useKind))    return CHAT;
 		return BOARD;
+	}
+
+	/** 대화방에 첨부할 수 있는 파일 종류 (소문자 확장자). 실행 파일·스크립트·압축 파일은 받지 않는다 */
+	public static final String[] CHAT_EXT = {"jpg", "jpeg", "png", "gif", "webp", "pdf", "doc", "docx", "hwp", "hwpx", "xls", "xlsx", "ppt", "pptx", "txt"};
+
+	/** 파일 이름의 확장자(소문자). 없으면 빈 글자 */
+	public static String ext(String name) {
+		if (name == null) return "";
+		int i = name.lastIndexOf('.');
+		return (i < 0 || i == name.length() - 1) ? "" : name.substring(i + 1).toLowerCase();
+	}
+
+	/** 대화방에 첨부할 수 있는 종류인지 */
+	public static boolean isChatExt(String name) {
+		return java.util.Arrays.asList(CHAT_EXT).contains(ext(name));
+	}
+
+	/** 그림 파일인지 (대화방에서 미리보기로 보여 준다) */
+	public static boolean isImage(String name) {
+		return java.util.Arrays.asList("jpg", "jpeg", "png", "gif", "webp").contains(ext(name));
 	}
 
 	/** 저장 파일명 — 중복을 피해 앞에 시간값을 붙인다 */

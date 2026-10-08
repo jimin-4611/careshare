@@ -7,6 +7,13 @@
 <%@ page import="careshare.share.AgencyMgr" %>
 <%@ page import="careshare.share.SearchMgr" %>
 <%@ page import="careshare.common.PageText" %>
+<%!
+  static String searchTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&#39;");
+  }
+%>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 10 · 물품 검색 결과      담당 : 쉐어 ①
@@ -176,24 +183,24 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <!-- 검색어만 다시 입력해도 기존 분류·지역·기관 유형·대여 조건을 유지한다. -->
     <form class="search" method="get" action="<%=request.getContextPath()%>/share/search.jsp">
-      <input type="hidden" name="category" value="<%=category%>">
-      <input type="hidden" name="gu" value="<%=gu%>">
+      <input type="hidden" name="category" value="<%=searchTextHtml(category)%>">
+      <input type="hidden" name="gu" value="<%=searchTextHtml(gu)%>">
       <%
       if (agencyType != null) {
         for (int i = 0; i < agencyType.length; i++) {
       %>
-          <input type="hidden" name="agency_type" value="<%=agencyType[i]%>">
+          <input type="hidden" name="agency_type" value="<%=searchTextHtml(agencyType[i])%>">
       <%
         }
       }
       %>
       <input type="hidden" name="available_only" value="<%=availableOnly ? "Y" : "N"%>">
       <input type="hidden" name="benefit_only" value="<%=benefitOnly ? "Y" : "N"%>">
-      <input type="hidden" name="sort" value="<%=sort%>">
+      <input type="hidden" name="sort" value="<%=searchTextHtml(sort)%>">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>
       </svg>
-      <input type="text" name="keyword" value="<%=keyword%>" placeholder="품목명을 입력해주세요">
+      <input type="text" name="keyword" value="<%=searchTextHtml(keyword)%>" placeholder="품목명을 입력해주세요">
       <button type="submit">검색</button>
     </form>
 
@@ -207,7 +214,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
   <!-- 분류, 지역, 기관 유형, 대여 가능 여부를 선택해 검색 조건을 좁힌다. -->
   <form class="filter-col" method="get"
         action="<%=request.getContextPath()%>/share/search.jsp" id="filterForm">
-    <input type="hidden" name="keyword" value="<%=keyword%>">
+    <input type="hidden" name="keyword" value="<%=searchTextHtml(keyword)%>">
     <div class="card">
       <div class="filter-head">
         <h2><%= pageTxt.text("share.search.filter.title") %></h2>
@@ -331,7 +338,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 
     <div class="result-head">
       <!-- 현재 적용된 지역·검색어와 전체 검색 결과 개수를 표시한다. -->
-      <h2><%="".equals(gu) ? "부산 전체" : gu%><%="".equals(keyword) ? "" : " · " + keyword%>
+      <h2><%=searchTextHtml("".equals(gu) ? "부산 전체" : gu)%><%=searchTextHtml("".equals(keyword) ? "" : " · " + keyword)%>
         <b><%=totalCount%>곳</b>
       </h2>
       <select class="sort" name="sort" form="filterForm" onchange="this.form.submit()">
@@ -391,7 +398,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
        href="<%=request.getContextPath()%>/share/agencyDetail.jsp?agency_no=<%=agency.getAgencyNo()%>">
       <div class="body">
         <div class="line1">
-          <h3><%=agency.getAgencyName()%></h3>
+          <h3><%=searchTextHtml(agency.getAgencyName())%></h3>
           <%
           // DB에 저장된 agency_type 코드값을 사용자가 이해할 수 있는 한글 유형명으로 바꿔 표시한다.
           if ("PUBLIC".equals(agency.getAgencyType())) {
@@ -414,8 +421,8 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
         </div>
 
         <div class="addr">
-          <%=agency.getAddr1() == null ? "" : agency.getAddr1()%>
-          <%=agency.getAddr2() == null ? "" : agency.getAddr2()%>
+          <%=searchTextHtml(agency.getAddr1())%>
+          <%=searchTextHtml(agency.getAddr2())%>
         </div>
 
         <div class="stat">
@@ -465,11 +472,11 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
       int to = Math.min(totalPage, from + 9);
       String pg = request.getContextPath() + "/share/search.jsp?nowPage=";
       %>
-      <% if (nowPage > 1) { %><a href="<%=pg%>1<%=pageParam%>">맨처음</a><% } %>
-      <% if (from > 1) { %><a href="<%=pg%><%=from - 1%><%=pageParam%>">이전</a><% } %>
-      <% for (int i = from; i <= to; i++) { %><a class="<%= i == nowPage ? "on" : "" %>" href="<%=pg%><%=i%><%=pageParam%>"><%=i%></a><% } %>
-      <% if (to < totalPage) { %><a href="<%=pg%><%=to + 1%><%=pageParam%>">다음</a><% } %>
-      <% if (nowPage < totalPage) { %><a href="<%=pg%><%=totalPage%><%=pageParam%>">맨끝</a><% } %>
+      <% if (nowPage > 1) { %><a href="<%=searchTextHtml(pg + "1" + pageParam)%>">맨처음</a><% } %>
+      <% if (from > 1) { %><a href="<%=searchTextHtml(pg + (from - 1) + pageParam)%>">이전</a><% } %>
+      <% for (int i = from; i <= to; i++) { %><a class="<%= i == nowPage ? "on" : "" %>" href="<%=searchTextHtml(pg + i + pageParam)%>"><%=i%></a><% } %>
+      <% if (to < totalPage) { %><a href="<%=searchTextHtml(pg + (to + 1) + pageParam)%>">다음</a><% } %>
+      <% if (nowPage < totalPage) { %><a href="<%=searchTextHtml(pg + totalPage + pageParam)%>">맨끝</a><% } %>
     </div>
 
     <%
