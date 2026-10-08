@@ -653,28 +653,26 @@ public class BoardMgr {
 	/**
 	 * 게시글 사진 정보를 upload_file 테이블에 등록
 	 */
-	public void insertBoardFile(UploadFileBean bean) {
+	public boolean insertBoardFile(UploadFileBean bean) {
 		Connection con = null;
-	    PreparedStatement pstmt = null;
-	    ResultSet rs = null;
-	    String sql = null;
-
-	    try {
-	        con = pool.getConnection();
-	        sql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('BOARD', ?, ?, ?, ?)";
-	        pstmt = con.prepareStatement(sql);
-	        pstmt.setInt(1, bean.getTargetNo());
-	        pstmt.setString(2, bean.getOriginName());
-	        pstmt.setString(3, bean.getSavedName());
-	        pstmt.setInt(4, bean.getFileSize());
-	        pstmt.executeUpdate();
-
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	    } finally {
-	        pool.freeConnection(con, pstmt, rs);
-	    }
+		PreparedStatement pstmt = null;
+		try {
+			con = pool.getConnection();
+			String sql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('BOARD', ?, ?, ?, ?)";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, bean.getTargetNo());
+			pstmt.setString(2, bean.getOriginName());
+			pstmt.setString(3, bean.getSavedName());
+			pstmt.setInt(4, bean.getFileSize());
+			return pstmt.executeUpdate() == 1;
+		} catch (Exception e) {
+			e.printStackTrace();
+			return false;
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
 	}
+
 	/* ═══════════════════════════════════════════════════════════════
 	   게시글 목록 (CMU-02, CMU-03, CMU-11, CMU-12) — 화면 18   담당 : 케어 ②
 	   분류 · 태그 · 지역 · 검색(제목/내용/글쓴이/태그) · 정렬을 한 번에 건다.

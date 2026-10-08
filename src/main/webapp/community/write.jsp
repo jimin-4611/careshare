@@ -478,7 +478,7 @@ function getNewFileCount() {
     for (var i = 1; i <= 3; i++) {
         var input = document.getElementById('upfile' + i);
 
-        if (input.files.length > 0) {
+        if (input.dataset.accepted === 'true' && input.files.length > 0) {
             count++;
         }
     }
@@ -491,7 +491,7 @@ function getEmptyFileInput() {
     for (var i = 1; i <= 3; i++) {
         var input = document.getElementById('upfile' + i);
 
-        if (input.files.length === 0) {
+        if (input.dataset.accepted !== 'true' || input.files.length === 0) {
             return input;
         }
     }
@@ -521,29 +521,55 @@ for (let i = 1; i <= 3; i++) {
 
     document.getElementById('upfile' + i).addEventListener('change', function() {
 
-        if (this.files.length === 0) {
+        var input = this;
+        // 이전 선택 및 미리보기를 먼저 초기화해 거부된 파일이 개수에 남지 않도록 한다.
+        input.dataset.accepted = 'false';
+        document.querySelectorAll('#newFileList .new-file').forEach(function(box) {
+            if (box.dataset.inputId === input.id) box.remove();
+        });
+        if (input.files.length === 0) return;
+        var file = this.files[0];
+        var allowed = /\.(jpe?g|png|gif|webp)$/i.test(file.name);
+        if (!allowed || !file.type.startsWith('image/')) {
+            alert('JPG, PNG, GIF, WEBP 이미지 파일만 선택할 수 있습니다.');
+            input.value = '';
             return;
         }
-
-        var input = this;
-        var file = this.files[0];
+        if (file.size > 5 * 1024 * 1024) {
+            alert('사진은 한 장에 5MB까지 등록할 수 있습니다.');
+            input.value = '';
+            return;
+        }
+        var totalBytes = file.size;
+        for (var j = 1; j <= 3; j++) {
+            if (j === i) continue;
+            var other = document.getElementById('upfile' + j);
+            if (other.dataset.accepted === 'true' && other.files.length) totalBytes += other.files[0].size;
+        }
+        if (totalBytes > 15 * 1024 * 1024) {
+            alert('새 사진의 총 용량은 15MB를 넘을 수 없습니다.');
+            input.value = '';
+            return;
+        }
 
         /*
          * 파일을 선택한 현재 input도 이미 신규 사진 개수에 포함되므로
          * 선택 직후 전체 개수를 다시 확인
          */
-        if (getExistingFileCount() + getNewFileCount() > 3) {
+        if (getExistingFileCount() + getNewFileCount() >= 3) {
             alert('사진은 최대 3장까지 등록할 수 있습니다.');
             input.value = '';
             return;
         }
 
+        input.dataset.accepted = 'true';
         var reader = new FileReader();
 
         reader.onload = function(e) {
 
             var box = document.createElement('div');
             box.className = 'new-file';
+            box.dataset.inputId = input.id;
 
             var img = document.createElement('img');
             img.src = e.target.result;
@@ -556,6 +582,7 @@ for (let i = 1; i <= 3; i++) {
 
             deleteButton.addEventListener('click', function() {
                 input.value = '';
+                input.dataset.accepted = 'false';
                 box.remove();
             });
 

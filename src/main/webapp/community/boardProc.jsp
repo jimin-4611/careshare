@@ -4,6 +4,8 @@
 <%@page import="java.util.Vector"%>
 <%@page import="careshare.common.UploadFileBean"%>
 <%@page import="java.io.File"%>
+<%@page import="java.io.FileInputStream"%>
+<%@page import="java.util.Locale"%>
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="com.oreilly.servlet.MultipartRequest" %>
 <%@ page import="com.oreilly.servlet.multipart.DefaultFileRenamePolicy" %>
@@ -13,12 +15,20 @@
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
 <%!
-	/* 게시글 사진으로 받는 형식 (10월 8일 추가, 팀장) */
-	static boolean isImageName(String name) {
-		if (name == null) return false;
-		String n = name.toLowerCase();
-		return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".gif") || n.endsWith(".webp");
-	}
+    /* 파일명과 실제 파일 시그니처가 일치하는지 검사 */
+    static boolean isValidImage(String name, File file) {
+        if (name == null || file == null || !file.isFile() || file.length() == 0) return false;
+        String n = name.toLowerCase(Locale.ROOT);
+        byte[] h = new byte[12];
+        try (FileInputStream in = new FileInputStream(file)) {
+            if (in.read(h) < 12) return false;
+            boolean jpg = n.matches(".*\\.(jpg|jpeg)") && (h[0]&255)==0xff && (h[1]&255)==0xd8 && (h[2]&255)==0xff;
+            boolean png = n.endsWith(".png") && (h[0]&255)==137 && (h[1]&255)==80 && (h[2]&255)==78 && (h[3]&255)==71 && (h[4]&255)==13 && (h[5]&255)==10 && (h[6]&255)==26 && (h[7]&255)==10;
+            boolean gif = n.endsWith(".gif") && h[0]=='G' && h[1]=='I' && h[2]=='F' && h[3]=='8' && (h[4]=='7'||h[4]=='9') && h[5]=='a';
+            boolean webp = n.endsWith(".webp") && h[0]=='R' && h[1]=='I' && h[2]=='F' && h[3]=='F' && h[8]=='W' && h[9]=='E' && h[10]=='B' && h[11]=='P';
+            return jpg || png || gif || webp;
+        } catch (java.io.IOException e) { return false; }
+    }
 %>
 
 <%
@@ -81,7 +91,7 @@
 	/* 사진은 그림 파일만, 한 장에 5MB 까지 (화면 안내와 같은 기준, 10월 8일 추가) */
 	for (String fn : uploaded.keySet()) {
 		File f = new File(boardDir, uploaded.get(fn));
-		if (!fn.matches("upfile[123]") || !isImageName(multi.getOriginalFileName(fn)) || f.length() > UploadPath.MAX_SIZE) {
+		if (!fn.matches("upfile[123]") || !isValidImage(multi.getOriginalFileName(fn), f) || f.length() > UploadPath.MAX_SIZE) {
 %>
 <script>
     alert("사진은 jpg · png · gif · webp 형식으로, 한 장에 5MB까지 올릴 수 있습니다.");
@@ -295,7 +305,6 @@
 	            updateBean.setSatisfaction(satisfaction);
 	        }
 
-
 	        mgr.updateBoard(updateBean);
 
 	        /* 관리자는 공지 체크에 따라 공지로 올리거나 내린다 */
@@ -370,6 +379,8 @@
 
 	            if (uploadedFile.renameTo(renamedFile)) {
 	                saveName = renamedName;
+
+	                uploaded.put(fieldName, saveName); // finally에서 변경된 파일명으로 정리
 	            }
 
 	            File savedFile = new File(boardDir, saveName);
@@ -381,7 +392,9 @@
 	            fileBean.setSavedName(saveName);
 	            fileBean.setFileSize((int) savedFile.length());
 
-	            mgr.insertBoardFile(fileBean);
+	            if (!mgr.insertBoardFile(fileBean)) {
+                throw new java.io.IOException("게시글 사진 DB 저장 실패");
+            }
 	            keptFiles.add(saveName);
 
 	            currentFileCount++;
@@ -463,6 +476,8 @@
 
 	        if (uploadedFile.renameTo(renamedFile)) {
 	            saveName = renamedName;
+
+	            uploaded.put(fieldName, saveName); // finally에서 변경된 파일명으로 정리
 	        }
 
 	        File savedFile = new File(boardDir, saveName);
@@ -474,13 +489,23 @@
 	        fileBean.setSavedName(saveName);
 	        fileBean.setFileSize((int) savedFile.length());
 
-	        mgr.insertBoardFile(fileBean);
+	        if (!mgr.insertBoardFile(fileBean)) {
+                throw new java.io.IOException("게시글 사진 DB 저장 실패");
+            }
 	        keptFiles.add(saveName);
 	    }
 	}
 	
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 
+	} catch (java.io.IOException e) {
+		application.log("게시글 사진 저장 오류", e);
+%>
+<script>
+    alert("사진 저장 중 오류가 발생했습니다. 다시 시도해 주세요.");
+    history.back();
+</script>
+<%
 	} finally {
 		/* 글에 붙이지 않은 파일(검사에 걸렸거나, 남의 글이었거나, 저장에 실패한 경우)은 지운다 (10월 8일 추가) */
 		for (String fn : uploaded.keySet()) {
@@ -489,6 +514,5 @@
 			if (!keptFiles.contains(saved) && f.exists() && f.isFile()) f.delete();
 		}
 	}
-
 
 %>
