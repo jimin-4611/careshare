@@ -50,7 +50,8 @@ BoardBean board = null;
 if (boardNo > 0) {
 	board = mgr.getBoard(boardNo, memberId, adminViewer);
 }
-if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer)) {
+/* 숨김 처리된 글은 관리자와 작성자 본인만 본다. 작성자는 마이페이지 내 글 목록에서 들어온다 (10월 8일 수정) */
+if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer && !board.getMemberId().equals(memberId))) {
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	return;
 }
@@ -293,6 +294,8 @@ boolean canPick = session.getAttribute("idKey") != null
 		      <span class="badge b-gray">도움됐어요 <%=answerHelpfulCount%></span>
 		      <% if (helpfulMemberId == null) { %>
 		        <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
+		      <% } else if (answer.getMemberId().equals(helpfulMemberId)) { %>
+		        <%-- 자기 답변에는 도움됐어요 버튼을 보이지 않는다 (10월 8일) --%>
 		      <% } else if (answerHelpful) { %>
 		        <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
 		      <% } else { %>
@@ -300,7 +303,7 @@ boolean canPick = session.getAttribute("idKey") != null
 		      <% } %>
 		    </form>
 
-		    <% if (canPick) { %>
+		    <% if (canPick && !answer.getMemberId().equals(memberId)) { %>
 		      <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
 		        <input type="hidden" name="act" value="pick">
 		        <input type="hidden" name="board_no" value="<%=boardNo%>">

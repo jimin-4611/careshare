@@ -52,6 +52,11 @@ if ("BOARD".equals(targetKind)) {
 		return;
 	}
 	boardNo = answer.getBoardNo();
+	/* 자기 답변에도 도움됐어요를 누를 수 없다 (게시글과 같은 규칙, 10월 8일 추가) */
+	if (idKey.equals(answer.getMemberId())) {
+		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
+		return;
+	}
 }
 
 if (!boardMgr.isHelpful(targetKind, targetNo, idKey)) {

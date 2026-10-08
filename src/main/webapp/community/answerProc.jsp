@@ -41,7 +41,8 @@ if ("pick".equals(act)) {
 
 	AnswerMgr answerMgr = new AnswerMgr();
 	AnswerBean pickedAnswer = answerMgr.getAnswer(answerNo, boardNo);
-	if (pickedAnswer == null || !"N".equals(pickedAnswer.getPickYn())) {
+	/* 자기 답변은 채택할 수 없다. 자기 질문에 자기가 답하고 채택해서 돌보미 채택 수를 올리는 일을 막는다 (10월 8일 추가) */
+	if (pickedAnswer == null || !"N".equals(pickedAnswer.getPickYn()) || idKey.equals(pickedAnswer.getMemberId())) {
 		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
 		return;
 	}
