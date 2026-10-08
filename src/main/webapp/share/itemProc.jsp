@@ -13,6 +13,7 @@
 <%@ page import="careshare.share.ProductMgr" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
+<%@ page import="careshare.share.RentalMgr" %>
 
 <%
 /* 로그인 및 기관 회원 확인 */
@@ -284,7 +285,21 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     bean.setStatus(status);
     bean.setLastCleanDate(lastCleanDate);
 
+    /* 실물 정보 수정 */
     imgr.updateItem(bean);
+
+    /* AVAILABLE 상태로 변경된 경우 반납 알림 처리 */
+    if (!"AVAILABLE".equals(oldStatus)
+            && "AVAILABLE".equals(status)) {
+
+        ItemBean updatedItem = imgr.getItem(itemNo);
+
+        if (updatedItem != null
+                && "AVAILABLE".equals(updatedItem.getStatus())) {
+
+            new RentalMgr().sendReturnAvailableAlerts(itemNo);
+        }
+    }
 
     /* 새 사진을 선택한 경우 기존 사진 교체 */
     if (photoSaved != null) {

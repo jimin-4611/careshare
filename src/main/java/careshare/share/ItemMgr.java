@@ -389,7 +389,9 @@ public class ItemMgr {
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, cleanDate);
 	        pstmt.setInt(2, itemNo);
-	        pstmt.executeUpdate();
+	        
+	        int updated = pstmt.executeUpdate();
+	        if (updated == 1) new RentalMgr().sendReturnAvailableAlerts(itemNo);
 
 	    } catch (Exception e) {
 	        e.printStackTrace();
