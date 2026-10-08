@@ -327,38 +327,45 @@ function previewImage(input) {
 					<% if (isEdit) { %>
 						<!-- 현재 상태 -->
 						<div class="form-row">
-							<label for="status">현재 상태</label> 
-							<select id="status" name="status" required>
-								<option value="AVAILABLE"
-									<%="AVAILABLE".equals(ibean.getStatus()) ? "selected" : ""%>>
-									대여 가능
-								</option>
-	
-								<option value="RESERVED"
-									<%="RESERVED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									예약됨
-								</option>
-	
-								<option value="RENTED"
-									<%="RENTED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									대여 중
-								</option>
-	
-								<option value="CHECKING"
-									<%="CHECKING".equals(ibean.getStatus()) ? "selected" : ""%>>
-									점검·소독 중
-								</option>
-	
-								<option value="REPAIR"
-									<%="REPAIR".equals(ibean.getStatus()) ? "selected" : ""%>>
-									수리 중
-								</option>
-	
-								<option value="DISCARDED"
-									<%="DISCARDED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									폐기
-								</option>
+							<%
+								String currentStatus = ibean.getStatus();
+    							boolean rentalLocked = "RESERVED".equals(currentStatus) || "RENTED".equals(currentStatus);
+							%>
+							<label for="status">현재 상태</label>
+							<select id="status" name="status" required
+							        <%=rentalLocked ? "disabled" : ""%>>
+							
+							    <% if (rentalLocked) { %>
+							        <option value="<%=currentStatus%>" selected>
+							            <%= "RESERVED".equals(currentStatus) ? "예약됨" : "대여 중" %>
+							        </option>
+							    <% } else { %>
+							        <option value="AVAILABLE"
+							            <%="AVAILABLE".equals(currentStatus) ? "selected" : ""%>>
+							            대여 가능
+							        </option>
+							
+							        <option value="CHECKING"
+							            <%="CHECKING".equals(currentStatus) ? "selected" : ""%>>
+							            점검·소독 중
+							        </option>
+							
+							        <option value="REPAIR"
+							            <%="REPAIR".equals(currentStatus) ? "selected" : ""%>>
+							            수리 중
+							        </option>
+							
+							        <option value="DISCARDED"
+							            <%="DISCARDED".equals(currentStatus) ? "selected" : ""%>>
+							            폐기
+							        </option>
+							    <% } %>
 							</select>
+
+							<% if (rentalLocked) { %>
+							    <input type="hidden" name="status" value="<%=currentStatus%>">
+							    <small>예약·대여 중인 실물은 대여 관리에서 상태가 변경됩니다.</small>
+							<% } %>
 						</div>
 					<% } %>
 
