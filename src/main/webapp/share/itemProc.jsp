@@ -234,6 +234,9 @@ try {
     response.sendRedirect(
         request.getContextPath() + "/share/itemList.jsp"
     );
+    if (pendingPhoto != null && pendingPhoto.exists()) {
+        pendingPhoto.delete();
+    }
     return;
 }
 
@@ -244,6 +247,9 @@ if (product == null || product.getAgencyNo() != agencyNo) {
     response.sendRedirect(
         request.getContextPath() + "/share/itemList.jsp"
     );
+    if (pendingPhoto != null && pendingPhoto.exists()) {
+        pendingPhoto.delete();
+    }
     return;
 }
 
@@ -257,6 +263,9 @@ if (!"H".equals(grade)
         + "/share/itemForm.jsp?product_no="
         + productNo
     );
+    if (pendingPhoto != null && pendingPhoto.exists()) {
+        pendingPhoto.delete();
+    }
     return;
 }
 
@@ -285,6 +294,9 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     			+ "&category="
     			+ URLEncoder.encode(category, "UTF-8")
     		);
+        if (pendingPhoto != null && pendingPhoto.exists()) {
+            pendingPhoto.delete();
+        }
         return;
     }
 
@@ -301,6 +313,9 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     			+ "&category="
     			+ URLEncoder.encode(category, "UTF-8")
     		);
+        if (pendingPhoto != null && pendingPhoto.exists()) {
+            pendingPhoto.delete();
+        }
         return;
     }
     
@@ -315,12 +330,18 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
 	    response.sendRedirect(
 	        request.getContextPath() + "/share/itemForm.jsp?no=" + itemNo
 	    );
+	    if (pendingPhoto != null && pendingPhoto.exists()) {
+	        pendingPhoto.delete();
+	    }
 	    return;
 	}
     
     /* 예약·대여 상태로 수동 변경 방지 */
     if (("RESERVED".equals(status) || "RENTED".equals(status)) && !status.equals(oldStatus)) {
         response.sendRedirect(request.getContextPath() + "/share/itemForm.jsp?no=" + itemNo);
+        if (pendingPhoto != null && pendingPhoto.exists()) {
+            pendingPhoto.delete();
+        }
         return;
     }
 
@@ -337,6 +358,9 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
             + "/share/itemForm.jsp?no="
             + itemNo
         );
+        if (pendingPhoto != null && pendingPhoto.exists()) {
+            pendingPhoto.delete();
+        }
         return;
     }
 
@@ -442,6 +466,9 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
              + "/share/itemForm.jsp?product_no="
              + productNo
          );
+         if (pendingPhoto != null && pendingPhoto.exists()) {
+             pendingPhoto.delete();
+         }
          return;
      }
 
@@ -452,83 +479,87 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
              + "/share/itemForm.jsp?product_no="
              + productNo
          );
+         if (pendingPhoto != null && pendingPhoto.exists()) {
+             pendingPhoto.delete();
+         }
          return;
      }
      
-     File originalPhoto = null;
+     /* 신규 등록: 사진 파일 준비 */
+     java.util.List<String> savedNames = new java.util.ArrayList<>();
+     java.util.List<Integer> fileSizes = new java.util.ArrayList<>();
+     java.util.List<File> createdFiles = new java.util.ArrayList<>();
 
-     if (photoSaved != null) {
-         originalPhoto = new File(itemDir, photoSaved);
+     boolean filesReady = true;
+
+     try {
+         if (photoSaved != null) {
+             File originalPhoto = new File(itemDir, photoSaved);
+
+             // 첫 번째 실물은 원본 업로드 파일 사용
+             createdFiles.add(originalPhoto);
+             savedNames.add(photoSaved);
+             fileSizes.add(Math.toIntExact(originalPhoto.length()));
+
+             // 두 번째 실물부터 사진 복사
+             for (int i = 1; i < quantity; i++) {
+                 String savedName = UploadPath.savedName(photoOrigin);
+                 File copiedFile = new File(itemDir, savedName);
+
+                 // 복사 중 실패해도 삭제할 수 있도록 먼저 기록
+                 createdFiles.add(copiedFile);
+
+                 java.nio.file.Files.copy(
+                     originalPhoto.toPath(),
+                     copiedFile.toPath()
+                 );
+
+                 savedNames.add(savedName);
+                 fileSizes.add(Math.toIntExact(copiedFile.length()));
+             }
+         }
+
+     } catch (Exception e) {
+         e.printStackTrace();
+         filesReady = false;
      }
 
-     for (int i = 0; i < quantity; i++) {
+     /* 사진 준비 성공 시에만 DB 등록 */
+     boolean registered = false;
 
-         ItemBean bean = new ItemBean();
+     if (filesReady) {
+         registered = imgr.insertItemsBatch(
+             productNo,
+             agencyNo,
+             quantity,
+             grade,
+             lastCleanDate,
+             photoOrigin,
+             savedNames,
+             fileSizes
+         );
+     }
 
-         bean.setProductNo(productNo);
+     /* 실패하면 신규 사진 파일 모두 삭제 */
+     if (!registered) {
 
-         /* 관리번호 자동 부여 */
-         bean.setMgmtNo(imgr.getNextMgmtNo(productNo));
-
-         bean.setGrade(grade);
-
-         /* 신규 실물은 대여 가능 상태 */
-         bean.setStatus("AVAILABLE");
-
-         bean.setLastCleanDate(lastCleanDate);
-
-         /* 등록 후 생성된 item_no */
-         int newItemNo = imgr.insertItem(bean);
-
-         /* 사진이 있는 경우 각 실물에 사진 저장 */
-         if (photoSaved != null && newItemNo > 0) {
-
-             String savedName = photoSaved;
-             File savedFile = originalPhoto;
-
-             /*
-              * 첫 번째 실물은 MultipartRequest가 저장한 사진을 그대로 사용하고,
-              * 두 번째 실물부터 별도 파일로 복사한다.
-              */
-             if (i > 0) {
-
-                 savedName = UploadPath.savedName(photoOrigin);
-                 savedFile = new File(itemDir, savedName);
-
-                 FileInputStream fis = null;
-                 FileOutputStream fos = null;
-
-                 try {
-                     fis = new FileInputStream(originalPhoto);
-                     fos = new FileOutputStream(savedFile);
-
-                     byte[] buffer = new byte[8192];
-                     int length;
-
-                     while ((length = fis.read(buffer)) != -1) {
-                         fos.write(buffer, 0, length);
-                     }
-
-                 } finally {
-                     if (fis != null) {
-                         fis.close();
-                     }
-
-                     if (fos != null) {
-                         fos.close();
-                     }
-                 }
+         for (File file : createdFiles) {
+             try {
+                 java.nio.file.Files.deleteIfExists(file.toPath());
+             } catch (Exception e) {
+                 e.printStackTrace();
              }
-
-             UploadFileBean fileBean = new UploadFileBean();
-
-             fileBean.setTargetNo(newItemNo);
-             fileBean.setOriginName(photoOrigin);
-             fileBean.setSavedName(savedName);
-             fileBean.setFileSize((int) savedFile.length());
-
-             imgr.insertItemFile(fileBean);
          }
+
+         out.println("<script>");
+         out.println("alert('실물 등록에 실패했습니다. 다시 시도해 주세요.');");
+         out.println("location.href='"
+             + request.getContextPath()
+             + "/share/itemForm.jsp?product_no="
+             + productNo
+             + "';");
+         out.println("</script>");
+         return;
      }
  }
 

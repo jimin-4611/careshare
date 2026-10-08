@@ -193,6 +193,136 @@ public class ItemMgr {
 	    return itemNo;
 	}
 	
+	/** (추가)
+	 * 여러 실물과 사진 정보를 하나의 트랜잭션으로 등록
+	 * 모두 성공하면 true, 하나라도 실패하면 rollback 후 false
+	 */
+	public boolean insertItemsBatch(
+	        int productNo,
+	        int agencyNo,
+	        int quantity,
+	        String grade,
+	        String lastCleanDate,
+	        String photoOrigin,
+	        java.util.List<String> savedNames,
+	        java.util.List<Integer> fileSizes) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    boolean success = false;
+
+	    try {
+	    	if (quantity < 1 || quantity > 100
+	    	        || savedNames == null
+	    	        || fileSizes == null
+	    	        || savedNames.size() != quantity
+	    	        || fileSizes.size() != quantity
+	    	        || photoOrigin == null
+	    	        || photoOrigin.trim().isEmpty()) {
+	    	    return false;
+	    	}
+
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+
+	        // 같은 제품에 대한 동시 등록을 직렬화
+	        pstmt = con.prepareStatement("select product_no from product "
+	            + "where product_no = ? and agency_no = ? for update"
+	        );
+	        pstmt.setInt(1, productNo);
+	        pstmt.setInt(2, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        if (!rs.next()) {
+	            throw new java.sql.SQLException("제품 접근 권한 없음");
+	        }
+	        rs.close();
+	        rs = null;
+	        pstmt.close();
+	        pstmt = null;
+
+	        // 현재 마지막 관리번호 조회
+	        pstmt = con.prepareStatement("select ifnull(max(cast(substring_index(mgmt_no, '-', -1) "
+	            + "as unsigned)), 0) from item where product_no = ?"
+	        );
+	        pstmt.setInt(1, productNo);
+	        rs = pstmt.executeQuery();
+
+	        if (!rs.next()) {
+	            throw new java.sql.SQLException("관리번호 조회 실패");
+	        }
+
+	        int nextNo = rs.getInt(1) + 1;
+	        rs.close();
+	        rs = null;
+	        pstmt.close();
+	        pstmt = null;
+
+	        String itemSql = "insert into item (product_no, mgmt_no, grade, status, last_clean_date) values (?, ?, ?, 'AVAILABLE', ?)";
+	        String fileSql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('ITEM', ?, ?, ?, ?)";
+
+	        for (int i = 0; i < quantity; i++) {
+	            String mgmtNo = String.format("IT%04d-%02d", productNo, nextNo + i);
+
+	            pstmt = con.prepareStatement(itemSql, PreparedStatement.RETURN_GENERATED_KEYS);
+	            pstmt.setInt(1, productNo);
+	            pstmt.setString(2, mgmtNo);
+	            pstmt.setString(3, grade);
+	            pstmt.setString(4, lastCleanDate);
+
+	            if (pstmt.executeUpdate() != 1) throw new java.sql.SQLException("실물 등록 실패");
+
+	            rs = pstmt.getGeneratedKeys();
+	            if (!rs.next()) throw new java.sql.SQLException("실물 번호 생성 실패");
+
+	            int itemNo = rs.getInt(1);
+	            rs.close();
+	            rs = null;
+	            pstmt.close();
+	            pstmt = null;
+
+	            // 사진이 있으면 실물마다 사진 정보 등록
+	            if (!savedNames.isEmpty()) {
+	                pstmt = con.prepareStatement(fileSql);
+	                pstmt.setInt(1, itemNo);
+	                pstmt.setString(2, photoOrigin);
+	                pstmt.setString(3, savedNames.get(i));
+	                pstmt.setInt(4, fileSizes.get(i));
+
+	                if (pstmt.executeUpdate() != 1) throw new java.sql.SQLException("사진 정보 등록 실패");
+
+	                pstmt.close();
+	                pstmt = null;
+	            }
+	        }
+
+	        con.commit();
+	        success = true;
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        if (con != null) {
+	            try {
+	                con.rollback();
+	            } catch (Exception ex) {
+	                ex.printStackTrace();
+	            }
+	        }
+	    } finally {
+	        if (con != null) {
+	            try {
+	                con.setAutoCommit(true);
+	            } catch (Exception e) {
+	                e.printStackTrace();
+	            }
+	        }
+
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return success;
+	}
+	
 	/** (수정)
 	 * 등록된 개별 실물 정보를 수정
 	 * 수정 성공 여부 반환
