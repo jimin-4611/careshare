@@ -46,6 +46,10 @@ if ("pick".equals(act)) {
 		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
 		return;
 	}
+	if (idKey.equals(pickedAnswer.getMemberId())) {
+		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
+		return;
+	}
 
 	answerMgr.pickAnswer(boardNo, answerNo, idKey);
 

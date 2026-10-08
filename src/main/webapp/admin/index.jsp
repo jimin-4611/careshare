@@ -249,7 +249,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <div class="kpi">
     <div class="k todo"><div class="lb">승인 기다리는 기관</div><div class="nm"><%=totalCount%><small>곳</small></div></div>
     <div class="k alert"><div class="lb">처리 안 한 신고</div><div class="nm"><%=waitReport.size()%><small>건</small></div></div>
-    <div class="k"><div class="lb">전체 회원</div><div class="nm"><%=members.size()%><small>명</small></div></div>
+    <div class="k"><div class="lb">전체 회원</div><div class="nm"><%=memberTotalCount%><small>명</small></div></div>
     <div class="k"><div class="lb">진행 중 매칭</div><div class="nm"><%=activeMatch%><small>건</small></div></div>
     <div class="k"><div class="lb">대여 중 물품</div><div class="nm"><%=activeRental%><small>대</small></div></div>
   </div>
@@ -300,7 +300,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   </div>
 
   <% if (adm03HasResult && adm03FileError != null) { %>
-  <div class="no-box"><%=adm03FileError%></div>
+  <div class="no-box"><%=siteTextHtml(adm03FileError)%></div>
   <% } else if (adm03HasResult) { %>
   <div class="sum">
     <div><span>신규</span><b><%=adm03NewCount == null ? 0 : adm03NewCount.intValue()%>건</b></div>
@@ -315,7 +315,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <thead><tr><th>행 번호 및 사유</th></tr></thead>
       <tbody>
       <%     for (int i = 0; i < adm03SkipRows.size(); i++) { %>
-        <tr><td><%=adm03SkipRows.get(i)%></td></tr>
+        <tr><td><%=siteTextHtml(adm03SkipRows.get(i))%></td></tr>
       <%     } %>
       </tbody>
     </table>
@@ -347,26 +347,26 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
              }
       %>
       <tr>
-        <td class="nm3"><%=bean.getMemberId()%></td>
+        <td class="nm3"><%=siteTextHtml(bean.getMemberId())%></td>
         <td><%= "M".equals(bean.getGender()) ? "남" : "F".equals(bean.getGender()) ? "여" : "-" %></td>
-        <td><%=bean.getAgeRange()%></td>
+        <td><%=siteTextHtml(bean.getAgeRange())%></td>
         <td><%=bean.getCareerYear()%>년</td>
-        <td><%=bean.getStartTime()%> ~ <%=bean.getEndTime()%></td>
+        <td><%=siteTextHtml(bean.getStartTime())%> ~ <%=siteTextHtml(bean.getEndTime())%></td>
         <td>
         <% if (certUrl == null) { %>
           <span class="badge b-gray">자격증 없음</span>
         <% } else { %>
           <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener"
-             href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=certUrl%>">자격증 보기</a>
+             href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=siteTextHtml(certUrl)%>">자격증 보기</a>
         <% } %>
         </td>
-        <td><%=bean.getRegDate()%></td>
+        <td><%=siteTextHtml(bean.getRegDate())%></td>
         <td>
           <form method="post" action="<%=request.getContextPath()%>/admin/caregiverProc.jsp" class="act2">
-            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <input type="hidden" name="member_id" value="<%=siteTextHtml(bean.getMemberId())%>">
             <span class="btn btn-sm"><span class="badge b-yellow">승인 대기</span></span>
             <button type="submit" name="act" value="approve" class="btn btn-primary btn-sm">승인</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-caregiver-reject-open data-member-id="<%=bean.getMemberId()%>">반려</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-caregiver-reject-open data-member-id="<%=siteTextHtml(bean.getMemberId())%>">반려</button>
           </form>
         </td>
       </tr>
@@ -549,14 +549,14 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td><%=report.getReportNo()%></td>
         <td><span class="badge b-gray"><%=kindName%></span></td>
         <td>
-          <span class="nm3"><%= report.getTargetName() == null
-                                ? "대상을 찾을 수 없습니다." : report.getTargetName() %></span>
-          <span class="sm"><%=report.getReason()%> · <%=kindName%> #<%=report.getTargetNo()%></span>
+          <span class="nm3"><%=siteTextHtml(report.getTargetName() == null
+                                ? "대상을 찾을 수 없습니다." : report.getTargetName())%></span>
+          <span class="sm"><%=siteTextHtml(report.getReason())%> · <%=kindName%> #<%=report.getTargetNo()%></span>
         </td>
-        <td><%=report.getMemberId()%></td><td><%=report.getRegDate()%></td>
+        <td><%=siteTextHtml(report.getMemberId())%></td><td><%=siteTextHtml(report.getRegDate())%></td>
         <td><div class="act2">
           <% if (viewUrl != null) { %>
-          <a class="btn btn-ghost btn-sm" href="<%=viewUrl%>">보기</a>
+          <a class="btn btn-ghost btn-sm" href="<%=siteTextHtml(viewUrl)%>">보기</a>
           <% } %>
           <form method="post" action="<%=request.getContextPath()%>/admin/reportProc.jsp">
             <input type="hidden" name="report_no" value="<%=report.getReportNo()%>">
@@ -596,8 +596,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                String formId = "tagEdit" + i;
         %>
         <tr>
-          <td class="nm3"><%=tag.getTagCode()%></td>
-          <td><input form="<%=formId%>" type="text" name="tag_name" maxlength="30" value="<%=tag.getTagName()%>"></td>
+          <td class="nm3"><%=siteTextHtml(tag.getTagCode())%></td>
+          <td><input form="<%=formId%>" type="text" name="tag_name" maxlength="30" value="<%=siteTextHtml(tag.getTagName())%>"></td>
           <td><select form="<%=formId%>" name="tag_kind">
             <option value="SITUATION" <%= "SITUATION".equals(tag.getTagKind()) ? "selected" : "" %>>상황</option>
             <option value="ITEM" <%= "ITEM".equals(tag.getTagKind()) ? "selected" : "" %>>물품</option>
@@ -608,18 +608,18 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
             <option value="DISABLED" <%= "DISABLED".equals(tag.getTargetType()) ? "selected" : "" %>>장애인</option>
             <option value="INFANT" <%= "INFANT".equals(tag.getTargetType()) ? "selected" : "" %>>영유아</option>
           </select></td>
-          <td><input form="<%=formId%>" type="text" name="keywords" maxlength="500" value="<%=tag.getKeywords() == null ? "" : tag.getKeywords()%>"></td>
+          <td><input form="<%=formId%>" type="text" name="keywords" maxlength="500" value="<%=siteTextHtml(tag.getKeywords())%>"></td>
           <td><input form="<%=formId%>" type="number" name="sort_no" value="<%=tag.getSortNo()%>"></td>
           <td><span class="badge <%= "Y".equals(tag.getUseYn()) ? "b-mint" : "b-gray" %>"><%= "Y".equals(tag.getUseYn()) ? "사용" : "미사용" %></span></td>
           <td><div class="act2">
             <form id="<%=formId%>" method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
               <input type="hidden" name="act" value="update">
-              <input type="hidden" name="tag_code" value="<%=tag.getTagCode()%>">
+              <input type="hidden" name="tag_code" value="<%=siteTextHtml(tag.getTagCode())%>">
             </form>
             <button form="<%=formId%>" type="submit" class="btn btn-ghost btn-sm">수정</button>
             <form method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
               <input type="hidden" name="act" value="<%= "Y".equals(tag.getUseYn()) ? "disable" : "enable" %>">
-              <input type="hidden" name="tag_code" value="<%=tag.getTagCode()%>">
+              <input type="hidden" name="tag_code" value="<%=siteTextHtml(tag.getTagCode())%>">
               <button type="submit" class="btn btn-ghost btn-sm" <%= "Y".equals(tag.getUseYn()) ? "style=\"color:var(--danger)\"" : "" %>><%= "Y".equals(tag.getUseYn()) ? "사용 중지" : "사용" %></button>
             </form>
           </div></td>
@@ -679,7 +679,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
   <% if (adm08HasResult && adm08Error != null) { %>
   <div class="card">
     <div class="card-head"><h2>상태 갱신 결과</h2></div>
-    <div class="notice-line"><span class="badge b-danger">오류</span> <%=adm08Error%></div>
+    <div class="notice-line"><span class="badge b-danger">오류</span> <%=siteTextHtml(adm08Error)%></div>
   </div>
   <% } else if (adm08HasResult) { %>
   <div class="card">
@@ -725,9 +725,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                  : "ADMIN".equals(bean.getMemberType()) ? "관리자" : "-";
       %>
       <tr>
-        <td class="nm3"><%=bean.getMemberId()%></td>
-        <td><%=bean.getName()%><span class="sm"><%=bean.getPhone()%></span></td>
-        <td><%=typeName%></td><td><%=bean.getGu()%></td><td><%=bean.getRegDate()%></td>
+        <td class="nm3"><%=siteTextHtml(bean.getMemberId())%></td>
+        <td><%=siteTextHtml(bean.getName())%><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
+        <td><%=typeName%></td><td><%=siteTextHtml(bean.getGu())%></td><td><%=siteTextHtml(bean.getRegDate())%></td>
         <td>경고 <%=warn%>회</td>
         <td>
         <% if ("ACTIVE".equals(bean.getStatus())) { %>
@@ -743,13 +743,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td><div class="act2">
         <% if (!"ADMIN".equals(bean.getMemberType()) && "ACTIVE".equals(bean.getStatus())) { %>
           <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp" onsubmit="var reason = prompt('이용 정지 사유를 입력하세요.'); if (reason == null || reason.trim() === '') return false; reason = reason.trim(); if (reason.length > <%=maxSuspendReasonLength%>) { alert('정지 사유는 최대 <%=maxSuspendReasonLength%>자까지 입력할 수 있습니다.'); return false; } this.querySelector('input[name=reason]').value = reason;">
-            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <input type="hidden" name="member_id" value="<%=siteTextHtml(bean.getMemberId())%>">
             <input type="hidden" name="reason" value="">
             <button type="submit" name="act" value="suspend" class="btn btn-ghost btn-sm" style="color:var(--danger)">정지</button>
           </form>
         <% } else if (!"ADMIN".equals(bean.getMemberType()) && "SUSPENDED".equals(bean.getStatus())) { %>
           <form method="post" action="<%=request.getContextPath()%>/admin/memberProc.jsp">
-            <input type="hidden" name="member_id" value="<%=bean.getMemberId()%>">
+            <input type="hidden" name="member_id" value="<%=siteTextHtml(bean.getMemberId())%>">
             <button type="submit" name="act" value="release" class="btn btn-primary btn-sm">정지 해제</button>
           </form>
         <% } else { %>
@@ -804,13 +804,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       %>
       <tr>
         <td><%=bean.getAgencyNo()%></td>
-        <td><span class="nm3"><%=bean.getAgencyName()%></span><span class="sm"><%=bean.getPhone()%></span></td>
-        <td><%=bean.getBizNo()%></td><td>-</td>
-        <td><%=bean.getAddr1()%><span class="sm"><%=bean.getAddr2()%></span></td>
-        <td><%=bean.getRegDate()%></td>
+        <td><span class="nm3"><%=siteTextHtml(bean.getAgencyName())%></span><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
+        <td><%=siteTextHtml(bean.getBizNo())%></td><td>-</td>
+        <td><%=siteTextHtml(bean.getAddr1())%><span class="sm"><%=siteTextHtml(bean.getAddr2())%></span></td>
+        <td><%=siteTextHtml(bean.getRegDate())%></td>
         <td>
         <% if (certFile != null) { %>
-          <a class="btn btn-ghost btn-sm" target="_blank" href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=java.net.URLEncoder.encode(certFile.getSavedName(), "UTF-8")%>">PDF 확인</a>
+          <a class="btn btn-ghost btn-sm" target="_blank" href="<%=request.getContextPath()%>/file?kind=CERT&name=<%=siteTextHtml(java.net.URLEncoder.encode(certFile.getSavedName(), "UTF-8"))%>">PDF 확인</a>
         <% } else { %>
           <span class="sm">첨부 없음</span>
         <% } %>

@@ -38,6 +38,8 @@ if (valid) {
 
 		CaregiverBean updated = caregiverMgr.getCaregiver(memberId);
 		if (updated != null && approveStatus.equals(updated.getApproveStatus())) {
+			new JobMgr().recalcRecommend(memberId);
+
 			AlarmBean alarm = new AlarmBean();
 			alarm.setMemberId(memberId);
 			alarm.setAlarmKind("MATCH");
