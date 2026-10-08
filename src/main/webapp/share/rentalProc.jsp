@@ -316,27 +316,52 @@
 				/* 현재 로그인한 기관의 대여 건인지 확인 */
 				if (product != null && product.getAgencyNo() == agencyNo) {
 					
+					/* 연장 거절 사유 길이 검증 */
+					String rejectReason = reason.trim();
+
+					if (rejectReason.length() > 200) {
+					    response.sendRedirect(
+					        request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+					    );
+					    return;
+					}
+
 					/* 연장 거절 */
-					rmgr.rejectExtension(rentalNo, agencyNo, reason.trim());
+					rmgr.rejectExtension(rentalNo, agencyNo, rejectReason);
 
 					/* 이용자에게 거절 알림 */
 					AlarmBean alarm = new AlarmBean();
 					alarm.setMemberId(rental.getMemberId());
 					alarm.setAlarmKind("RENTAL");
-					alarm.setContent(
-						"'" + product.getItemName()
-						+ "' 대여 연장 신청이 거절되었습니다. "
-						+ "(사유: " + reason.trim() + ")"
-					);
-					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+					String content = "'" + product.getItemName() + "' 대여 연장 신청이 거절되었습니다. ";
 
-					new AlarmMgr().insertAlarm(alarm);
+					String prefix = "(사유: ";
+					int availableLength = 200 - content.length() - prefix.length() - 1;
+	
+					if (availableLength > 0) {
+					    String shortReason = rejectReason;
+	
+					    if (shortReason.length() > availableLength) {
+					        shortReason = shortReason.substring(0, availableLength);
+					    }
+	
+					    content += prefix + shortReason + ")";
+					}
+	
+					if (content.length() > 200) {
+					    content = content.substring(0, 200);
+					}
+	
+					alarm.setContent(content);
+						alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+	
+						new AlarmMgr().insertAlarm(alarm);
+					}
 				}
+	
+			} catch (NumberFormatException e) {
+				e.printStackTrace();
 			}
-
-		} catch (NumberFormatException e) {
-			e.printStackTrace();
-		}
 
 		response.sendRedirect(
 			request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
