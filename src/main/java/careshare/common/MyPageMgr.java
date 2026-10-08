@@ -157,6 +157,30 @@ public class MyPageMgr {
 	}
 
 	/**
+	 * 반납 알림 신청 취소 — 제품 번호로 (10월 8일 추가).
+	 * 기관 상세 화면은 신청 번호 대신 제품 번호를 알고 있다. 한 회원은 제품 하나에 신청이 하나뿐이다
+	 * (return_alert 의 UNIQUE(product_no, member_id)). 이미 알림이 간(done_yn = 'Y') 신청은 건드리지 않는다.
+	 */
+	public void deleteAlertByProduct(int productNo, String memberId) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		String sql = null;
+
+		try {
+			con = pool.getConnection();
+			sql = "delete from return_alert where product_no = ? and member_id = ? and done_yn = 'N'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(   1, productNo);
+			pstmt.setString(2, memberId);
+			pstmt.executeUpdate();
+		} catch (Exception e2) {
+			e2.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt);
+		}
+	}
+
+	/**
 	 * 내 요청서에 걸린 문의·제안·매칭 (MYP-09).
 	 * 최근 것부터. 돌보미 이름은 매칭이 확정(ACCEPTED)되기 전에는 가린다.
 	 * 상대가 보낸 읽지 않은 메시지 수도 같이 센다.
