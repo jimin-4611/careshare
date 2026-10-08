@@ -29,6 +29,15 @@ private String escapeHtml(String value) {
 request.setAttribute("menu",  "community");
 request.setAttribute("title", "글 쓰기");
 if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
+
+/* 기관 회원은 커뮤니티 게시글을 작성하거나 수정할 수 없습니다. */
+if ("AGENCY".equals(session.getAttribute("typeKey"))) {
+    response.setContentType("text/html; charset=UTF-8");
+    out.println("<script>alert('기관 회원은 커뮤니티 게시글을 작성할 수 없습니다.'); location.replace('"
+            + request.getContextPath() + "/community/list.jsp');</script>");
+    return;
+}
+
 String boardNo = request.getParameter("board_no");
 boolean isEdit = (boardNo != null && !"".equals(boardNo));
 String cat = request.getParameter("cat");
