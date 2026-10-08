@@ -193,30 +193,33 @@ public class ItemMgr {
 	    return itemNo;
 	}
 	
-	/**
+	/** (수정)
 	 * 등록된 개별 실물 정보를 수정
+	 * 수정 성공 여부 반환
 	 */
-	public void updateItem(ItemBean bean) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		String sql = null;
+	public boolean updateItem(ItemBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    String sql = null;
+	    boolean result = false;
 
-		try {
-			con = pool.getConnection();
-			sql = "update item set mgmt_no = ?, grade = ?, status = ?, last_clean_date = ? where item_no = ?";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, bean.getMgmtNo());
+	    try {
+	        con = pool.getConnection();
+	        sql = "update item set mgmt_no = ?, grade = ?, status = ?, last_clean_date = ? where item_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getMgmtNo());
 	        pstmt.setString(2, bean.getGrade());
 	        pstmt.setString(3, bean.getStatus());
 	        pstmt.setString(4, bean.getLastCleanDate());
 	        pstmt.setInt(5, bean.getItemNo());
-	        pstmt.executeUpdate();
+	        result = pstmt.executeUpdate() > 0;
 
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt);
-		}
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt);
+	    }
+	    return result;
 	}
 
 	/**
@@ -372,6 +375,67 @@ public class ItemMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+	
+	/** (추가)
+	 * 실물 대표 사진 정보를 트랜잭션으로 교체
+	 * 실패하면 기존 사진 DB 정보를 복구
+	 */
+	public boolean replaceItemFile(UploadFileBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    boolean success = false;
+
+	    try {
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+
+	        /* 기존 실물 사진 DB 정보 삭제 */
+	        String deleteSql = "delete from upload_file where use_kind = 'ITEM' and target_no = ?";
+	        pstmt = con.prepareStatement(deleteSql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.executeUpdate();
+	        pstmt.close();
+	        pstmt = null;
+
+	        /* 새 실물 사진 DB 정보 등록 */
+	        String insertSql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('ITEM', ?, ?, ?, ?)";
+	        pstmt = con.prepareStatement(insertSql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.setString(2, bean.getOriginName());
+	        pstmt.setString(3, bean.getSavedName());
+	        pstmt.setInt(4, bean.getFileSize());
+
+	        if (pstmt.executeUpdate() != 1) {
+	            throw new java.sql.SQLException("실물 사진 정보 등록 실패");
+	        }
+
+	        con.commit();
+	        success = true;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        if (con != null) {
+	            try {
+	                con.rollback();
+	            } catch (Exception rollbackError) {
+	                rollbackError.printStackTrace();
+	            }
+	        }
+
+	    } finally {
+	        if (con != null) {
+	            try {
+	                con.setAutoCommit(true);
+	            } catch (Exception e) {
+	                e.printStackTrace();
+	            }
+	        }
+
+	        pool.freeConnection(con, pstmt);
+	    }
+	    return success;
 	}
 	
 	/**

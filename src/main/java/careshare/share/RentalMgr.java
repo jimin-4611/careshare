@@ -786,13 +786,29 @@ public class RentalMgr {
 	        pstmt.setString(2, memberId);
 	        int changed = pstmt.executeUpdate();
 
+	        String gradeName;
+
+	        switch (rentGrade) {
+	            case "EXCELLENT":
+	                gradeName = "우수";
+	                break;
+	            case "CAUTION":
+	                gradeName = "주의";
+	                break;
+	            case "LIMITED":
+	                gradeName = "제한";
+	                break;
+	            default:
+	                gradeName = "일반";
+	                break;
+	        }
+	        
 	        /* 실제 등급 값이 바뀐 경우에만 기존 공통 알림으로 안내한다. */
 	        if (changed == 1 && previousGrade != null && !previousGrade.equals(rentGrade)) {
 	            AlarmBean alarm = new AlarmBean();
 	            alarm.setMemberId(memberId);
-	            alarm.setAlarmKind("ADMIN");
-	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 "
-                    + rentGrade + "입니다. 마이페이지에서 확인해 주세요.");
+	            alarm.setAlarmKind("RENTAL");
+	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 " + gradeName + "입니다. 마이페이지에서 확인해 주세요.");
 	            alarm.setLinkUrl("/mypage/index.jsp?tab=trust");
 
 	            pstmt.close();

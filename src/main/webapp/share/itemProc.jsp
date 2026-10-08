@@ -14,6 +14,10 @@
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
 <%@ page import="careshare.share.RentalMgr" %>
+<%@ page import="javax.imageio.ImageIO" %>
+<%@ page import="javax.imageio.ImageReader" %>
+<%@ page import="javax.imageio.stream.ImageInputStream" %>
+<%@ page import="java.util.Iterator" %>
 
 <%
 /* 로그인 및 기관 회원 확인 */
@@ -147,6 +151,9 @@ if (category == null) {
 String photoOrigin = multi.getOriginalFileName("photo");
 String photoSaved = multi.getFilesystemName("photo");
 
+/* 처리 실패 시 삭제할 신규 업로드 이미지 */
+File pendingPhoto = photoSaved != null ? new File(itemDir, photoSaved) : null;
+
 if (photoSaved != null) {
     File uploadedFile = new File(itemDir, photoSaved);
 
@@ -155,6 +162,66 @@ if (photoSaved != null) {
 
     if (uploadedFile.renameTo(renamedFile)) {
         photoSaved = renamedName;
+        pendingPhoto = renamedFile;
+    } else {
+        uploadedFile.delete();
+
+        out.println("<script>");
+        out.println("alert('이미지 저장에 실패했습니다. 다시 시도해 주세요.');");
+        out.println("history.back();");
+        out.println("</script>");
+        return;
+    }
+}
+
+/* 실물 사진 업로드 시 JPG, JPEG, PNG 형식만 허용 */
+if (photoSaved != null) {
+    File uploadedFile = new File(itemDir, photoSaved);
+
+    String extension = "";
+    int dotIndex = photoOrigin != null ? photoOrigin.lastIndexOf('.') : -1;
+
+    if (dotIndex >= 0) {
+        extension = photoOrigin.substring(dotIndex + 1)
+                .toLowerCase(java.util.Locale.ROOT);
+    }
+
+    boolean validImage = false;
+
+    /* 확장자 및 실제 이미지 형식 검사 */
+    if ("jpg".equals(extension) || "jpeg".equals(extension) || "png".equals(extension)) {
+        try (ImageInputStream imageStream = ImageIO.createImageInputStream(uploadedFile)) {
+            if (imageStream != null) {
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(imageStream);
+
+                if (readers.hasNext()) {
+                    ImageReader reader = readers.next();
+
+                    try {
+                        String format = reader.getFormatName();
+
+                        validImage = ("jpg".equals(extension) || "jpeg".equals(extension))
+                                ? "JPEG".equalsIgnoreCase(format)
+                                : "PNG".equalsIgnoreCase(format);
+                    } finally {
+                        reader.dispose();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            validImage = false;
+        }
+    }
+
+    /* 허용되지 않은 파일 삭제 및 경고 메시지 표시 */
+    if (!validImage) {
+        uploadedFile.delete();
+
+        out.println("<script>");
+        out.println("alert('JPG, JPEG, PNG 형식의 이미지만 업로드할 수 있습니다.');");
+        out.println("history.back();");
+        out.println("</script>");
+        return;
     }
 }
 
@@ -285,8 +352,21 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     bean.setStatus(status);
     bean.setLastCleanDate(lastCleanDate);
 
-    /* 실물 정보 수정 */
-    imgr.updateItem(bean);
+    /* 실물 수정 실패 시 신규 업로드 이미지 삭제 */
+    boolean updateSuccess = imgr.updateItem(bean);
+
+    if (!updateSuccess) {
+
+        if (pendingPhoto != null && pendingPhoto.exists()) {
+            pendingPhoto.delete();
+        }
+
+        out.println("<script>");
+        out.println("alert('실물 수정에 실패했습니다. 다시 시도해 주세요.');");
+        out.println("history.back();");
+        out.println("</script>");
+        return;
+    }
 
     /* AVAILABLE 상태로 변경된 경우 반납 알림 처리 */
     if (!"AVAILABLE".equals(oldStatus)
@@ -304,38 +384,47 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
     /* 새 사진을 선택한 경우 기존 사진 교체 */
     if (photoSaved != null) {
 
-        /* ITEM 폴더에 직접 저장된 새 사진 */
+        /* 새로 업로드한 사진 */
         File savedFile = new File(itemDir, photoSaved);
 
-        /* 기존 실물 사진 조회 */
+        /* 기존 실물 사진 정보 조회 */
         UploadFileBean oldFile = imgr.getItemFile(itemNo);
 
-        if (oldFile != null) {
-
-            if (!oldFile.getSavedName().equals(photoSaved)) {
-
-                File oldPhoto = new File(
-                    UploadPath.ITEM,
-                    oldFile.getSavedName()
-                );
-
-                if (oldPhoto.exists()) {
-                    oldPhoto.delete();
-                }
-            }
-
-            imgr.deleteItemFile(itemNo);
-        }
-
-        /* 새 사진 정보 등록 */
+        /* 새 사진 DB 정보 준비 */
         UploadFileBean fileBean = new UploadFileBean();
-
         fileBean.setTargetNo(itemNo);
         fileBean.setOriginName(photoOrigin);
         fileBean.setSavedName(photoSaved);
         fileBean.setFileSize((int) savedFile.length());
 
-        imgr.insertItemFile(fileBean);
+        /* 트랜잭션으로 사진 DB 정보 교체 */
+        boolean photoSuccess = imgr.replaceItemFile(fileBean);
+
+        if (!photoSuccess) {
+
+            /* DB 저장 실패 시 새 이미지 파일만 삭제 */
+            if (savedFile.exists()) {
+                savedFile.delete();
+            }
+
+            out.println("<script>");
+            out.println("alert('실물 이미지 정보 저장에 실패했습니다.');");
+            out.println("history.back();");
+            out.println("</script>");
+            return;
+        }
+
+        /* DB 저장 성공 후 기존 이미지 파일 삭제 */
+        if (oldFile != null
+                && oldFile.getSavedName() != null
+                && !oldFile.getSavedName().equals(photoSaved)) {
+
+            File oldPhoto = new File(itemDir, oldFile.getSavedName());
+
+            if (oldPhoto.exists()) {
+                oldPhoto.delete();
+            }
+        }
     }
     
     /* ═══════════════════════════════════════
