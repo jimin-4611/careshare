@@ -3,6 +3,7 @@
 <%@ page import="careshare.common.MemberBean" %>
 <%@ page import="careshare.common.MemberMgr" %>
 <%@ page import="careshare.share.AgencyBean" %>
+<%@ page import="careshare.common.PageText" %>
 <%!
 private String escapeHtml(String value) {
 	if(value == null) return "";
@@ -58,23 +59,28 @@ if(editMode && existingAgency.getOpenTime() != null) {
 }
 
 if(publicList == null || branchList == null) {
-	response.sendRedirect(request.getContextPath() + "/share/agencyJoin");
-	return;
+    response.sendRedirect(request.getContextPath() + "/share/agencyJoin");
+    return;
 }
+
+PageText pageTxt = new PageText(
+    "share/agencyjoin",
+    "ADMIN".equals(session.getAttribute("typeKey"))
+);
 %>
 <%@ include file="/inc/top.jsp" %>
 
 <section class="page-head">
   <div class="page-head-inner">
     <div class="crumb">복지용구 &nbsp;›&nbsp; <b>기관 가입 신청</b></div>
-    <h1>기관 가입 신청</h1>
-    <p>기관 정보를 확인한 뒤 관리자 승인을 받으면 물품을 등록할 수 있습니다.</p>
+    <h1><%= pageTxt.text("share.agencyjoin.head.title") %></h1>
+    <p><%= pageTxt.text("share.agencyjoin.head.desc") %></p>
   </div>
 </section>
 
 <main class="wrap">
   <div class="notice-line" id="agencyNotice">
-    기관 유형을 선택하면 유형별 확인 항목을 안내합니다.
+    <%= pageTxt.text("share.agencyjoin.notice.default") %>
   </div>
 
   <form id="agencyForm" method="post" enctype="multipart/form-data"
@@ -83,7 +89,7 @@ if(publicList == null || branchList == null) {
     <input type="hidden" name="agency_no" value="<%=existingAgency.getAgencyNo()%>">
 <% } %>
     <div class="form-sec">
-      <h2>기관 정보</h2>
+     <h2><%= pageTxt.text("share.agencyjoin.info.title") %></h2>
 
       <div class="field">
         <label for="agency_type">기관 유형<span class="req">*</span></label>
@@ -117,7 +123,7 @@ if(publicList == null || branchList == null) {
           </option>
           <% } %>
         </select>
-      <p class="hint">가입하지 않은 사전 등록 기관만 표시됩니다.</p>
+      <p class="hint"><%= pageTxt.text("share.agencyjoin.select.hint") %></p>
       </div>
 
       <div id="branchAgencyFields" hidden>
@@ -134,7 +140,7 @@ if(publicList == null || branchList == null) {
                    value="<%=escapeHtml(editMode ? existingAgency.getAgencyName() : "")%>">
           </div>
         </div>
-        <p class="hint">기관 코드·기관명·기본 주소가 사전 등록 정보와 모두 일치해야 합니다.</p>
+        <p class="hint"><%= pageTxt.text("share.agencyjoin.branch.hint") %></p>
       </div>
 
       <div id="rentalAgencyFields" hidden>
@@ -157,7 +163,7 @@ if(publicList == null || branchList == null) {
     </div>
 
     <div class="form-sec" id="commonContactSection" hidden>
-      <h2>연락처</h2>
+      <h2><%= pageTxt.text("share.agencyjoin.contact.title") %></h2>
       <div class="field">
         <label for="phone">대표 전화<span class="req">*</span></label>
         <input type="text" name="phone" id="phone" maxlength="20"
@@ -167,8 +173,8 @@ if(publicList == null || branchList == null) {
     </div>
 
     <div class="form-sec" id="commonAddressSection" hidden>
-      <h2>기관 주소</h2>
-      <p class="sh">부산광역시 안의 주소만 등록할 수 있습니다.</p>
+    <h2><%= pageTxt.text("share.agencyjoin.address.title") %></h2>
+      <p class="sh"><%= pageTxt.text("share.agencyjoin.address.desc") %></p>
       <div class="rw">
         <div class="field">
           <label for="zip">우편번호<span class="req">*</span></label>
@@ -194,8 +200,8 @@ if(publicList == null || branchList == null) {
     </div>
 
     <div class="form-sec" id="commonHoursSection" hidden>
-      <h2>운영 시간</h2>
-      <p class="sh">운영 요일을 하나 이상 선택하고 여는 시각과 닫는 시각을 입력하세요.</p>
+     <h2><%= pageTxt.text("share.agencyjoin.hours.title") %></h2>
+      <p class="sh"><%= pageTxt.text("share.agencyjoin.hours.desc") %></p>
       <div class="field">
         <label>운영 요일<span class="req">*</span></label>
         <div class="day-grid">
@@ -221,20 +227,20 @@ if(publicList == null || branchList == null) {
     </div>
 
     <div class="form-sec" id="rentalCertSection" hidden>
-      <h2>사업자등록증</h2>
-      <p class="sh">일반 렌탈 업체 신청 시 필수이며 관리자만 확인합니다.</p>
+      <h2><%= pageTxt.text("share.agencyjoin.cert.title") %></h2>
+      <p class="sh"><%= pageTxt.text("share.agencyjoin.cert.desc") %></p>
       <div class="field">
         <label for="bizFile">사업자등록증 사본<span class="req">*</span></label>
         <div class="file-box">
           <input type="file" name="bizFile" id="bizFile"
                  accept=".pdf,application/pdf" disabled>
-          <p>PDF 파일, 5MB 이하</p>
+         <p><%= pageTxt.text("share.agencyjoin.cert.file.hint") %></p>
         </div>
       </div>
     </div>
 
     <div class="form-sec" id="commonIntroSection" hidden>
-      <h2>기관 소개</h2>
+      <h2><%= pageTxt.text("share.agencyjoin.intro.title") %></h2>
       <div class="field">
         <label for="intro">소개</label>
         <textarea name="intro" id="intro" rows="5" maxlength="16000" disabled
@@ -244,7 +250,7 @@ if(publicList == null || branchList == null) {
 
     <div class="foot-bar">
       <div class="fi">
-        <span class="msg">등록 뒤 관리자 승인을 기다립니다.</span>
+        <span class="msg"><%= pageTxt.text("share.agencyjoin.foot") %></span>
         <a class="btn btn-ghost" href="<%=request.getContextPath()%>/share/search.jsp">취소</a>
         <button type="submit" class="btn btn-primary">등록 신청</button>
       </div>

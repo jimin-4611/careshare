@@ -26,12 +26,6 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 ('share.rentalform.payment.note',            'share/rentalform', '보증금·결제 안내',             '보증금은 물품 반환 시 돌려드립니다. 결제는 기관에서 직접 합니다.', 'N', 13),
 ('share.rentalform.foot',                    'share/rentalform', '하단 안내',                   '신청하시면 기관에 알림이 갑니다. 승인 전에는 취소하실 수 있습니다.', 'N', 14);
 
--- 확인용 : 이번 화면 문구 수
-SELECT count(*) AS 문구수
-FROM site_text
-WHERE page_key = 'share/rentalform';
-
-
 -- ==========================================
 -- share/agencyDetail.jsp
 -- page_key: share/agencydetail
@@ -70,3 +64,33 @@ INSERT IGNORE INTO `site_text` (`text_key`, `page_key`, `label`, `content`, `mul
 ('share.search.notice.all',         'share/search', '전체 기관 안내',     '현재 선택한 조건에 맞는 전체 기관을 보여드리고 있어요.', 'N', 9),
 ('share.search.empty',              'share/search', '검색 결과 없음 제목','조건에 맞는 기관이 없어요.', 'N', 10),
 ('share.search.empty.desc',         'share/search', '검색 결과 없음 안내','지역을 부산 전체로 넓히거나 대여 조건을 풀어보세요.', 'N', 11);
+
+
+-- ==========================================
+-- share/agencyJoin.jsp
+-- page_key: share/agencyjoin
+-- ==========================================
+
+INSERT IGNORE INTO `site_text`
+(`text_key`, `page_key`, `label`, `content`, `multi_yn`, `sort_no`)
+VALUES
+('share.agencyjoin.head.title', 'share/agencyjoin', '맨 위 제목', '기관 가입 신청', 'N', 1),
+('share.agencyjoin.head.desc', 'share/agencyjoin', '맨 위 설명', '기관 정보를 확인한 뒤 관리자 승인을 받으면 물품을 등록할 수 있습니다.', 'N', 2),
+('share.agencyjoin.notice.default', 'share/agencyjoin', '기본 안내 문구', '기관 유형을 선택하면 유형별 확인 항목을 안내합니다.', 'N', 3),
+('share.agencyjoin.info.title', 'share/agencyjoin', '기관 정보 제목', '기관 정보', 'N', 4),
+('share.agencyjoin.select.hint', 'share/agencyjoin', '사전 등록 기관 안내', '가입하지 않은 사전 등록 기관만 표시됩니다.', 'N', 5),
+('share.agencyjoin.branch.hint', 'share/agencyjoin', '기관 정보 일치 안내', '기관 코드·기관명·기본 주소가 사전 등록 정보와 모두 일치해야 합니다.', 'N', 6),
+('share.agencyjoin.contact.title', 'share/agencyjoin', '연락처 제목', '연락처', 'N', 7),
+('share.agencyjoin.address.title', 'share/agencyjoin', '기관 주소 제목', '기관 주소', 'N', 8),
+('share.agencyjoin.address.desc', 'share/agencyjoin', '주소 등록 안내', '부산광역시 안의 주소만 등록할 수 있습니다.', 'N', 9),
+('share.agencyjoin.hours.title', 'share/agencyjoin', '운영 시간 제목', '운영 시간', 'N', 10),
+('share.agencyjoin.hours.desc', 'share/agencyjoin', '운영 시간 안내', '운영 요일을 하나 이상 선택하고 여는 시각과 닫는 시각을 입력하세요.', 'N', 11),
+('share.agencyjoin.cert.title', 'share/agencyjoin', '사업자등록증 제목', '사업자등록증', 'N', 12),
+('share.agencyjoin.cert.desc', 'share/agencyjoin', '사업자등록증 안내', '일반 렌탈 업체 신청 시 필수이며 관리자만 확인합니다.', 'N', 13),
+('share.agencyjoin.intro.title', 'share/agencyjoin', '기관 소개 제목', '기관 소개', 'N', 14),
+('share.agencyjoin.foot', 'share/agencyjoin', '하단 승인 안내', '등록 뒤 관리자 승인을 기다립니다.', 'N', 15);
+('share.agencyjoin.cert.file.hint', 'share/agencyjoin', '첨부파일 안내', 'PDF 파일, 5MB 이하','N', 14)
+SELECT COUNT(*) AS 문구수
+FROM site_text
+WHERE page_key = 'share/agencyjoin';
+
