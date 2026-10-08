@@ -18,9 +18,12 @@ if (memberId == null) {
 	return;
 }
 
-if (!"USER".equals(session.getAttribute("typeKey"))) {
-	response.sendRedirect(request.getContextPath() + "/index.jsp");
-	return;
+/* USER, CAREGIVER 둘 다 연장 신청 가능 */
+String memberType = (String) session.getAttribute("typeKey");
+
+if (!"USER".equals(memberType) && !"CAREGIVER".equals(memberType)) {
+    response.sendRedirect(request.getContextPath() + "/index.jsp");
+    return;
 }
 
 int rentalNo = 0;
