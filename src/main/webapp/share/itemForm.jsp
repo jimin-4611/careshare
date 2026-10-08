@@ -68,7 +68,21 @@ if (isEdit) {
 ProductBean product = null;
 
 if (productNo > 0) {
-	product = pmgr.getProduct(productNo);
+    product = pmgr.getProduct(productNo);
+}
+
+/* 로그인한 기관 번호 확인 */
+String memberId = (String) session.getAttribute("idKey");
+int agencyNo = pmgr.getAgencyNo(memberId);
+
+/* 잘못된 실물 번호 또는 다른 기관 제품 접근 차단 */
+if ((itemNo > 0 && ibean == null)
+        || agencyNo <= 0
+        || product == null
+        || product.getAgencyNo() != agencyNo) {
+
+    response.sendRedirect(request.getContextPath() + "/share/itemList.jsp");
+    return;
 }
 %>
 
