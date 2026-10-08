@@ -2,6 +2,14 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+<%!
+/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 */
+private static String rentalTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;")
+        .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+}
+%>
 <%
 /* 화면 12 · 대여 신청   담당 : 쉐어 ①
    기능 : RNT-01 / 테이블 : rental, item, product, agency
@@ -232,7 +240,8 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 
 <div class="field" style="margin-top:14px">
   <label>신청자와의 관계<span class="req">*</span></label>
-  <select name="user_relation">
+  <%-- [2026-10-08 수정] 관계 선택 필수 표시 및 서버 허용값 검증 --%>
+  <select name="user_relation"<%= "VISIT".equals(restoredGetType) ? " required" : "" %>>
     <option value=""<%= "".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>선택해 주세요</option>
     <option value="SELF"<%= "SELF".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>본인</option>
     <option value="PARENT"<%= "PARENT".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>부모</option>
@@ -248,10 +257,11 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
       	<%
 		if (agency != null) {
 		%>
-		  <%=agency.getAgencyName()%><br>
-		  <%=agency.getAddr1()%>
+		  <%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 --%>
+		  <%=rentalTextHtml(agency.getAgencyName())%><br>
+		  <%=rentalTextHtml(agency.getAddr1())%>
 		  <% if (agency.getAddr2() != null) { %>
-		    <%=agency.getAddr2()%>
+		    <%=rentalTextHtml(agency.getAddr2())%>
 		  <% } %>
 		<%
 		}
@@ -347,9 +357,10 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
   <div class="scol">
     <div class="ordbox">
       <div class="im">물품 사진</div>
-      <h3><%=product != null ? product.getItemName() : "" %></h3>
+		  <%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 --%>
+		  <h3><%=product != null ? rentalTextHtml(product.getItemName()) : "" %></h3>
       <div class="ag">
-		  <%=agency != null ? agency.getAgencyName() : ""%>
+			  <%=agency != null ? rentalTextHtml(agency.getAgencyName()) : ""%>
 		</div>
 		<dl>
 		    <dt>대여료</dt>
@@ -462,6 +473,7 @@ changeGetType();
 		  
 		  var userName = document.querySelector('[name=user_name]');
 		  var userPhone = document.querySelector('[name=user_phone]');
+		  var userRelation = document.querySelector('[name=user_relation]');
 		  
 		  var visitInfo = document.getElementById('visitInfo');
 		  var deliveryInfo = document.getElementById('deliveryInfo');
@@ -478,6 +490,7 @@ changeGetType();
 		    visitTime.required = true;
 		    userName.required = true;
 		    userPhone.required = true;
+		    userRelation.required = true;
 		    
 		  } else {
 		    visitInfo.style.display = 'none';
@@ -487,6 +500,7 @@ changeGetType();
 
 		    visitDate.required = false;
 		    visitTime.required = false;
+		    userRelation.required = false;
 		  }
 		}	
 	

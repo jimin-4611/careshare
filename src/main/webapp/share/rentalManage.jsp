@@ -6,6 +6,18 @@
 <%@ page import="java.time.temporal.ChronoUnit" %>
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
+/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 */
+private static String rentalManageTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;")
+        .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+}
+
+/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 속성 이스케이프 */
+private static String rentalManageAttr(String value) {
+    return rentalManageTextHtml(value).replace("\r", "&#13;").replace("\n", "&#10;");
+}
+
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
 
     if (keyword == null || keyword.trim().isEmpty()) {
@@ -691,8 +703,9 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료 <b>(<%=doneCount%>)</b></a>
     </div>
     <form class="srch" method="get">
-      <input type="hidden" name="st" value="<%=st%>">
-      <input type="text" name="keyword" value="<%=keyword%>" placeholder="신청자 이름 또는 물품">
+      <%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 속성 이스케이프 --%>
+      <input type="hidden" name="st" value="<%=rentalManageTextHtml(st)%>">
+      <input type="text" name="keyword" value="<%=rentalManageTextHtml(keyword)%>" placeholder="신청자 이름 또는 물품">
       <button type="submit" class="btn btn-ghost">찾기</button>
     </form>
   </div>
@@ -721,30 +734,28 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	   %>
 	      	<tr>
 	      		<td><%=rbean.getRentalNo()%></td>
-	      		<td>
-	      			<span class="nm3"><%=pbean != null ? pbean.getItemName() : "-" %></span>
-	      			<span class="sm"><%=pbean != null ? pbean.getCategory() : "-" %></span>
+      	       		<td>
+      	       			<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-" %></span>
+      	       			<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-" %></span>
 	      		</td>
 	      		<td>
-	      			<%=rbean.getUserName()%>
+      	       			<%=rentalManageTextHtml(rbean.getUserName())%>
 	                  <%if (rentGradeLabel != null) { %>
 	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
 	                  <%} %>
-	      			<span class="sm"><%=rbean.getUserPhone()%></span>
+      	       			<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
 	      			
-	      			<%-- 요청사항에 큰따옴표가 있으면 onclick 이 끊기므로 &quot; 로 바꾼다 (10월 6일 팀장 수정) --%>
-	      			<button type="button" class="btn btn-ghost btn-sm" onclick="openApplicant(
-                		'<%=rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-"%>',
-                		'<%=rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-"%>',
-                		'<%=rbean.getRequestMemo() != null && !rbean.getRequestMemo().trim().isEmpty()
-                    	? rbean.getRequestMemo().replace("&", "&amp;").replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ").replace("\"", "&quot;").replace("<", "&lt;")
-                    	: "-"%>'
-            			)">
+	       			<%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 --%>
+	       			<button type="button" class="btn btn-ghost btn-sm"
+	       				data-applicant-age="<%=rentalManageAttr(rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-")%>"
+	       				data-applicant-weight="<%=rentalManageAttr(rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-")%>"
+	       				data-applicant-memo="<%=rentalManageAttr(rbean.getRequestMemo() != null && !rbean.getRequestMemo().trim().isEmpty() ? rbean.getRequestMemo() : "-")%>"
+	       				onclick="openApplicant(this.dataset.applicantAge, this.dataset.applicantWeight, this.dataset.applicantMemo)">
         				상세보기
     				</button>
 	      		</td>
 	      		<td>
-	      			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+	       			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	      			<span class="sm"><%=rbean.getPeriodDays()%>일</span>
 	      		</td>
 	      		<td><span>-</span></td>
@@ -760,8 +771,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      							if(!"AVAILABLE".equals(ibean.getStatus())) continue;
 	      					%>
 	      					<option value="<%=ibean.getItemNo()%>">
-	      						<%=ibean.getMgmtNo()%>
-	      						(<%=ibean.getGrade()%>)
+	       						<%=rentalManageTextHtml(ibean.getMgmtNo())%>
+	       						(<%=rentalManageTextHtml(ibean.getGrade())%>)
 	      					</option>
 	      					<%}%>
 	      				</select>
@@ -792,28 +803,28 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  	<tr>
 		  		<td><%=rbean.getRentalNo()%></td>
 		  		<td>
-		  			<span class="nm3"><%=pbean != null ? pbean.getItemName() : "-" %></span>
-		  			<span class="sm"><%=pbean != null ? pbean.getCategory() : "-" %></span>
+		  			<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-" %></span>
+		  			<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-" %></span>
 		  		</td>
 		  		<td>
-		  			<%=rbean.getUserName()%>
+		  			<%=rentalManageTextHtml(rbean.getUserName())%>
 	                  <%if ("REQUESTED".equals(rbean.getExtStatus()) && rentGradeLabel != null) { %>
 	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
 	                  <%} %>
-		  			<span class="sm"><%=rbean.getUserPhone()%></span>
+		  			<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
 		  		</td>
 		  		<td>
-		  			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+		  			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	        		<span class="sm"><%=rbean.getPeriodDays()%>일</span>
 		  		</td>
 		  		<td>
 		  			<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
-		  							'<%=rbean.getRecvName()%>',
-                    				'<%=rbean.getRecvPhone()%>',
-                    				'<%=rbean.getRecvAddr()%>'
-		  						)">
+		  			<button type="button" class="btn btn-ghost btn-sm"
+		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
+		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
+		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
+		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
 		  						정보
 		  					</button>
 		  			<%}else{ %>
@@ -829,7 +840,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  				<button type="submit" class="btn btn-primary btn-sm">수령 처리</button>
 		  			</form>
 		  			<%if(ibean != null){ %>
-		  				<span class="sm"><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+		  				<span class="sm"><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
 		  			<%}%>
 		  		</td>
 		  	</tr>
@@ -853,25 +864,25 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
       			<td>
-      				<span class="nm3"><%=pbean != null ? pbean.getItemName() : "-"%></span>
-      				<span class="sm"><%=pbean != null ? pbean.getCategory() : "-"%></span>
+       				<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%></span>
+       				<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%></span>
       			</td>
       			<td>
-      				<%=rbean.getUserName()%>
-      				<span class="sm"><%=rbean.getUserPhone()%></span>
+       				<%=rentalManageTextHtml(rbean.getUserName())%>
+       				<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
       			</td>
       			<td>
-      				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+       				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
       			<td>
       				<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
-		  							'<%=rbean.getRecvName()%>',
-                    				'<%=rbean.getRecvPhone()%>',
-                    				'<%=rbean.getRecvAddr()%>'
-		  						)">
+		  			<button type="button" class="btn btn-ghost btn-sm"
+		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
+		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
+		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
+		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
 		  						정보
 		  					</button>
 		  			<%}else{ %>
@@ -916,7 +927,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<%} %>
       				<%if(ibean != null){ %>
       					<div class="return-actions">
-      						<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+	       				<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
       						<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
 	      						<input type="hidden" name="act" value="return">
 	      						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
@@ -946,22 +957,22 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
       			<td>
-      				<span class="nm3"><%=pbean != null ? pbean.getItemName() : "-" %></span>
-      				<span class="sm"><%=pbean != null ? pbean.getCategory() : "-" %></span>
+       				<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-" %></span>
+       				<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-" %></span>
       			</td>
-      			<td><%=rbean.getUserName()%></td>
+       			<td><%=rentalManageTextHtml(rbean.getUserName())%></td>
       			<td>
-      				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+       				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
       			<td>
       				<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  					<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
-		  							'<%=rbean.getRecvName()%>',
-                    				'<%=rbean.getRecvPhone()%>',
-                    				'<%=rbean.getRecvAddr()%>'
-		  						)">
+		  			<button type="button" class="btn btn-ghost btn-sm"
+		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
+		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
+		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
+		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
 		  						정보
 		  					</button>
 		  			<%}else{ %>
@@ -970,7 +981,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       			</td>
       			<td><span class="badge b-yellow">점검 대기</span></td>
       			<td>
-      				<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+	         				<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
       				<button type="button" class="btn btn-primary btn-sm" onclick="openCheck(<%=rbean.getRentalNo()%>, <%=rbean.getItemNo()%>)">점검 처리</button>
       			</td>
       		</tr>
@@ -993,28 +1004,28 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<td><%=rbean.getRentalNo()%></td>
       				<td>
 	        			<span class="nm3">
-	        				<%=pbean != null ? pbean.getItemName() : "-"%>
+ 	        				<%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%>
 	        			</span>
 	        			<span class="sm">
-	                		<%=pbean != null ? pbean.getCategory() : "-"%>
+ 	                		<%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%>
 	            		</span>
 	            	</td>
 	            	<td>
-	            		<%=rbean.getUserName()%>
-	            		<span class="sm"><%=rbean.getUserPhone()%></span>
+ 	            		<%=rentalManageTextHtml(rbean.getUserName())%>
+ 	            		<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
 	            	</td>
 	            	<td>
-	            		<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+ 	            		<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	            		<span class="sm late">반납 예정일 경과</span>
 	            	</td>
 	            	<td>
             			<% if ("DELIVERY".equals(rbean.getGetType())) { %>
                 				배송	
-                				<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
-		                            '<%=rbean.getRecvName()%>',
-		                            '<%=rbean.getRecvPhone()%>',
-		                            '<%=rbean.getRecvAddr()%>'
-                        		)">
+                				<button type="button" class="btn btn-ghost btn-sm"
+                					data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
+                					data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
+                					data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
+                					onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
                     			정보
                 				</button>
 			            <% } else { %>
@@ -1030,7 +1041,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         						<input type="hidden" name="act" value="return">
         						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
         						<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">	
-        						<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>	
+         							<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
         						<button type="submit" class="btn btn-primary btn-sm">반납 처리</button>			
         					</form>
         				<%} %>
@@ -1062,25 +1073,25 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 				<tr>
 					<td><%=rbean.getRentalNo()%></td>
 					<td>
-						<span class="nm3"> <%=pbean != null ? pbean.getItemName() : "-"%></span> 
-						<span class="sm"> <%=pbean != null ? pbean.getCategory() : "-"%></span>
+ 						<span class="nm3"> <%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%></span>
+ 						<span class="sm"> <%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%></span>
 					</td>
 					<td>
-						<%=rbean.getUserName()%> 
-						<span class="sm"><%=rbean.getUserPhone()%></span>
+ 						<%=rentalManageTextHtml(rbean.getUserName())%>
+ 						<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
 					</td>
 					<td>
-						<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%> 
-						<span class="sm"> 반납 <%=rbean.getReturnDate() != null ? rbean.getReturnDate() : "-"%></span>
+ 						<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
+ 						<span class="sm"> 반납 <%=rbean.getReturnDate() != null ? rentalManageTextHtml(rbean.getReturnDate()) : "-"%></span>
 					</td>
 					<td>
 						<%if ("DELIVERY".equals(rbean.getGetType())) {%> 
 								배송
-								<button type="button" class="btn btn-ghost btn-sm" onclick="openDelivery(
-			                        '<%=rbean.getRecvName()%>',
-			                        '<%=rbean.getRecvPhone()%>',
-			                        '<%=rbean.getRecvAddr()%>'
-                    			)">
+								<button type="button" class="btn btn-ghost btn-sm"
+									data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
+									data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
+									data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
+									onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
 								정보
 								</button>
 						 <%} else {%> 
@@ -1092,11 +1103,11 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 					</td>
 					<td>
 						<%if (ibean != null) {%> 
-							<span><%=ibean.getMgmtNo()%>(<%=ibean.getGrade()%>)</span>
+							<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
 						<%}%>
-						<span class="sm">점검 결과: <%=checkText%></span> 
+ 						<span class="sm">점검 결과: <%=rentalManageTextHtml(checkText)%></span>
 						<%if (rbean.getCheckMemo() != null && !rbean.getCheckMemo().trim().isEmpty()) {%> 
-							<span class="sm"> <%=rbean.getCheckMemo()%></span> 
+ 							<span class="sm"> <%=rentalManageTextHtml(rbean.getCheckMemo())%></span>
 						<%}%>
 					</td>
 				</tr>
@@ -1128,11 +1139,13 @@ if (totalPage > 0) {
 
     String encodedKeyword =
             java.net.URLEncoder.encode(keyword, "UTF-8");
+    String encodedStatus =
+            java.net.URLEncoder.encode(st, "UTF-8");
 %>
 
 <div class="pager">
     <% if (nowPage > 1) { %>
-        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage - 1%>&keyword=<%=encodedKeyword%>">
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=nowPage - 1%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             이전
         </a>
     <% } %>
@@ -1141,12 +1154,12 @@ if (totalPage > 0) {
              pageNo++) {
     %>
         <a class="<%=pageNo == nowPage ? "on" : ""%>"
-           href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=pageNo%>&keyword=<%=encodedKeyword%>">
+           href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=pageNo%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             <%=pageNo%>
         </a>
     <% } %>
     <% if (nowPage < totalPage) { %>
-        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage + 1%>&keyword=<%=encodedKeyword%>">
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=nowPage + 1%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             다음
         </a>
     <% } %>

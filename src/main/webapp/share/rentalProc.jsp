@@ -596,6 +596,24 @@ try {
 /* 5. 기관 방문일 경우 방문 정보 검증 */ /* 5번 수정(10월 2일 수정) */
 String visitDatetime = null;
 
+// [2026-10-08 수정] 관계 선택 필수 표시 및 서버 허용값 검증
+boolean relationProvided = userRelation != null && !userRelation.trim().equals("");
+boolean relationCodeAllowed = "SELF".equals(userRelation)
+		|| "PARENT".equals(userRelation)
+		|| "CHILD".equals(userRelation)
+		|| "SPOUSE".equals(userRelation)
+		|| "ETC".equals(userRelation);
+if ((relationProvided && !relationCodeAllowed)
+		|| ("VISIT".equals(getType) && !relationProvided)) {
+	rememberRentalFailure(session, request, "신청자와의 관계를 선택해주세요.");
+	response.sendRedirect(
+		request.getContextPath()
+		+ "/share/rentalForm.jsp?product_no=" + productNo
+		+ ("VISIT".equals(getType) ? "&error=visit" : "&error=delivery")
+	);
+	return;
+}
+
 if ("VISIT".equals(getType)) {
 
 	if (userName == null || userName.trim().equals("")) {
@@ -609,15 +627,6 @@ if ("VISIT".equals(getType)) {
 
 	if (userPhone == null || userPhone.trim().equals("")) {
 		rememberRentalFailure(session, request, "연락처를 입력해주세요.");
-		response.sendRedirect(
-			request.getContextPath()
-			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
-		);
-		return;
-	}
-
-	if (userRelation == null || userRelation.trim().equals("")) {
-		rememberRentalFailure(session, request, "신청자와의 관계를 선택해주세요.");
 		response.sendRedirect(
 			request.getContextPath()
 			+ "/share/rentalForm.jsp?product_no=" + productNo + "&error=visit"
