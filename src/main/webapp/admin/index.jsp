@@ -235,6 +235,24 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 .addtag input{flex:1}
 .addtag select{width:140px}
 .addtag .btn{flex:none;height:46px}
+.tagbox .tagtable{table-layout:fixed}
+.tagbox .tagtable .tag-col-code{width:6%}
+.tagbox .tagtable .tag-col-name{width:17%}
+.tagbox .tagtable .tag-col-kind{width:11%}
+.tagbox .tagtable .tag-col-target{width:11%}
+.tagbox .tagtable .tag-col-keywords{width:21%}
+.tagbox .tagtable .tag-col-sort{width:8%}
+.tagbox .tagtable .tag-col-use{width:9%}
+.tagbox .tagtable .tag-col-action{width:17%}
+.tagbox .tagtable th{white-space:nowrap}
+.tagbox .tagtable input[type=text],.tagbox .tagtable input[type=number],
+.tagbox .tagtable select{width:100%;min-width:0;height:46px;box-sizing:border-box}
+.tagbox .tagtable td.tag-code-cell{white-space:nowrap;text-align:center}
+.tagbox .tagtable td.tag-use-cell{text-align:center}
+.tagbox .tagtable th:nth-child(7),.tagbox .tagtable th:nth-child(8),
+.tagbox .tagtable td.tag-action-cell{text-align:center}
+.tagbox .tagtable td.tag-action-cell{white-space:nowrap}
+.tagbox .tagtable td.tag-action-cell .act2{gap:6px;justify-content:center}
 </style>
 
 <section class="page-head">
@@ -582,7 +600,11 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     <h2>태그 · 단어 사전</h2>
     <p class="sh">사용 중지된 태그는 새 선택에서 빠지며, 기존 요청·경험·게시글 기록은 유지됩니다.</p>
     <div class="tb">
-      <table class="list">
+      <table class="list tagtable">
+        <colgroup>
+          <col class="tag-col-code"><col class="tag-col-name"><col class="tag-col-kind"><col class="tag-col-target">
+          <col class="tag-col-keywords"><col class="tag-col-sort"><col class="tag-col-use"><col class="tag-col-action">
+        </colgroup>
         <thead><tr>
           <th>코드</th><th>태그명</th><th>종류</th><th>대상</th><th>자동 추천 단어</th>
           <th>순서</th><th>사용 여부</th><th>관리</th>
@@ -596,7 +618,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
                String formId = "tagEdit" + i;
         %>
         <tr>
-          <td class="nm3"><%=siteTextHtml(tag.getTagCode())%></td>
+          <td class="nm3 tag-code-cell"><%=siteTextHtml(tag.getTagCode())%></td>
           <td><input form="<%=formId%>" type="text" name="tag_name" maxlength="30" value="<%=siteTextHtml(tag.getTagName())%>"></td>
           <td><select form="<%=formId%>" name="tag_kind">
             <option value="SITUATION" <%= "SITUATION".equals(tag.getTagKind()) ? "selected" : "" %>>상황</option>
@@ -610,8 +632,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
           </select></td>
           <td><input form="<%=formId%>" type="text" name="keywords" maxlength="500" value="<%=siteTextHtml(tag.getKeywords())%>"></td>
           <td><input form="<%=formId%>" type="number" name="sort_no" value="<%=tag.getSortNo()%>"></td>
-          <td><span class="badge <%= "Y".equals(tag.getUseYn()) ? "b-mint" : "b-gray" %>"><%= "Y".equals(tag.getUseYn()) ? "사용" : "미사용" %></span></td>
-          <td><div class="act2">
+          <td class="tag-use-cell"><span class="badge <%= "Y".equals(tag.getUseYn()) ? "b-mint" : "b-gray" %>"><%= "Y".equals(tag.getUseYn()) ? "사용" : "미사용" %></span></td>
+          <td class="tag-action-cell"><div class="act2">
             <form id="<%=formId%>" method="post" action="<%=request.getContextPath()%>/admin/tagProc.jsp">
               <input type="hidden" name="act" value="update">
               <input type="hidden" name="tag_code" value="<%=siteTextHtml(tag.getTagCode())%>">
@@ -728,7 +750,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         <td class="nm3"><%=siteTextHtml(bean.getMemberId())%></td>
         <td><%=siteTextHtml(bean.getName())%><span class="sm"><%=siteTextHtml(bean.getPhone())%></span></td>
         <td><%=typeName%></td><td><%=siteTextHtml(bean.getGu())%></td><td><%=siteTextHtml(bean.getRegDate())%></td>
-        <td>경고 <%=warn%>회</td>
+        <td><%=warn%>회</td>
         <td>
         <% if ("ACTIVE".equals(bean.getStatus())) { %>
           <span class="badge b-mint">정상</span>
