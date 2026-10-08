@@ -30,7 +30,8 @@ if (valid) {
 	AgencyBean agency = agencyMgr.getAgency(agencyNo);
 
 	/* 주소로 직접 호출해도 승인 대기 중인 기관만 처리한다. */
-	if (agency != null && "PENDING".equals(agency.getApproveStatus())) {
+	if (agency != null && "PENDING".equals(agency.getApproveStatus())
+		&& agency.getMemberId() != null && !"".equals(agency.getMemberId())) {
 		String approveStatus = "approve".equals(act) ? "APPROVED" : "REJECTED";
 		AdminMgr adminMgr = new AdminMgr();
 		adminMgr.updateAgencyApprove(agencyNo, approveStatus,
