@@ -65,7 +65,6 @@ Vector<BoardBean>        posts   = new Vector<BoardBean>();
 Vector<MemberOptionBean> myTarget = new Vector<MemberOptionBean>();
 Vector<MemberOptionBean> myTag    = new Vector<MemberOptionBean>();
 Vector<TagBean>          sitTags  = new Vector<TagBean>();
-Vector<TagBean>          itemTags = new Vector<TagBean>();
 int[] act   = new int[5];
 int[] trust = new int[4];
 /* 내 활동의 작은 칸 — post(쓴 글, 처음) / answer(쓴 답변) / comment(쓴 댓글) (10월 6일 추가) */
@@ -87,8 +86,7 @@ if ("profile".equals(tab)) {
 	myTarget = mgr.getOption(myId, "TARGET");
 	myTag    = mgr.getOption(myId, "INTEREST_TAG");
 	TagMgr tMgr = new TagMgr();
-	sitTags  = tMgr.listTag("SITUATION");
-	itemTags = tMgr.listTag("ITEM");
+	sitTags  = tMgr.listTag("SITUATION");   // 관심 태그는 상황 태그만 (설계서 6.6, 10월 7일 수정)
 }
 
 /* 처리 파일이 보내 주는 결과 */
@@ -112,6 +110,7 @@ if (msg != null) {
 	else if ("v4".equals(msg)) { msgText = "상세 주소는 100자까지 적을 수 있습니다."; msgOk = false; }
 	else if ("v5".equals(msg)) { msgText = "주소 다시 찾기로 부산광역시 안의 주소를 골라 주세요."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
+	else if ("p2".equals(msg)) { msgText = "돌봄이 필요한 분을 한 분 이상 골라 주세요."; msgOk = false; }
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
 
@@ -120,6 +119,8 @@ String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 <%@ include file="/inc/top.jsp" %>
 
 <style>
+/* 돌봄 대상을 하나도 안 골랐을 때 고르는 칸을 주황 테두리로 (10월 8일 추가) */
+.choice-grid.bad label > span{border-color:#e0684f;box-shadow:0 0 0 3px rgba(224,104,79,.12)}
 main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-items:flex-start}
 .side{width:260px;flex:none;position:sticky;top:98px}
 .body{flex:1;min-width:0}
@@ -371,14 +372,15 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
       <p class="sh"><%= pageTxt.text("mypage.profile.tag.desc") %></p>
       <label style="font-size:13px;color:var(--sub)">상황 태그</label>
       <div class="choice-grid" style="margin:8px 0 14px">
-<% for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); %>
+<% HashSet<String> sitSet = new HashSet<String>();
+   for (int i = 0; i < sitTags.size(); i++) { TagBean t = sitTags.get(i); sitSet.add(t.getTagCode()); %>
         <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
-<% } %>
-      </div>
-      <label style="font-size:13px;color:var(--sub)">물품 태그</label>
-      <div class="choice-grid" style="margin:8px 0 14px">
-<% for (int i = 0; i < itemTags.size(); i++) { TagBean t = itemTags.get(i); %>
-        <label><input type="checkbox" name="tag" class="itag" value="<%= t.getTagCode() %>" data-name="<%= h(t.getTagName()) %>"<%= gSet.contains(t.getTagCode()) ? " checked" : "" %>><span><%= h(t.getTagName()) %></span></label>
+<% }
+   /* 관리자가 미사용으로 바꾼 태그라도 이미 고른 것은 그대로 보이고 지켜진다. 빼면 다시 고를 수 없다 (10월 7일 추가) */
+   for (int i = 0; i < myTag.size(); i++) { MemberOptionBean o = myTag.get(i);
+     if (sitSet.contains(o.getTagCode())) continue;
+     String oName = o.getTagName() == null ? o.getTagCode() : o.getTagName(); %>
+        <label><input type="checkbox" name="tag" class="itag" value="<%= h(o.getTagCode()) %>" data-name="<%= h(oName) %>" checked><span><%= h(oName) %> (사용 중지)</span></label>
 <% } %>
       </div>
       <label style="font-size:13px;color:var(--sub)"><%= pageTxt.text("mypage.profile.alarm.label") %></label>
@@ -426,6 +428,18 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
       });
     });
     drawAlarm();
+<% if ("USER".equals(session.getAttribute("typeKey"))) { %>
+    /* 보호자는 돌봄이 필요한 분을 한 분 이상 고른다 (회원가입과 같은 규칙, 10월 8일 추가). 서버(profileProc)도 같은 것을 본다 */
+    document.getElementById('pf').addEventListener('submit', function(e){
+      if (document.querySelector('#pf input[name=target]:checked')) return;
+      e.preventDefault();
+      var grid = document.querySelector('#pf input[name=target]').closest('.choice-grid');
+      grid.classList.add('bad');
+      grid.addEventListener('change', function(){ grid.classList.remove('bad'); }, { once: true });
+      grid.scrollIntoView({ block: 'center' });
+      toast('돌봄이 필요한 분을 한 분 이상 골라 주세요.', true);
+    });
+<% } %>
     </script>
 
   <% } else if ("trust".equals(tab)) { %>
@@ -779,8 +793,8 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
     /* 취소는 되돌릴 수 없으므로 한 번 더 묻는다. 사유는 적지 않아도 된다. */
     function askCancel(f){
       if (!confirm('이 요청서를 취소하시겠습니까?\n진행 중인 문의도 함께 닫히고, 되돌릴 수 없습니다.')) return false;
-      var why = prompt('취소 사유를 적어 주세요. (적지 않으셔도 됩니다)', '');
-      f.cancel_reason.value = (why == null) ? '' : why;
+      var why = prompt('취소 사유를 적어 주세요. (적지 않으셔도 됩니다, 200자까지)', '');
+      f.cancel_reason.value = (why == null) ? '' : why.slice(0, 200);
       return true;
     }
     </script>

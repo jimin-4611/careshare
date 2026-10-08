@@ -1122,22 +1122,34 @@ public class BoardMgr {
 
 	    try {
 	        con = pool.getConnection();
-	        sql = "update board set category = ?, title = ?, content = ?, gu = ?, satisfaction = ? where board_no = ? and member_id = ?";
+	        /* 10월 8일 수정 (팀장)
+	           ① gu 는 고치지 않는다. 지역은 "글을 쓴 시점의 작성자 구" 다 (설계서 6.7)
+	           ② 분류를 바꾸면 상태를 맞춘다. 질문(QNA)이면 채택 여부로 OPEN / SOLVED, 다른 분류면 NORMAL.
+	              숨김 · 삭제 · 공지(PINNED) 상태는 그대로 둔다
+	           ③ 대여 후기(REVIEW, rental_no 있음)는 다른 분류로 바꿀 수 없다.
+	              바꾸면 후기 쓰기가 다시 열리는데 실제 저장은 유니크 키에 막혀 그 대여 건 후기를 영영 못 쓴다 */
+	        sql = "update board set category = ?, title = ?, content = ?, satisfaction = ?,"
+	            + "       status = case when status in ('HIDDEN', 'DELETED', 'PINNED') then status"
+	            + "                     when ? = 'QNA' then (case when pick_answer_no is null then 'OPEN' else 'SOLVED' end)"
+	            + "                     else 'NORMAL' end"
+	            + " where board_no = ? and member_id = ?"
+	            + "   and not (category = 'REVIEW' and rental_no is not null and ? != 'REVIEW')";
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, bean.getCategory());
 	        pstmt.setString(2, bean.getTitle());
 	        pstmt.setString(3, bean.getContent());
-	        pstmt.setString(4, bean.getGu());
 	        
 	        // 후기인 경우 만족도 저장, 일반 게시글은 NULL
 	        if (bean.getSatisfaction() >= 1 && bean.getSatisfaction() <= 5) {
-	            pstmt.setInt(5, bean.getSatisfaction());
+	            pstmt.setInt(4, bean.getSatisfaction());
 	        } else {
-	            pstmt.setNull(5, java.sql.Types.INTEGER);
+	            pstmt.setNull(4, java.sql.Types.INTEGER);
 	        }
 	        
+	        pstmt.setString(5, bean.getCategory());
 	        pstmt.setInt(6, bean.getBoardNo());
 	        pstmt.setString(7, bean.getMemberId());
+	        pstmt.setString(8, bean.getCategory());
 	        updateCount = pstmt.executeUpdate();
 
 	    } catch (Exception e) {
@@ -1597,12 +1609,18 @@ public class BoardMgr {
 
 		try {
 			con = pool.getConnection();
-			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, b.rental_no, b.satisfaction, b.status, b.reg_date "
-					+ "from board b "
-					+ "join rental r on b.rental_no = r.rental_no "
-					+ "join product p on r.product_no = p.product_no "
-					+ "where b.category = 'REVIEW' and p.agency_no = ? and b.status not in ('HIDDEN', 'DELETED') "
-					+ "order by b.reg_date desc, b.board_no desc limit ?, ?";
+			sql = "select b.board_no, b.member_id, b.category, b.title, b.content, "
+			        + "b.rental_no, b.satisfaction, b.status, b.reg_date, "
+			        + "(select group_concat(t.tag_name order by t.sort_no separator ',') "
+			        + " from board_tag bt join tag t on bt.tag_code = t.tag_code "
+			        + " where bt.board_no = b.board_no) as tag_names "
+			        + "from board b "
+			        + "join rental r on b.rental_no = r.rental_no "
+			        + "join product p on r.product_no = p.product_no "
+			        + "where b.category = 'REVIEW' "
+			        + "and p.agency_no = ? "
+			        + "and b.status not in ('HIDDEN', 'DELETED') "
+			        + "order by b.reg_date desc, b.board_no desc limit ?, ?";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			pstmt.setInt(2, start);
@@ -1621,6 +1639,7 @@ public class BoardMgr {
 				bean.setSatisfaction(rs.getInt("satisfaction"));
 				bean.setStatus(rs.getString("status"));
 				bean.setRegDate(rs.getString("reg_date"));
+				bean.setTagNames(rs.getString("tag_names"));
 
 				vlist.addElement(bean);
 			}

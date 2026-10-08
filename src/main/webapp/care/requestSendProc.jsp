@@ -38,7 +38,7 @@ if (requestNo == 0) {
 
 int offerPay = -1;
 try { offerPay = Integer.parseInt(request.getParameter("offer_pay").trim()); } catch (Exception e) {}
-if (offerPay < 0 || offerPay > 1000000) {
+if (offerPay < 0 || offerPay > 1000000 || offerPay % 10 != 0) {         // 요청서·공고와 같이 10원 단위
 	response.sendRedirect(back + "pay");
 	return;
 }

@@ -247,38 +247,43 @@ public class ProductMgr {
 	    return productNo;
 	}
 
-	/**
+	/** (수정)
 	 * 등록된 제품 정보를 수정
 	 * product_no와 agency_no가 모두 일치하는 제품을 수정
+	 * 수정 성공 여부 반환
 	 */
-	public void updateProduct(ProductBean bean) {
-		Connection con = null;
-		PreparedStatement pstmt = null;
-		String sql = null;
+	public boolean updateProduct(ProductBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    String sql = null;
+	    boolean result = false;
 
-		try {
-			con = pool.getConnection();
-			sql = "update product set category = ?, target_type = ?, item_name = ?, maker = ?, model_name = ?, spec = ?, rent_fee = ?, max_days = ?, "
-					+ "benefit_yn = ? where product_no = ? and agency_no = ?";
-			pstmt = con.prepareStatement(sql);
-			pstmt.setString(1, bean.getCategory());
-			pstmt.setString(2, bean.getTargetType());
-			pstmt.setString(3, bean.getItemName());
-			pstmt.setString(4, bean.getMaker());
-			pstmt.setString(5, bean.getModelName());
-			pstmt.setString(6, bean.getSpec());
-			pstmt.setInt(7, bean.getRentFee());
-			pstmt.setInt(8, bean.getMaxDays());
-			pstmt.setString(9, bean.getBenefitYn());
-			pstmt.setInt(10, bean.getProductNo());
-			pstmt.setInt(11, bean.getAgencyNo());
-			pstmt.executeUpdate();
+	    try {
+	        con = pool.getConnection();
+	        sql = "update product set category = ?, target_type = ?, item_name = ?, maker = ?, model_name = ?, spec = ?, "
+	            + "rent_fee = ?, max_days = ?, benefit_yn = ? "
+	            + "where product_no = ? and agency_no = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, bean.getCategory());
+	        pstmt.setString(2, bean.getTargetType());
+	        pstmt.setString(3, bean.getItemName());
+	        pstmt.setString(4, bean.getMaker());
+	        pstmt.setString(5, bean.getModelName());
+	        pstmt.setString(6, bean.getSpec());
+	        pstmt.setInt(7, bean.getRentFee());
+	        pstmt.setInt(8, bean.getMaxDays());
+	        pstmt.setString(9, bean.getBenefitYn());
+	        pstmt.setInt(10, bean.getProductNo());
+	        pstmt.setInt(11, bean.getAgencyNo());
+	        result = pstmt.executeUpdate() > 0;
 
-		} catch (Exception e) {
-			e.printStackTrace();
-		} finally {
-			pool.freeConnection(con, pstmt);
-		}
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt);
+	    }
+
+	    return result;
 	}
 
 	/**
@@ -616,5 +621,64 @@ public class ProductMgr {
 	    } finally {
 	        pool.freeConnection(con, pstmt);
 	    }
+	}
+	
+	/** (추가)
+	 * 제품 대표 사진 정보를 트랜잭션으로 교체
+	 * 실패하면 기존 사진 DB 정보를 복구
+	 */
+	public boolean replaceProductFile(UploadFileBean bean) {
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    boolean success = false;
+
+	    try {
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+
+	        String deleteSql = "delete from upload_file where use_kind = 'PRODUCT' and target_no = ?";
+
+	        pstmt = con.prepareStatement(deleteSql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.executeUpdate();
+	        pstmt.close();
+	        pstmt = null;
+
+	        String insertSql = "insert into upload_file (use_kind, target_no, origin_name, saved_name, file_size) values ('PRODUCT', ?, ?, ?, ?)";
+
+	        pstmt = con.prepareStatement(insertSql);
+	        pstmt.setInt(1, bean.getTargetNo());
+	        pstmt.setString(2, bean.getOriginName());
+	        pstmt.setString(3, bean.getSavedName());
+	        pstmt.setInt(4, bean.getFileSize());
+
+	        if (pstmt.executeUpdate() != 1) {
+	            throw new java.sql.SQLException("사진 정보 등록 실패");
+	        }
+
+	        con.commit();
+	        success = true;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        if (con != null) {
+	            try {
+	                con.rollback();
+	            } catch (Exception rollbackError) {
+	                rollbackError.printStackTrace();
+	            }
+	        }
+	    } finally {
+	        if (con != null) {
+	            try {
+	                con.setAutoCommit(true);
+	            } catch (Exception e) {
+	                e.printStackTrace();
+	            }
+	        }
+	        pool.freeConnection(con, pstmt);
+	    }
+	    return success;
 	}
 }

@@ -30,7 +30,9 @@ import jakarta.servlet.http.HttpSession;
  * ── 화면이 세션에 무엇을 적어도(예 keepPost) 이 요청 안에서만 보이고 관리자 세션에는 남지 않는다.
  * ── 이 동안에는 PageText 가 문구를 점선 칸으로 감싸고, siteTextEdit.jspf 가 고치는 창을 붙인다.
  */
-@WebFilter("*.jsp")
+/* /share/agencyJoin 은 기관 가입 신청 화면을 여는 서블릿이다. 서블릿이 회원을 확인한 뒤 agencyJoin.jsp 로 넘기므로
+   그 주소도 감싸야 "가입 신청 전 기관" 화면으로 띄울 수 있다 (10월 8일 추가) */
+@WebFilter(urlPatterns = {"*.jsp", "/share/agencyJoin"})
 public class SiteTextPreviewFilter implements Filter {
 
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
@@ -38,7 +40,9 @@ public class SiteTextPreviewFilter implements Filter {
 
 		HttpServletRequest req = (HttpServletRequest) request;
 
-		if (!"GET".equals(req.getMethod()) || req.getRequestURI().endsWith("Proc.jsp")) {
+		/* 처리 파일인지는 getServletPath 로 본다. getRequestURI 는 "boardProc.jsp;x" 처럼
+		   주소 뒤에 붙인 값이 그대로 남아 Proc.jsp 로 끝나지 않게 만들 수 있다 (10월 8일 수정) */
+		if (!"GET".equals(req.getMethod()) || req.getServletPath().endsWith("Proc.jsp")) {
 			chain.doFilter(request, response);
 			return;
 		}

@@ -24,6 +24,7 @@
      msgs        새 메시지 (last_no 보다 큰 번호)
      unread_mine 내가 보낸 메시지 중 상대가 아직 안 읽은 번호 — 말풍선 옆 "1" 을 남기고 지우는 데 쓴다
      state       연결 상태 · 요청서 상태 · 제안 버전. 달라지면 화면이 새로 고쳐서 버튼을 바꾼다
+     typing      상대가 지금 글을 치고 있는지 (chatTyping.jsp 가 4초 안에 기록을 남겼는지)
      ended       종료된 대화인지
    내용은 여기서 JSON 으로만 이스케이프한다. 화면은 textContent 로 넣어서 HTML 로 해석되지 않게 한다. */
 String myId = (String) session.getAttribute("idKey");
@@ -56,7 +57,10 @@ for (int i = 0; i < list.size(); i++) {
 	    .append(",\"sender_id\":\"").append(jq(m.getSenderId())).append("\"")
 	    .append(",\"content\":\"").append(jq(m.getContent())).append("\"")
 	    .append(",\"date\":\"").append(jq(date)).append("\"")
-	    .append(",\"time\":\"").append(jq(time)).append("\"}");
+	    .append(",\"time\":\"").append(jq(time)).append("\"")
+	    .append(",\"file_no\":").append(m.getFileNo())
+	    .append(",\"file_name\":\"").append(jq(m.getFileName())).append("\"")
+	    .append(",\"file_size\":").append(m.getFileSize()).append("}");
 }
 json.append("],\"unread_mine\":[");
 Vector<Integer> um = mgr.listUnreadMine(linkNo, myId);
@@ -64,6 +68,7 @@ for (int i = 0; i < um.size(); i++) { if (i > 0) json.append(","); json.append(u
 
 CareLinkBean link = mgr.getLink(linkNo, myId);
 String state = (link == null) ? "" : link.getStatus() + "|" + link.getRequestStatus() + "|" + MatchMgr.offerVersion(link);
-json.append("],\"state\":\"").append(jq(state)).append("\",\"ended\":").append(mgr.isRoomEnded(linkNo)).append("}");
+json.append("],\"state\":\"").append(jq(state)).append("\",\"ended\":").append(mgr.isRoomEnded(linkNo))
+    .append(",\"typing\":").append(ChatMgr.isPartnerTyping(linkNo, myId)).append("}");
 out.print(json.toString());
 %>

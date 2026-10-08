@@ -4,6 +4,19 @@
 <%@ page import="careshare.common.*" %>
 <%@ page import="java.time.LocalDate" %>
 <%@ page import="java.time.temporal.ChronoUnit" %>
+
+<%-- HTML 특수문자를 이스케이프하여 화면에서 태그로 해석되지 않도록 처리 --%>
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+}
+%>
+
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
 /* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 */
@@ -64,8 +77,16 @@ private String getRentGradeBadgeClass(String rentGrade) {
 request.setAttribute("menu",  "agency");
 request.setAttribute("title", "신청·반납 처리");
 if (!"AGENCY".equals(session.getAttribute("typeKey"))) { response.sendRedirect(request.getContextPath()+"/index.jsp"); return; }
+
 String st = request.getParameter("st");
-if (st == null) st = "REQUESTED";
+if (!"REQUESTED".equals(st)
+        && !"APPROVED".equals(st)
+        && !"RENTED".equals(st)
+        && !"RETURNED".equals(st)
+        && !"OVERDUE".equals(st)
+        && !"DONE".equals(st)) {
+    st = "REQUESTED";
+}
 
 String keyword = request.getParameter("keyword");
 
@@ -362,6 +383,15 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	        cleanDateField.style.display = "none";
 	    }
 	}
+	
+	/* 버튼의 data 속성에서 배송 정보를 읽어 팝업에 표시 */
+	function openDeliveryFromButton(button) {
+	    openDelivery(
+	        button.dataset.name,
+	        button.dataset.phone,
+	        button.dataset.addr
+	    );
+	}
 
 	/* 배송 정보 팝업 JS */
 	function openDelivery(name, phone, addr) {
@@ -384,6 +414,15 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 
 	function closeExtendReject() {
 		document.getElementById("extendRejectModal").style.display = "none";
+	}
+
+	/* 버튼의 data 속성에서 신청 정보를 읽어 팝업에 표시 */
+	function openApplicantFromButton(button) {
+	    openApplicant(
+	        button.dataset.age,
+	        button.dataset.weight,
+	        button.dataset.memo
+	    );
 	}
 	
 	/* 신청 정보 상세보기 팝업 JS */
@@ -418,6 +457,27 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	        cleanDate.value = "";
 	        cleanDateField.style.display = "none";
 	    }
+	}
+	
+	/* 승인 취소 모달 열기 */
+	function openCancelModal(rentalNo) {
+	    const modal = document.getElementById("cancelModal");
+	    const rentalInput = document.getElementById("cancelRentalNo");
+
+	    if (!modal || !rentalInput) return;
+
+	    rentalInput.value = rentalNo;
+	    modal.hidden = false;
+	}
+
+	/* 승인 취소 모달 닫기 */
+	function closeCancelModal() {
+	    const modal = document.getElementById("cancelModal");
+
+	    if (!modal) return;
+
+	    modal.hidden = true;
+	    document.getElementById("cancelRentalNo").value = "";
 	}
 </script>
 
@@ -682,6 +742,55 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     justify-content:flex-end;
     margin-top:20px;
 }
+
+/* 승인 취소 모달 */
+.cancel-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+.cancel-modal-overlay[hidden] {
+    display: none;
+}
+
+.cancel-modal-box {
+    width: 100%;
+    max-width: 420px;
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
+}
+
+.cancel-modal-box h3 {
+    margin: 0 0 16px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.cancel-modal-box p {
+    margin: 0 0 12px;
+    line-height: 1.6;
+}
+
+.cancel-modal-desc {
+    color: #666;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.cancel-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 24px;
+}
 </style>
 
 <section class="page-head">
@@ -703,6 +812,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       <a class="<%= "DONE".equals(st)?"on":"" %>"    href="?st=DONE">완료 <b>(<%=doneCount%>)</b></a>
     </div>
     <form class="srch" method="get">
+
       <%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 속성 이스케이프 --%>
       <input type="hidden" name="st" value="<%=rentalManageTextHtml(st)%>">
       <input type="text" name="keyword" value="<%=rentalManageTextHtml(keyword)%>" placeholder="신청자 이름 또는 물품">
@@ -744,15 +854,19 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
 	                  <%} %>
       	       			<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
-	      			
-	       			<%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 --%>
-	       			<button type="button" class="btn btn-ghost btn-sm"
-	       				data-applicant-age="<%=rentalManageAttr(rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-")%>"
-	       				data-applicant-weight="<%=rentalManageAttr(rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-")%>"
-	       				data-applicant-memo="<%=rentalManageAttr(rbean.getRequestMemo() != null && !rbean.getRequestMemo().trim().isEmpty() ? rbean.getRequestMemo() : "-")%>"
-	       				onclick="openApplicant(this.dataset.applicantAge, this.dataset.applicantWeight, this.dataset.applicantMemo)">
-        				상세보기
-    				</button>
+
+	      			<%-- 신청 정보를 HTML 속성에 안전하게 저장하여 팝업에 전달 --%>
+					<button type="button" class="btn btn-ghost btn-sm"
+					        data-age="<%=rbean.getUserAge() > 0 ? rbean.getUserAge() + "세" : "-"%>"
+					        data-weight="<%=rbean.getUserWeight() > 0 ? rbean.getUserWeight() + "kg" : "-"%>"
+					        data-memo="<%=escapeHtml(
+					            rbean.getRequestMemo() != null
+					            && !rbean.getRequestMemo().trim().isEmpty()
+					                ? rbean.getRequestMemo() : "-"
+					        )%>"
+        					onclick="openApplicantFromButton(this)">
+    					상세보기
+					</button>
 	      		</td>
 	      		<td>
 	       			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
@@ -771,8 +885,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	      							if(!"AVAILABLE".equals(ibean.getStatus())) continue;
 	      					%>
 	      					<option value="<%=ibean.getItemNo()%>">
-	       						<%=rentalManageTextHtml(ibean.getMgmtNo())%>
-	       						(<%=rentalManageTextHtml(ibean.getGrade())%>)
+	      						<%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)
 	      					</option>
 	      					<%}%>
 	      				</select>
@@ -803,15 +916,15 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  	<tr>
 		  		<td><%=rbean.getRentalNo()%></td>
 		  		<td>
-		  			<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-" %></span>
-		  			<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-" %></span>
+		  			<span class="nm3"><%=escapeHtml(pbean != null ? pbean.getItemName() : "-" )%></span>
+		  			<span class="sm"><%=escapeHtml(pbean != null ? pbean.getCategory() : "-" )%></span>
 		  		</td>
 		  		<td>
-		  			<%=rentalManageTextHtml(rbean.getUserName())%>
+		  			<%=escapeHtml(rbean.getUserName())%>
 	                  <%if ("REQUESTED".equals(rbean.getExtStatus()) && rentGradeLabel != null) { %>
 	                    <span class="badge <%=getRentGradeBadgeClass(rentGrade)%>"><%=rentGradeLabel%></span>
 	                  <%} %>
-		  			<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
+		  			<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 		  		</td>
 		  		<td>
 		  			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
@@ -820,29 +933,38 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  		<td>
 		  			<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  			<button type="button" class="btn btn-ghost btn-sm"
-		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
-		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
-		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
-		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
-		  						정보
-		  					</button>
+		  					<button type="button" class="btn btn-ghost btn-sm"
+							    data-name="<%=escapeHtml(rbean.getRecvName())%>"
+							    data-phone="<%=escapeHtml(rbean.getRecvPhone())%>"
+							    data-addr="<%=escapeHtml(rbean.getRecvAddr())%>"
+							    onclick="openDeliveryFromButton(this)">
+						    	정보
+							</button>
 		  			<%}else{ %>
 		  					방문
 		  			<%} %>
 				</td>
 		  		<td><span class="badge b-mint">수령 대기</span></td>
 		  		<td>
-		  			<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
-		  				<input type="hidden" name="act" value="receive">
-		  				<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
-		  				<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
-		  				<button type="submit" class="btn btn-primary btn-sm">수령 처리</button>
-		  			</form>
-		  			<%if(ibean != null){ %>
-		  				<span class="sm"><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
-		  			<%}%>
-		  		</td>
+    				<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+				        <!-- 수령 처리 -->
+				        <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" style="margin:0;">
+				            <input type="hidden" name="act" value="receive">
+				            <input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
+				            <input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
+				            <button type="submit" class="btn btn-primary btn-sm">수령 처리</button>
+				        </form>
+
+				        <!-- 승인 취소 -->
+				        <button type="button" class="btn btn-ghost btn-sm" onclick="openCancelModal(<%=rbean.getRentalNo()%>)">
+				            승인 취소
+				        </button>
+    				</div>
+
+				    <%if(ibean != null){%>
+				        <span class="sm"><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
+				    <%}%>
+				</td>
 		  	</tr>
 	  <%
 	  		}
@@ -864,12 +986,12 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
       			<td>
-       				<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%></span>
-       				<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%></span>
+      				<span class="nm3"><%=escapeHtml(pbean != null ? pbean.getItemName() : "-" )%></span>
+      				<span class="sm"><%=escapeHtml(pbean != null ? pbean.getCategory() : "-" )%></span>
       			</td>
       			<td>
-       				<%=rentalManageTextHtml(rbean.getUserName())%>
-       				<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
+      				<%=escapeHtml(rbean.getUserName())%>
+      				<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
       			</td>
       			<td>
        				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
@@ -878,13 +1000,14 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       			<td>
       				<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  			<button type="button" class="btn btn-ghost btn-sm"
-		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
-		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
-		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
-		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
-		  						정보
-		  					</button>
+		  					<%-- 배송 정보를 HTML 속성에 안전하게 저장하여 팝업에 전달 --%>
+							<button type="button" class="btn btn-ghost btn-sm"
+							        data-name="<%=escapeHtml(rbean.getRecvName())%>"
+							        data-phone="<%=escapeHtml(rbean.getRecvPhone())%>"
+							        data-addr="<%=escapeHtml(rbean.getRecvAddr())%>"
+							        onclick="openDeliveryFromButton(this)">
+							    정보
+							</button>
 		  			<%}else{ %>
 		  					방문
 		  			<%} %>
@@ -927,7 +1050,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<%} %>
       				<%if(ibean != null){ %>
       					<div class="return-actions">
-	       				<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
+      						<span><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
       						<form class="act2" method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
 	      						<input type="hidden" name="act" value="return">
 	      						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
@@ -957,10 +1080,10 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       		<tr>
       			<td><%=rbean.getRentalNo()%></td>
       			<td>
-       				<span class="nm3"><%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-" %></span>
-       				<span class="sm"><%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-" %></span>
+      				<span class="nm3"><%=escapeHtml(pbean != null ? pbean.getItemName() : "-" )%></span>
+      				<span class="sm"><%=escapeHtml(pbean != null ? pbean.getCategory() : "-" ) %></span>
       			</td>
-       			<td><%=rentalManageTextHtml(rbean.getUserName())%></td>
+      			<td><%=escapeHtml(rbean.getUserName())%></td>
       			<td>
        				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
@@ -968,20 +1091,21 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       			<td>
       				<%if("DELIVERY".equals(rbean.getGetType())){ %>
 		  					배송
-		  			<button type="button" class="btn btn-ghost btn-sm"
-		  				data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
-		  				data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
-		  				data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
-		  				onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
-		  						정보
-		  					</button>
+		  					<%-- 배송 정보를 HTML 속성에 안전하게 저장하여 팝업에 전달 --%>
+							<button type="button" class="btn btn-ghost btn-sm"
+							        data-name="<%=escapeHtml(rbean.getRecvName())%>"
+							        data-phone="<%=escapeHtml(rbean.getRecvPhone())%>"
+							        data-addr="<%=escapeHtml(rbean.getRecvAddr())%>"
+							        onclick="openDeliveryFromButton(this)">
+							    정보
+							</button>
 		  			<%}else{ %>
 		  					방문
 		  			<%} %>
       			</td>
       			<td><span class="badge b-yellow">점검 대기</span></td>
       			<td>
-	         				<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
+      				<span><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
       				<button type="button" class="btn btn-primary btn-sm" onclick="openCheck(<%=rbean.getRentalNo()%>, <%=rbean.getItemNo()%>)">점검 처리</button>
       			</td>
       		</tr>
@@ -1004,15 +1128,15 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<td><%=rbean.getRentalNo()%></td>
       				<td>
 	        			<span class="nm3">
- 	        				<%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%>
+	        				<%=escapeHtml(pbean != null ? pbean.getItemName() : "-" )%>
 	        			</span>
 	        			<span class="sm">
- 	                		<%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%>
+	                		<%=escapeHtml(pbean != null ? pbean.getCategory() : "-" )%>
 	            		</span>
 	            	</td>
 	            	<td>
- 	            		<%=rentalManageTextHtml(rbean.getUserName())%>
- 	            		<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
+	            		<%=escapeHtml(rbean.getUserName())%>
+	            		<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 	            	</td>
 	            	<td>
  	            		<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
@@ -1021,13 +1145,14 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	            	<td>
             			<% if ("DELIVERY".equals(rbean.getGetType())) { %>
                 				배송	
-                				<button type="button" class="btn btn-ghost btn-sm"
-                					data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
-                					data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
-                					data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
-                					onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
-                    			정보
-                				</button>
+                				<%-- 배송 정보를 HTML 속성에 안전하게 저장하여 팝업에 전달 --%>
+								<button type="button" class="btn btn-ghost btn-sm"
+								        data-name="<%=escapeHtml(rbean.getRecvName())%>"
+								        data-phone="<%=escapeHtml(rbean.getRecvPhone())%>"
+								        data-addr="<%=escapeHtml(rbean.getRecvAddr())%>"
+								        onclick="openDeliveryFromButton(this)">
+								    정보
+								</button>
 			            <% } else { %>
 			                방문
 			            <% } %>
@@ -1041,7 +1166,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
         						<input type="hidden" name="act" value="return">
         						<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
         						<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">	
-         							<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
+        						<span><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>	
         						<button type="submit" class="btn btn-primary btn-sm">반납 처리</button>			
         					</form>
         				<%} %>
@@ -1073,12 +1198,12 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 				<tr>
 					<td><%=rbean.getRentalNo()%></td>
 					<td>
- 						<span class="nm3"> <%=pbean != null ? rentalManageTextHtml(pbean.getItemName()) : "-"%></span>
- 						<span class="sm"> <%=pbean != null ? rentalManageTextHtml(pbean.getCategory()) : "-"%></span>
+						<span class="nm3"> <%=escapeHtml(pbean != null ? pbean.getItemName() : "-" )%></span> 
+						<span class="sm"> <%=escapeHtml(pbean != null ? pbean.getCategory() : "-" )%></span>
 					</td>
 					<td>
- 						<%=rentalManageTextHtml(rbean.getUserName())%>
- 						<span class="sm"><%=rentalManageTextHtml(rbean.getUserPhone())%></span>
+						<%=escapeHtml(rbean.getUserName())%> 
+						<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 					</td>
 					<td>
  						<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
@@ -1087,12 +1212,13 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 					<td>
 						<%if ("DELIVERY".equals(rbean.getGetType())) {%> 
 								배송
+								<%-- 배송 정보를 HTML 속성에 안전하게 저장하여 팝업에 전달 --%>
 								<button type="button" class="btn btn-ghost btn-sm"
-									data-delivery-name="<%=rentalManageAttr(rbean.getRecvName())%>"
-									data-delivery-phone="<%=rentalManageAttr(rbean.getRecvPhone())%>"
-									data-delivery-addr="<%=rentalManageAttr(rbean.getRecvAddr())%>"
-									onclick="openDelivery(this.dataset.deliveryName, this.dataset.deliveryPhone, this.dataset.deliveryAddr)">
-								정보
+								        data-name="<%=escapeHtml(rbean.getRecvName())%>"
+								        data-phone="<%=escapeHtml(rbean.getRecvPhone())%>"
+								        data-addr="<%=escapeHtml(rbean.getRecvAddr())%>"
+								        onclick="openDeliveryFromButton(this)">
+								    정보
 								</button>
 						 <%} else {%> 
 						 		방문 
@@ -1103,11 +1229,11 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 					</td>
 					<td>
 						<%if (ibean != null) {%> 
-							<span><%=rentalManageTextHtml(ibean.getMgmtNo())%>(<%=rentalManageTextHtml(ibean.getGrade())%>)</span>
+							<span><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
 						<%}%>
  						<span class="sm">점검 결과: <%=rentalManageTextHtml(checkText)%></span>
 						<%if (rbean.getCheckMemo() != null && !rbean.getCheckMemo().trim().isEmpty()) {%> 
- 							<span class="sm"> <%=rentalManageTextHtml(rbean.getCheckMemo())%></span>
+							<span class="sm"> <%=escapeHtml(rbean.getCheckMemo())%></span> 
 						<%}%>
 					</td>
 				</tr>
@@ -1276,7 +1402,9 @@ if (totalPage > 0) {
 		<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
 			<input type="hidden" name="act" value="extendReject">
 			<input type="hidden" name="rental_no" id="extendRejectRentalNo">
-			<textarea name="reason" class="reject-reason" placeholder="연장 거절 사유를 입력해주세요." required></textarea>
+			<!-- 최대 200자까지만 입력 가능 -->
+			<textarea name="reason" class="reject-reason"  maxlength="200"
+				placeholder="연장 거절 사유를 입력해주세요." required></textarea>
 			<div class="reject-buttons">
 				<button type="button" class="btn btn-ghost" onclick="closeExtendReject()">취소</button>
 				<button type="submit" class="btn btn-primary">거절</button>
@@ -1309,6 +1437,38 @@ if (totalPage > 0) {
         <div class="applicant-actions">
             <button type="button" class="btn btn-primary" onclick="closeApplicant()">확인</button>
         </div>
+    </div>
+</div>
+
+<!-- 대여 승인 취소 확인 팝업 -->
+<div id="cancelModal" class="cancel-modal-overlay" hidden>
+    <div class="cancel-modal-box"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="cancelModalTitle">
+
+        <h3 id="cancelModalTitle"><%=pageTxt.text("share.rentalmanage.cancel.title")%></h3>
+
+        <p><%=pageTxt.text("share.rentalmanage.cancel.confirm")%></p>
+
+        <p class="cancel-modal-desc">
+            <%=pageTxt.text("share.rentalmanage.cancel.desc")%>
+        </p>
+
+        <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+            <input type="hidden" name="act" value="cancelApproved">
+            <input type="hidden" name="rental_no" id="cancelRentalNo">
+            <div class="cancel-modal-actions">
+                <button type="button"
+                        class="btn btn-ghost"
+                        onclick="closeCancelModal()">
+                    닫기
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    승인 취소
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 </main>

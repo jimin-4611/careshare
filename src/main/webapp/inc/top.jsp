@@ -96,7 +96,7 @@
         <span class="count"><%= unread %></span>
 <% } %>
       </a>
-      <a class="login" href="<%=request.getContextPath()%>/mypage/index.jsp"><%= nameKey %> 님</a>
+      <a class="login" href="<%=request.getContextPath()%>/mypage/index.jsp"><%= nameKey == null ? "" : nameKey.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;") %> 님</a>
       <a href="<%=request.getContextPath()%>/member/logout.jsp">로그아웃</a>
 <% } %>
     </div>

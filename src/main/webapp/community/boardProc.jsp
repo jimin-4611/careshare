@@ -12,6 +12,14 @@
 <%@ page import="careshare.common.UploadPath" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
+<%!
+	/* 게시글 사진으로 받는 형식 (10월 8일 추가, 팀장) */
+	static boolean isImageName(String name) {
+		if (name == null) return false;
+		String n = name.toLowerCase();
+		return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".gif") || n.endsWith(".webp");
+	}
+%>
 
 <%
 	String idKey = (String)session.getAttribute("idKey");
@@ -38,13 +46,51 @@
 	    boardFolder.mkdirs();
 	}
 	
-	MultipartRequest multi = new MultipartRequest(
-		request,
-		boardDir,
-		UploadPath.MAX_SIZE * 3,
-		"UTF-8",
-		new DefaultFileRenamePolicy()
-	);
+	/* 한 번에 보내는 크기가 15MB(5MB × 3장)를 넘으면 cos 가 예외를 던진다.
+	   잡지 않으면 500 오류 화면이 나오고 쓴 글이 사라지므로 안내하고 되돌린다 (10월 8일 추가, 팀장) */
+	MultipartRequest multi = null;
+	try {
+		multi = new MultipartRequest(
+			request,
+			boardDir,
+			UploadPath.MAX_SIZE * 3,
+			"UTF-8",
+			new DefaultFileRenamePolicy()
+		);
+	} catch (java.io.IOException e) {
+%>
+<script>
+    alert("사진은 한 장에 5MB까지, 합쳐서 15MB까지 올릴 수 있습니다.");
+    history.back();
+</script>
+<%
+		return;
+	}
+
+	/* 이번에 올라온 파일 (필드 이름 → 저장된 파일 이름). 글에 붙이지 않은 파일은 맨 끝에서 지운다 */
+	java.util.HashMap<String, String> uploaded = new java.util.HashMap<String, String>();
+	java.util.Enumeration<?> upNames = multi.getFileNames();
+	while (upNames.hasMoreElements()) {
+		String fn = (String) upNames.nextElement();
+		if (multi.getFilesystemName(fn) != null) uploaded.put(fn, multi.getFilesystemName(fn));
+	}
+	java.util.HashSet<String> keptFiles = new java.util.HashSet<String>();   // 글에 붙인 파일
+
+	try {
+
+	/* 사진은 그림 파일만, 한 장에 5MB 까지 (화면 안내와 같은 기준, 10월 8일 추가) */
+	for (String fn : uploaded.keySet()) {
+		File f = new File(boardDir, uploaded.get(fn));
+		if (!fn.matches("upfile[123]") || !isImageName(multi.getOriginalFileName(fn)) || f.length() > UploadPath.MAX_SIZE) {
+%>
+<script>
+    alert("사진은 jpg · png · gif · webp 형식으로, 한 장에 5MB까지 올릴 수 있습니다.");
+    history.back();
+</script>
+<%
+			return;
+		}
+	}
 	
 	String act = multi.getParameter("act");
 	String boardNo = multi.getParameter("board_no");
@@ -224,13 +270,24 @@
 	            return;
 	        }
 
+	        /* 대여 후기는 다른 분류로 바꿀 수 없다 (10월 8일 추가, BoardMgr.updateBoard 도 같은 것을 본다) */
+	        if ("REVIEW".equals(oldBean.getCategory()) && !isReview) {
+	%>
+	<script>
+	    alert("이용 후기는 다른 분류로 바꿀 수 없습니다.");
+	    history.back();
+	</script>
+	<%
+	            return;
+	        }
+
 	        BoardBean updateBean = new BoardBean();
 	        updateBean.setBoardNo(no);
 	        updateBean.setMemberId(idKey);
 	        updateBean.setCategory(category);
 	        updateBean.setTitle(title.trim());
 	        updateBean.setContent(content.trim());
-	        updateBean.setGu(guKey);
+	        /* 지역(gu)은 고치지 않는다 — 글을 쓴 시점의 구를 그대로 둔다 (10월 8일) */
 	        
 	     	// 후기 수정인 경우 대여번호와 만족도 저장
 	        if (isReview) {
@@ -325,6 +382,7 @@
 	            fileBean.setFileSize((int) savedFile.length());
 
 	            mgr.insertBoardFile(fileBean);
+	            keptFiles.add(saveName);
 
 	            currentFileCount++;
 	        }
@@ -417,10 +475,20 @@
 	        fileBean.setFileSize((int) savedFile.length());
 
 	        mgr.insertBoardFile(fileBean);
+	        keptFiles.add(saveName);
 	    }
 	}
 	
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+
+	} finally {
+		/* 글에 붙이지 않은 파일(검사에 걸렸거나, 남의 글이었거나, 저장에 실패한 경우)은 지운다 (10월 8일 추가) */
+		for (String fn : uploaded.keySet()) {
+			String saved = uploaded.get(fn);
+			File f = new File(boardDir, saved);
+			if (!keptFiles.contains(saved) && f.exists() && f.isFile()) f.delete();
+		}
+	}
 
 
 %>

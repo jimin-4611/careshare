@@ -41,10 +41,14 @@ if ("accept".equals(act) || "reject".equals(act)) {
 	boolean accept = "accept".equals(act);
 	String ver = request.getParameter("ver");
 	boolean changed = false;
+	boolean cgvOk = true;     // 돌보미가 지금 확정될 수 있는 상태인지 (쉬는 중·정지·탈퇴·제한 등급이면 수락할 수 없다)
 	if (accept) {
 		CareLinkBean cur = mgr.getLink(linkNo);
 		changed = ver != null && cur != null && "OFFERED".equals(cur.getStatus()) && !ver.equals(MatchMgr.offerVersion(cur));
-		if (!changed) mgr.acceptOffer(linkNo, idKey, ver);
+		if (!changed) {
+			cgvOk = mgr.isCaregiverConfirmable(linkNo);
+			if (cgvOk) mgr.acceptOffer(linkNo, idKey, ver);
+		}
 	} else {
 		mgr.rejectOffer(linkNo, idKey);
 	}
@@ -54,10 +58,20 @@ if ("accept".equals(act) || "reject".equals(act)) {
 	boolean done = after != null && want.equals(after.getStatus());
 	if (accept) {
 		response.sendRedirect(ctx + (done ? "/care/matchDetail.jsp?link_no=" + linkNo + "&msg=accepted"
-		                                  : "/care/chat.jsp?link_no=" + linkNo + (changed ? "&err=changed" : "&err=accept")));
+		                                  : "/care/chat.jsp?link_no=" + linkNo + (changed ? "&err=changed" : !cgvOk ? "&err=cgv" : "&err=accept")));
 	} else {
 		response.sendRedirect(ctx + "/care/chat.jsp?link_no=" + linkNo + (done ? "&msg=rejected" : "&err=reject"));
 	}
+
+} else if ("end".equals(act)) {
+	// 1-2) 수락 전의 대화·제안 끝내기 — 문의 종료 · 제안(돌봄 요청) 철회. 두 사람 누구나 할 수 있고 신뢰 등급에는 영향이 없다.
+	//      수락된 뒤의 거절은 아래의 "확정 뒤 취소" 이고, 먼저 취소하는 쪽이 패널티를 받는다.
+	if (linkNo == 0 || !mgr.isMember(linkNo, idKey)) {
+		response.sendRedirect(ctx + "/care/home.jsp");
+		return;
+	}
+	boolean ended = mgr.endLink(linkNo, idKey);
+	response.sendRedirect(ctx + "/care/chat.jsp?link_no=" + linkNo + (ended ? "&msg=ended" : "&err=end"));
 
 } else if ("cancel".equals(act) || "done".equals(act)) {
 	// 2) 확정 뒤 취소(MAT-11) · 돌봄 완료(MAT-12) — 요청서 번호로 일한다

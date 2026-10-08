@@ -1,7 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
-<%@ page import="careshare.care.CareLinkBean" %>
 <%@ page import="careshare.care.ChatMgr" %>
-<%@ page import="careshare.care.MatchMgr" %>
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 7 처리 · 대화 메시지 전송      담당 : 케어 ②
@@ -32,25 +30,19 @@ String back = ctx + "/care/chat.jsp?link_no=" + linkNo;
 
 ChatMgr mgr = new ChatMgr();
 
-// 당사자 확인 — 대화방에 낀 사람만 보낼 수 있다
-if (linkNo == 0 || !mgr.isMember(linkNo, idKey)) {
+/* 대화방에 낀 사람인지 · 비었는지 · 500자 · 안내 글머리 흉내 · 종료된 대화 · 확정 전 연락처 — chatSend.jsp · chatStart.jsp 와 같은 검사(ChatMgr.checkSend)
+   "[제안]" · "[돌봄 요청]" 글머리는 시스템이 남기는 안내 메시지의 표식이라 사용자가 흉내 내면 제안한 사람을 읽는 규칙(MatchMgr.getOfferer)이 속는다 */
+String bad = mgr.checkSend(linkNo, idKey, content);
+if ("perm".equals(bad)) {                                           // 대화방에 낀 사람만 보낼 수 있다
 	response.sendRedirect(ctx + "/care/chatList.jsp");
 	return;
 }
-
-/* "[제안]" · "[돌봄 요청]" 글머리는 제안·요청을 보낼 때 시스템이 남기는 안내 메시지의 표식이다.
-   사용자가 흉내 내면 누가 제안을 보냈는지 읽는 규칙(MatchMgr.getOfferer)이 속으므로 보내지 않는다 */
-if (content.length() == 0 || content.length() > 1000 || MatchMgr.isMarker(content)) {
+if ("empty".equals(bad)) {                                          // 빈 글은 말없이 돌아간다
 	response.sendRedirect(back);
 	return;
 }
-if (mgr.isRoomEnded(linkNo)) {                                    // 종료된 대화에는 보낼 수 없다
-	response.sendRedirect(back + "&err=ended");
-	return;
-}
-CareLinkBean link = mgr.getLink(linkNo, idKey);
-if (link != null && !MatchMgr.isDisclosed(link.getStatus(), link.getRequestStatus()) && MatchMgr.hasContact(content)) {
-	response.sendRedirect(back + "&err=contact");                 // 확정 전에는 연락처를 주고받을 수 없다
+if (bad != null) {                                                  // long / marker / ended / contact
+	response.sendRedirect(back + "&err=" + bad);
 	return;
 }
 

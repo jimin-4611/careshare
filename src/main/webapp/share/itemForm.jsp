@@ -91,6 +91,13 @@ function previewImage(input) {
 		preview.innerHTML = "실물 사진";
 	}
 }
+
+/* 이전 화면 복귀 시 선택된 첨부파일 초기화 */
+window.addEventListener("pageshow", function () {
+    document.querySelectorAll('input[type="file"]').forEach(function (input) {
+        input.value = "";
+    });
+});
 </script>
 
 <style>
@@ -327,38 +334,52 @@ function previewImage(input) {
 					<% if (isEdit) { %>
 						<!-- 현재 상태 -->
 						<div class="form-row">
-							<label for="status">현재 상태</label> 
-							<select id="status" name="status" required>
-								<option value="AVAILABLE"
-									<%="AVAILABLE".equals(ibean.getStatus()) ? "selected" : ""%>>
-									대여 가능
-								</option>
-	
-								<option value="RESERVED"
-									<%="RESERVED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									예약됨
-								</option>
-	
-								<option value="RENTED"
-									<%="RENTED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									대여 중
-								</option>
-	
-								<option value="CHECKING"
-									<%="CHECKING".equals(ibean.getStatus()) ? "selected" : ""%>>
-									점검·소독 중
-								</option>
-	
-								<option value="REPAIR"
-									<%="REPAIR".equals(ibean.getStatus()) ? "selected" : ""%>>
-									수리 중
-								</option>
-	
-								<option value="DISCARDED"
-									<%="DISCARDED".equals(ibean.getStatus()) ? "selected" : ""%>>
-									폐기
-								</option>
+							<%
+								String currentStatus = ibean.getStatus();
+								boolean rentalLocked = "RESERVED".equals(currentStatus) || "RENTED".equals(currentStatus);
+								boolean discardedLocked = "DISCARDED".equals(currentStatus);
+								boolean statusLocked = rentalLocked || discardedLocked;
+							%>
+							<label for="status">현재 상태</label>
+							<select id="status" name="status" required
+        						<%=statusLocked ? "disabled" : ""%>>
+							
+							    <% if (statusLocked) { %>
+    								<option value="<%=currentStatus%>" selected>
+								        <%= discardedLocked ? "폐기"
+								            : "RESERVED".equals(currentStatus) ? "예약됨" : "대여 중" %>
+								    </option>
+								<% } else { %>
+							        <option value="AVAILABLE"
+							            <%="AVAILABLE".equals(currentStatus) ? "selected" : ""%>>
+							            대여 가능
+							        </option>
+							
+							        <option value="CHECKING"
+							            <%="CHECKING".equals(currentStatus) ? "selected" : ""%>>
+							            점검·소독 중
+							        </option>
+							
+							        <option value="REPAIR"
+							            <%="REPAIR".equals(currentStatus) ? "selected" : ""%>>
+							            수리 중
+							        </option>
+							
+							        <option value="DISCARDED"
+							            <%="DISCARDED".equals(currentStatus) ? "selected" : ""%>>
+							            폐기
+							        </option>
+							    <% } %>
 							</select>
+
+							<% if (statusLocked) { %>
+							    <input type="hidden" name="status" value="<%=currentStatus%>">
+							    <small>
+							        <%= discardedLocked
+							            ? "폐기된 실물은 상태를 변경할 수 없습니다."
+							            : "예약·대여 중인 실물은 대여 관리에서 상태가 변경됩니다." %>
+							    </small>
+							<% } %>
 						</div>
 					<% } %>
 

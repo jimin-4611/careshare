@@ -38,7 +38,7 @@ Vector<RecommendBean> fitCgv = new Vector<RecommendBean>();
 boolean showFit = (loginId != null && "USER".equals(loginType) && myReq.size() == 0);
 if (showFit) fitCgv = mMgr.listForProfile(loginId, 4);
 
-int openCount = rMgr.countOpen();                        // 지금 열려 있는 요청 수
+int openCount = rMgr.countOpen(loginId);                 // 지금 열려 있는 요청 수 (내 요청서는 뺀다, 목록 화면과 같은 기준)
 Vector<TagBean> sitTags = tMgr.listTagWithOpenCount(8);  // 상황 태그와 요청 수
 
 /* 돌보미 둘러보기 — 승인 완료 · 활동 중인 돌보미 중 평점 높은 순 3명 (돌보미 찾기 화면과 같은 조회) */

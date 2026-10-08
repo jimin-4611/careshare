@@ -10,9 +10,12 @@ if (session.getAttribute("idKey") == null) {
 	return;
 }
 
-if (!"USER".equals(session.getAttribute("typeKey"))) {
-	response.sendRedirect(request.getContextPath() + "/index.jsp");
-	return;
+/* USER, CAREGIVER 접근 가능 */
+String memberType = (String) session.getAttribute("typeKey");
+
+if (!"USER".equals(memberType) && !"CAREGIVER".equals(memberType)) {
+    response.sendRedirect(request.getContextPath() + "/index.jsp");
+    return;
 }
 
 /* 대여 번호 확인 */

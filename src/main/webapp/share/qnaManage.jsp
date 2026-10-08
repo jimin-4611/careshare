@@ -7,6 +7,19 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+}
+%>
+
 <%
 /* 화면 23 · 후기·질문 관리   담당 : 쉐어 ②
    기능 : MYP-07 / 테이블 : answer, comment, rental, agency
@@ -108,6 +121,39 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 .sum2 .s .lb{font-size:13px;color:var(--sub);margin-bottom:7px}
 .sum2 .s .nm{font-size:27px;font-weight:800;letter-spacing:-.04em;line-height:1}
 .sum2 .s .nm.star{color:#c99a1f}
+
+/* 사진 및 태그 style */
+.review-tags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:0 0 12px;
+}
+
+.review-tag{
+    display:inline-block;
+    padding:5px 9px;
+    border-radius:999px;
+    background:var(--bg);
+    font-size:12px;
+    color:var(--mint-dark);
+    font-weight:700;
+}
+
+.review-images{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:0 0 14px;
+}
+
+.review-images img{
+    width:100px;
+    height:100px;
+    object-fit:cover;
+    border-radius:8px;
+    border:1px solid var(--line);
+}
 </style>
 
 <section class="page-head">
@@ -140,6 +186,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   					BoardBean review = reviewList.get(i);
   		%>
   				<% 
+  					Vector<UploadFileBean> reviewFiles = bmgr.getBoardFiles(review.getBoardNo());
   					Vector<CommentBean> commentList = bmgr.getCommentList("BOARD", review.getBoardNo());
   					CommentBean agencyComment = null;
   					
@@ -153,9 +200,9 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
   					<div class="item">
   						<div class="ih">
   							<div>
-  								<strong><%=review.getTitle()%></strong>
+  								<strong><%=escapeHtml(review.getTitle())%></strong>
   								<div class="pd">
-  									<%=review.getMemberId()%> · <%=review.getRegDate()%>
+  									<%=escapeHtml(review.getMemberId())%> · <%=review.getRegDate()%>
   								</div>
   							</div>
 	  						<div class="stars2">
@@ -177,12 +224,34 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
 	  							<%} %>
 	  						</div>		
   						</div>
-  						<div class="ic"><%=review.getContent()%></div>
+  						<div class="ic"><%=escapeHtml(review.getContent())%></div>
+  						<%-- 상황 태그 --%>
+						<%
+							String tagNames = review.getTagNames();
+							if(tagNames != null && !tagNames.trim().isEmpty()){
+							    String[] tags = tagNames.split(",");
+						%>
+    							<div class="review-tags">
+        							<% for(String tag : tags){ %>
+            							<span class="review-tag">#<%=escapeHtml(tag)%></span>
+        							<% } %>
+    							</div>
+						<%}%>
+
+						<%-- 첨부 사진 --%>
+						<% if(reviewFiles.size() > 0){ %>
+						    <div class="review-images">
+						        <% for(UploadFileBean file : reviewFiles){ %>
+						            <img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=file.getFileNo()%>">
+						        <% } %>
+						    </div>
+						<% } %>
+						
   						<%if(agencyComment != null){ %>
     						<div class="ans">
 	        					<i>기관</i>
 	        					<span>
-	            					<%=agencyComment.getContent()%>
+	            					<%=escapeHtml(agencyComment.getContent())%>
 	            					<span class="tm2"><%=agencyComment.getRegDate()%></span>
 	        					</span>
     						</div>
@@ -216,15 +285,15 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     %>
     	<div class="item <%=hasAnswer ? "" : "no-ans"%>">
     		<div class="ih">
-    			<b><%=qbean.getMemberId()%></b>
+    			<b><%=escapeHtml(qbean.getMemberId())%></b>
     			<span class="tm"><%=qbean.getRegDate()%></span>
     			<%if(!hasAnswer){ %>
     				<span class="badge b-yellow">답 없음</span>
     			<%} %>
     		</div>
     		<p class="ic">
-    			<b><%=qbean.getTitle()%></b><br>
-    			<%=qbean.getContent()%>
+    			<b><%=escapeHtml(qbean.getTitle())%></b><br>
+    			<%=escapeHtml(qbean.getContent())%>
     		</p>
     		<%if(hasAnswer){ 
     				AnswerBean answer = answerList.get(0);
@@ -232,7 +301,7 @@ main{width:900px;margin:0 auto;padding:30px 0 80px}
     			<div class="ans">
     				<i>기관</i>
     				<span>
-    					<%=answer.getContent()%>
+    					<%=escapeHtml(answer.getContent())%>
     					<span class="tm2"><%=answer.getRegDate()%></span>
     				</span>
     			</div>

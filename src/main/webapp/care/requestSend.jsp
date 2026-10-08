@@ -45,7 +45,7 @@ Vector<CareRequestBean> myReqs = new RequestMgr().listByMember(myId, "RECRUIT");
 String err = request.getParameter("err");
 String errMsg = null;
 if      ("req".equals(err))   errMsg = "모집 중인 내 요청서를 골라 주세요.";
-else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의) 이상의 숫자로 적어 주세요.";
+else if ("pay".equals(err))   errMsg = "시간당 금액은 0원(협의)부터 1,000,000원까지 10원 단위로 적어 주세요.";
 else if ("msg".equals(err))   errMsg = "메시지는 500자까지 적을 수 있습니다.";
 else if ("dup".equals(err))   errMsg = "이미 요청을 보냈거나 연결이 끝난 요청서입니다. 다른 요청서를 고르거나 대화방에서 이어가 주세요.";
 else if ("full".equals(err))  errMsg = "그 요청서는 진행 중인 문의가 가득 찼습니다. 일반 5명, 신뢰 등급이 주의이면 3명까지입니다.";
@@ -143,7 +143,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2><%= pageTxt.text("care.requestsend.pay.title") %><span class="req">*</span></h2>
     <div class="field">
-      <input type="number" name="offer_pay" id="payInput" min="0" step="1000" placeholder="예 : 15000 (0 을 적으면 협의)"
+      <input type="number" name="offer_pay" id="payInput" min="0" max="1000000" step="10" placeholder="예 : 15000 (0 을 적으면 협의)"
              value="<%= myReqs.get(0).getPay() > 0 ? String.valueOf(myReqs.get(0).getPay()) : "" %>">
     </div>
   </div>
@@ -182,6 +182,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   f.addEventListener('submit', function(e){
     if (!f.querySelector('input[name=request_no]:checked')) { e.preventDefault(); alert('요청서를 골라 주세요.'); return; }
     if (f.offer_pay.value === '' || Number(f.offer_pay.value) < 0) { e.preventDefault(); alert('시간당 금액을 적어 주세요. 협의라면 0 을 적습니다.'); }
+    else if (Number(f.offer_pay.value) > 1000000 || Number(f.offer_pay.value) % 10 !== 0) { e.preventDefault(); alert('시간당 금액은 10원 단위로, 1,000,000원까지 적을 수 있습니다.'); }
   });
 })();
 </script>

@@ -51,7 +51,8 @@ BoardBean board = null;
 if (boardNo > 0) {
 	board = mgr.getBoard(boardNo, memberId, adminViewer);
 }
-if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer)) {
+/* 숨김 처리된 글은 관리자와 작성자 본인만 본다. 작성자는 마이페이지 내 글 목록에서 들어온다 (10월 8일 수정) */
+if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer && !board.getMemberId().equals(memberId))) {
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	return;
 }
@@ -62,8 +63,11 @@ if (hiddenBoardPage < 1) hiddenBoardPage = 1;
 String adminReturnUrl = request.getContextPath()
 		+ "/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=" + hiddenBoardPage;
 
-mgr.increaseHit(boardNo);
-board.setHit(board.getHit() + 1);
+/* 관리자 문구 수정 탭이 이 화면을 띄울 때(stxView=1)는 조회수를 올리지 않는다 (10월 8일 추가) */
+if (!(adminViewer && "1".equals(request.getParameter("stxView")))) {
+	mgr.increaseHit(boardNo);
+	board.setHit(board.getHit() + 1);
+}
 
 HashMap<String, String> catMap = mgr.getCategoryMap();
 String categoryName = catMap.get(board.getCategory());

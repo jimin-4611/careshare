@@ -40,18 +40,9 @@ String content = request.getParameter("content");
 content = (content == null) ? "" : content.trim();
 
 ChatMgr mgr = new ChatMgr();
-if (linkNo == 0 || !mgr.isMember(linkNo, myId)) { out.print("{\"ok\":false,\"err\":\"perm\"}"); return; }
-if (content.length() == 0)                       { out.print("{\"ok\":false,\"err\":\"empty\"}"); return; }
-if (content.length() > 1000)                     { out.print("{\"ok\":false,\"err\":\"long\"}"); return; }
-if (MatchMgr.isMarker(content))                  { out.print("{\"ok\":false,\"err\":\"marker\"}"); return; }
-if (mgr.isRoomEnded(linkNo))                     { out.print("{\"ok\":false,\"err\":\"ended\"}"); return; }
-
-CareLinkBean link = mgr.getLink(linkNo, myId);
-if (link == null)                                { out.print("{\"ok\":false,\"err\":\"perm\"}"); return; }
-if (!MatchMgr.isDisclosed(link.getStatus(), link.getRequestStatus()) && MatchMgr.hasContact(content)) {
-	out.print("{\"ok\":false,\"err\":\"contact\"}");
-	return;
-}
+/* 대화방에 낀 사람인지 · 비었는지 · 500자 · 안내 글머리 흉내 · 종료된 대화 · 확정 전 연락처 — 같은 검사를 chatStart.jsp 도 쓴다 */
+String bad = mgr.checkSend(linkNo, myId, content);
+if (bad != null) { out.print("{\"ok\":false,\"err\":\"" + bad + "\"}"); return; }
 
 mgr.insertMessage(linkNo, myId, content);
 

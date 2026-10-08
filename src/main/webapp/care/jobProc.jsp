@@ -187,9 +187,11 @@ if (update) {
 	mgr.recalcRecommend(memberId);                         // 공고의 요일·시각·기간이 바뀌었으니 추천을 다시 계산한다
 	response.sendRedirect(base + "?msg=edit");
 } else {
-	mgr.insertPost(bean);
+	int inserted = mgr.insertPost(bean);          // 1 올렸다 / 0 이미 모집 중인 공고가 있다 / -1 저장하지 못했다
 	// Mgr 는 실패해도 예외를 밖으로 던지지 않으므로 정말 올라갔는지 본다
-	if (mgr.countOpen(memberId) == 0) {
+	if (inserted == 0) {
+		response.sendRedirect(base + "?err=open");      // 올리기를 빠르게 두 번 눌러 먼저 들어간 공고가 있다 — 알림·재계산을 또 하지 않는다
+	} else if (inserted < 0 || mgr.countOpen(memberId) == 0) {
 		response.sendRedirect(back + "save");
 	} else {
 		// 새 공고의 일정으로 추천을 다시 계산한다. 알림을 받은 보호자가 들어왔을 때 이미 새 점수가 보이게 알림보다 먼저 한다

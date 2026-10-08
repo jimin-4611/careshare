@@ -23,6 +23,11 @@ int result = mgr.loginMember(request.getParameter("member_id"),
 if (result == 2) {
 
 	MemberBean bean = mgr.getMember(request.getParameter("member_id"));
+	/* 회원 정보를 읽지 못했으면(DB 일시 오류 등) 500 화면 대신 다시 로그인하게 한다 (10월 8일 추가) */
+	if (bean == null) {
+		response.sendRedirect(request.getContextPath() + "/member/login.jsp?err=9");
+		return;
+	}
 
 	/* 로그인할 때 세션 번호를 새로 바꾼다 (10월 6일 추가).
 	   로그인 전의 번호를 그대로 쓰면, 남이 미리 심어 둔 번호로 로그인되는 일(세션 고정)이 생길 수 있다.

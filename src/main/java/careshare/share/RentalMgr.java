@@ -204,11 +204,12 @@ public class RentalMgr {
 	    try {
 	        con = pool.getConnection();
 	        con.setAutoCommit(false);
-
-	        /* 대여 가능한 실물을 예약 상태로 변경 */
-	        sql = "update item set status = 'RESERVED' where item_no = ? and status = 'AVAILABLE'";
-	        pstmt1 = con.prepareStatement(sql);
-	        pstmt1.setInt(1, itemNo);
+			sql = "update item set status = 'RESERVED' "
+			    + "where item_no = ? and status = 'AVAILABLE' "
+			    + "and product_no = (select product_no from rental where rental_no = ? and status = 'REQUESTED')";
+			pstmt1 = con.prepareStatement(sql);
+			pstmt1.setInt(1, itemNo);
+			pstmt1.setInt(2, rentalNo);
 
 	        int itemResult = pstmt1.executeUpdate();
 	        
@@ -507,25 +508,116 @@ public class RentalMgr {
 	    }
 	}
 	
+	/**(추가)
+	 * 실물이 대여 가능 상태가 되었을 때
+	 * 해당 제품의 미처리 반납 알림을 발송
+	 */
+	public void sendReturnAvailableAlerts(int itemNo) {
+	    Connection con = null;
+	    PreparedStatement selectStmt = null;
+	    PreparedStatement updateStmt = null;
+	    PreparedStatement alarmStmt = null;
+	    ResultSet rs = null;
+
+	    try {
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+
+	        // 미처리 알림을 잠금으로 보호
+	        String sql =
+	            "select ra.alert_no, ra.member_id, p.agency_no "
+	          + "from return_alert ra "
+	          + "join product p on ra.product_no = p.product_no "
+	          + "join item i on i.product_no = p.product_no "
+	          + "where i.item_no = ? "
+	          + "and i.status = 'AVAILABLE' "
+	          + "and ra.done_yn = 'N' "
+	          + "for update";
+
+	        selectStmt = con.prepareStatement(sql);
+	        selectStmt.setInt(1, itemNo);
+	        rs = selectStmt.executeQuery();
+
+	        updateStmt = con.prepareStatement(
+	            "update return_alert set done_yn = 'Y' "
+	          + "where alert_no = ? and done_yn = 'N'"
+	        );
+
+	        alarmStmt = con.prepareStatement(
+	            "insert into alarm "
+	          + "(member_id, alarm_kind, content, link_url) "
+	          + "values (?, 'RENTAL', ?, ?)"
+	        );
+
+	        while (rs.next()) {
+	            int alertNo = rs.getInt("alert_no");
+
+	            updateStmt.setInt(1, alertNo);
+
+	            if (updateStmt.executeUpdate() != 1) {
+	                continue;
+	            }
+
+	            alarmStmt.setString(1, rs.getString("member_id"));
+	            alarmStmt.setString(
+	                2,
+	                "신청하신 물품의 대여가 가능합니다. "
+	            );
+	            alarmStmt.setString(
+	                3,
+	                "/share/agencyDetail.jsp?agency_no="
+	                + rs.getInt("agency_no")
+	            );
+
+	            if (alarmStmt.executeUpdate() != 1) {
+	                throw new SQLException("반납 알림 저장 실패");
+	            }
+	        }
+
+	        con.commit();
+
+	    } catch (Exception e) {
+	        try {
+	            if (con != null) con.rollback();
+	        } catch (SQLException ex) {
+	            ex.printStackTrace();
+	        }
+	        e.printStackTrace();
+
+	    } finally {
+	        try {
+	            if (rs != null) rs.close();
+	            if (alarmStmt != null) alarmStmt.close();
+	            if (updateStmt != null) updateStmt.close();
+	            if (selectStmt != null) selectStmt.close();
+	            if (con != null) con.setAutoCommit(true);
+	        } catch (SQLException e) {
+	            e.printStackTrace();
+	        }
+
+	        if (con != null) {
+	            pool.freeConnection(con, null);
+	        }
+	    }
+	}
+	
 	/**
 	 * 반납된 실물의 점검 결과를 처리
-	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
-	 * 두 작업은 하나의 트랜잭션으로 처리
+	 * 정상: AVAILABLE + 소독일 갱신 + 반납 알림
+	 * 수리: REPAIR
+	 * 폐기: DISCARDED
 	 */
 
 	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
-	    PreparedStatement pstmt3 = null;
-	    PreparedStatement pstmt4 = null;
-	    PreparedStatement pstmt5 = null;
-	    ResultSet rs = null;
 	    String sql = null;
 	    String itemStatus = null;
+	    boolean committed = false;
 
 	    try {
-	        // 점검 결과 DISCARD를 실물 상태 DISCARDED로 연결 (10월2일21시수정)
+	        // 점검 결과에 따른 실물 상태 결정
 	        if ("NORMAL".equals(checkResult)) {
 	            itemStatus = "AVAILABLE";
 	        } else if ("REPAIR".equals(checkResult)) {
@@ -539,8 +631,11 @@ public class RentalMgr {
 	        con = pool.getConnection();
 	        con.setAutoCommit(false);
 
-	        /* 반납 완료된 대여 건에 점검 결과와 비고 저장 */
-	        sql = "update rental set check_result = ?, check_memo = ? where rental_no = ? and item_no = ? and status = 'RETURNED'";
+	        // 1. 반납된 대여 건의 점검 결과 저장
+	        sql = "update rental set check_result = ?, check_memo = ? "
+	            + "where rental_no = ? and item_no = ? "
+	            + "and status = 'RETURNED' "
+	            + "and check_result is null";
 
 	        pstmt1 = con.prepareStatement(sql);
 	        pstmt1.setString(1, checkResult);
@@ -554,90 +649,34 @@ public class RentalMgr {
 	            con.rollback();
 	            return;
 	        }
-	        
-	        /*
-	         * 점검 결과에 따라 실물 상태 변경
-	         * - 정상: 대여 가능 상태로 변경하고 소독일 갱신
-	         * - 수리/폐기: 상태만 변경하고 기존 소독일 유지
-	         */
-	        int itemResult = 0;
 
+	        // 2. 점검 결과에 따른 실물 상태 변경
 	        if ("NORMAL".equals(checkResult)) {
 
-	            /* 정상인 경우 소독일도 함께 갱신 */
-	            sql = "update item set status = ?, last_clean_date = ? "
+	            sql = "update item set status = 'AVAILABLE', last_clean_date = ? "
 	                + "where item_no = ? and status = 'CHECKING'";
-
 	            pstmt2 = con.prepareStatement(sql);
-	            pstmt2.setString(1, itemStatus);
-	            pstmt2.setString(2, cleanDate);
-	            pstmt2.setInt(3, itemNo);
-
-	            itemResult = pstmt2.executeUpdate();
+	            pstmt2.setString(1, cleanDate);
+	            pstmt2.setInt(2, itemNo);
 
 	        } else {
-
-	            /* 수리 또는 폐기인 경우 기존 소독일은 변경하지 않음 */
-	            sql = "update item set status = ? "
-	                + "where item_no = ? and status = 'CHECKING'";
-
+	            sql = "update item set status = ? where item_no = ? and status = 'CHECKING'";
 	            pstmt2 = con.prepareStatement(sql);
 	            pstmt2.setString(1, itemStatus);
 	            pstmt2.setInt(2, itemNo);
-
-	            itemResult = pstmt2.executeUpdate();
-
 	        }
+
+	        int itemResult = pstmt2.executeUpdate();
 
 	        if (itemResult != 1) {
 	            con.rollback();
 	            return;
 	        }
 
-	        /* 정상 점검으로 대여 가능 상태가 된 제품의 미처리 반납 알림 처리 */
-	        if ("NORMAL".equals(checkResult)) {
-	            sql = "select ra.alert_no, ra.member_id, p.agency_no "
-	                    + "from return_alert ra "
-	                    + "join product p on ra.product_no = p.product_no "
-	                    + "join item i on p.product_no = i.product_no "
-	                    + "where i.item_no = ? and ra.done_yn = 'N'";
-
-	            pstmt3 = con.prepareStatement(sql);
-	            pstmt3.setInt(1, itemNo);
-	            rs = pstmt3.executeQuery();
-
-	            sql = "insert into alarm (member_id, alarm_kind, content, link_url) "
-	                    + "values (?, 'RENTAL', ?, ?)";
-	            pstmt4 = con.prepareStatement(sql);
-
-	            sql = "update return_alert set done_yn = 'Y' "
-	                    + "where alert_no = ? and done_yn = 'N'";
-	            pstmt5 = con.prepareStatement(sql);
-
-	            while (rs.next()) {
-	                pstmt4.setString(1, rs.getString("member_id"));
-	                pstmt4.setString(2, "신청하신 물품의 대여가 가능합니다. 선착순으로 대여를 신청해 주세요.");
-	                pstmt4.setString(3, "/share/agencyDetail.jsp?agency_no=" + rs.getInt("agency_no"));
-
-	                int alarmResult = pstmt4.executeUpdate();
-
-	                if (alarmResult != 1) {
-	                    con.rollback();
-	                    return;
-	                }
-
-	                pstmt5.setInt(1, rs.getInt("alert_no"));
-
-	                int alertResult = pstmt5.executeUpdate();
-
-	                if (alertResult != 1) {
-	                    con.rollback();
-	                    return;
-	                }
-	            }
-	        }
-
+	        // 점검 결과 및 실물 상태 변경 확정
 	        con.commit();
+	        committed = true;
+
 	    } catch (Exception e) {
 	        try {
 	            if (con != null) {
@@ -646,25 +685,11 @@ public class RentalMgr {
 	        } catch (SQLException e2) {
 	            e2.printStackTrace();
 	        }
+
 	        e.printStackTrace();
+
 	    } finally {
 	        try {
-	            if (rs != null) {
-	                rs.close();
-	            }
-
-	            if (pstmt5 != null) {
-	                pstmt5.close();
-	            }
-
-	            if (pstmt4 != null) {
-	                pstmt4.close();
-	            }
-
-	            if (pstmt3 != null) {
-	                pstmt3.close();
-	            }
-
 	            if (pstmt2 != null) {
 	                pstmt2.close();
 	            }
@@ -675,7 +700,13 @@ public class RentalMgr {
 	        } catch (SQLException e) {
 	            e.printStackTrace();
 	        }
+
 	        pool.freeConnection(con, pstmt1);
+	    }
+
+	    // 정상 점검이 성공한 경우에만 공통 알림 처리
+	    if (committed && "NORMAL".equals(checkResult)) {
+	        sendReturnAvailableAlerts(itemNo);
 	    }
 	}
 	
@@ -714,19 +745,19 @@ public class RentalMgr {
 	        pstmt.close();
 	        pstmt = null;
 
-	        sql = "select "
-	        	    + "sum(case when status = 'RETURNED' "
-	        	    + "and return_date is not null and return_date <= due_date then 1 else 0 end), "
-	        	    + "sum(case when "
-	        	    + "(status = 'RETURNED' and return_date is not null and return_date > due_date) "
-	        	    + "or status = 'OVERDUE' then 1 else 0 end), "
-	        	    + "coalesce(max(case "
-	        	    + "when status = 'RETURNED' and return_date > due_date "
-	        	    + "then datediff(return_date, due_date) "
-	        	    + "when status = 'OVERDUE' "
-	        	    + "then datediff(curdate(), due_date) "
-	        	    + "else 0 end), 0) "
-	        	    + "from rental where member_id = ?";
+			sql = "select "
+			    + "sum(case when status = 'RETURNED' "
+			    + "and return_date is not null and date(return_date) <= date(due_date) then 1 else 0 end), "
+			    + "sum(case when "
+			    + "(status = 'RETURNED' and return_date is not null and date(return_date) > date(due_date)) "
+			    + "or status = 'OVERDUE' then 1 else 0 end), "
+			    + "coalesce(max(case "
+			    + "when status = 'RETURNED' and date(return_date) > date(due_date) "
+			    + "then datediff(return_date, due_date) "
+			    + "when status = 'OVERDUE' "
+			    + "then datediff(curdate(), due_date) "
+			    + "else 0 end), 0) "
+			    + "from rental where member_id = ?";
 
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, memberId);
@@ -755,13 +786,29 @@ public class RentalMgr {
 	        pstmt.setString(2, memberId);
 	        int changed = pstmt.executeUpdate();
 
+	        String gradeName;
+
+	        switch (rentGrade) {
+	            case "EXCELLENT":
+	                gradeName = "우수";
+	                break;
+	            case "CAUTION":
+	                gradeName = "주의";
+	                break;
+	            case "LIMITED":
+	                gradeName = "제한";
+	                break;
+	            default:
+	                gradeName = "일반";
+	                break;
+	        }
+	        
 	        /* 실제 등급 값이 바뀐 경우에만 기존 공통 알림으로 안내한다. */
 	        if (changed == 1 && previousGrade != null && !previousGrade.equals(rentGrade)) {
 	            AlarmBean alarm = new AlarmBean();
 	            alarm.setMemberId(memberId);
-	            alarm.setAlarmKind("ADMIN");
-	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 "
-                    + rentGrade + "입니다. 마이페이지에서 확인해 주세요.");
+	            alarm.setAlarmKind("RENTAL");
+	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 " + gradeName + "입니다. 마이페이지에서 확인해 주세요.");
 	            alarm.setLinkUrl("/mypage/index.jsp?tab=trust");
 
 	            pstmt.close();
@@ -990,6 +1037,67 @@ public class RentalMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+	
+	/** (추가)
+	 * 기관이 승인 후 미수령된 대여를 취소함
+	 * 대여 취소와 실물 예약 해제를 하나의 트랜잭션으로 처리
+	 */
+	public boolean cancelApprovedRental(int rentalNo, int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt1 = null;
+	    PreparedStatement pstmt2 = null;
+
+	    try {
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+	        String sql = "update rental r "
+	                + "join product p on r.product_no = p.product_no "
+	                + "set r.status = 'CANCELED' "
+	                + "where r.rental_no = ? and p.agency_no = ? and r.status = 'APPROVED' and r.item_no is not null";
+	        pstmt1 = con.prepareStatement(sql);
+	        pstmt1.setInt(1, rentalNo);
+	        pstmt1.setInt(2, agencyNo);
+
+	        if (pstmt1.executeUpdate() != 1) {
+	            con.rollback();
+	            return false;
+	        }
+
+	        sql = "update item i "
+	                + "join rental r on i.item_no = r.item_no "
+	                + "set i.status = 'AVAILABLE' "
+	                + "where r.rental_no = ? and r.product_no = i.product_no and i.status = 'RESERVED'";
+	        pstmt2 = con.prepareStatement(sql);
+	        pstmt2.setInt(1, rentalNo);
+
+	        if (pstmt2.executeUpdate() != 1) {
+	            con.rollback();
+	            return false;
+	        }
+
+	        con.commit();
+	        return true;
+
+	    } catch (Exception e) {
+	        try {
+	            if (con != null) con.rollback();
+	        } catch (SQLException e2) {
+	            e2.printStackTrace();
+	        }
+	        e.printStackTrace();
+	        return false;
+
+	    } finally {
+	        try {
+	            if (pstmt2 != null) pstmt2.close();
+	            if (pstmt1 != null) pstmt1.close();
+	            if (con != null) con.setAutoCommit(true);
+	        } catch (SQLException e) {
+	            e.printStackTrace();
+	        }
+	        if (con != null) pool.freeConnection(con, null);
+	    }
 	}
 	
 	/**

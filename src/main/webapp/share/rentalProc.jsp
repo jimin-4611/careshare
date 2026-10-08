@@ -47,10 +47,12 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	if (act != null && !"".equals(act)) {
 
 		if ("cancel".equals(act)) {
-			/* 대여 신청 취소는 일반 이용자만 가능 */
-			if (!"USER".equals(session.getAttribute("typeKey"))) {
-				response.sendRedirect(request.getContextPath() + "/index.jsp");
-				return;
+			/* 보호자와 돌보미 모두 본인의 대여 신청 취소 가능 */
+			String memberType = (String) session.getAttribute("typeKey");
+
+			if (!"USER".equals(memberType) && !"CAREGIVER".equals(memberType)) {
+			    response.sendRedirect(request.getContextPath() + "/index.jsp");
+			    return;
 			}
 			
 			String rentalNoStr = request.getParameter("rental_no");
@@ -85,8 +87,48 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 			response.sendRedirect(request.getContextPath() + "/index.jsp");
 			return;
 		}
+		
+		if ("cancelApproved".equals(act)) {
+		    String rentalNoStr = request.getParameter("rental_no");
 
-	if ("approve".equals(act)) {
+		    try {
+		        int rentalNo = Integer.parseInt(rentalNoStr);
+
+		        String agencyMemberId = (String) session.getAttribute("idKey");
+		        AgencyBean loginAgency =
+		                new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+
+		        if (loginAgency != null) {
+		            RentalMgr rmgr = new RentalMgr();
+
+		            boolean canceled = rmgr.cancelApprovedRental(
+		                    rentalNo, loginAgency.getAgencyNo()
+		            );
+
+		            if (canceled) {
+		                RentalBean rental = rmgr.getRental(rentalNo);
+
+		                if (rental != null && rental.getMemberId() != null) {
+		                    AlarmBean alarm = new AlarmBean();
+		                    alarm.setMemberId(rental.getMemberId());
+		                    alarm.setAlarmKind("RENTAL");
+		                    alarm.setContent("승인된 대여 신청이 기관에 의해 취소되었습니다.");
+		                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+		                    new AlarmMgr().insertAlarm(alarm);
+		                }
+		            }
+		        }
+		    } catch (NumberFormatException e) {
+		        // 잘못된 대여 번호는 처리하지 않음
+		    }
+
+		    response.sendRedirect(
+		        request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED"
+		    );
+		    return;
+
+		} else if ("approve".equals(act)) {
 	    String rentalNoStr = request.getParameter("rental_no");
 	    String itemNoStr = request.getParameter("item_no");
 	
@@ -115,7 +157,14 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
                 response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
                 return;
             }
-            if (rental != null && "REQUESTED".equals(rental.getStatus())) {
+           
+            ItemBean selectedItem = new ItemMgr().getItem(itemNo);
+
+            if (rental != null && "REQUESTED".equals(rental.getStatus())
+                    && selectedItem != null
+                    && selectedItem.getProductNo() == rental.getProductNo()
+                    && "AVAILABLE".equals(selectedItem.getStatus())) {
+
                 rmgr.approveRental(rentalNo, itemNo);
 
                 RentalBean updated = rmgr.getRental(rentalNo);
@@ -291,27 +340,52 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 				/* 현재 로그인한 기관의 대여 건인지 확인 */
 				if (product != null && product.getAgencyNo() == agencyNo) {
 					
+					/* 연장 거절 사유 길이 검증 */
+					String rejectReason = reason.trim();
+
+					if (rejectReason.length() > 200) {
+					    response.sendRedirect(
+					        request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
+					    );
+					    return;
+					}
+
 					/* 연장 거절 */
-					rmgr.rejectExtension(rentalNo, agencyNo, reason.trim());
+					rmgr.rejectExtension(rentalNo, agencyNo, rejectReason);
 
 					/* 이용자에게 거절 알림 */
 					AlarmBean alarm = new AlarmBean();
 					alarm.setMemberId(rental.getMemberId());
 					alarm.setAlarmKind("RENTAL");
-					alarm.setContent(
-						"'" + product.getItemName()
-						+ "' 대여 연장 신청이 거절되었습니다. "
-						+ "(사유: " + reason.trim() + ")"
-					);
-					alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+					String content = "'" + product.getItemName() + "' 대여 연장 신청이 거절되었습니다. ";
 
-					new AlarmMgr().insertAlarm(alarm);
+					String prefix = "(사유: ";
+					int availableLength = 200 - content.length() - prefix.length() - 1;
+	
+					if (availableLength > 0) {
+					    String shortReason = rejectReason;
+	
+					    if (shortReason.length() > availableLength) {
+					        shortReason = shortReason.substring(0, availableLength);
+					    }
+	
+					    content += prefix + shortReason + ")";
+					}
+	
+					if (content.length() > 200) {
+					    content = content.substring(0, 200);
+					}
+	
+					alarm.setContent(content);
+						alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+	
+						new AlarmMgr().insertAlarm(alarm);
+					}
 				}
+	
+			} catch (NumberFormatException e) {
+				e.printStackTrace();
 			}
-
-		} catch (NumberFormatException e) {
-			e.printStackTrace();
-		}
 
 		response.sendRedirect(
 			request.getContextPath() + "/share/rentalManage.jsp?st=RENTED"
@@ -332,6 +406,27 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.receiveRental(rentalNo, itemNo);
 
 	    } catch (NumberFormatException e) {
@@ -347,7 +442,6 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 		
 		/* 대여 번호와 실물 번호 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
-
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
 	        return;
 	    }
@@ -357,6 +451,27 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.returnRental(rentalNo, itemNo);
 
 	    } catch (NumberFormatException e) {
@@ -397,6 +512,27 @@ private void rememberRentalFailure(jakarta.servlet.http.HttpSession session,
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
 
 	    } catch (NumberFormatException e) {
