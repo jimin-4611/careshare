@@ -713,19 +713,19 @@ public class RentalMgr {
 	        pstmt.close();
 	        pstmt = null;
 
-	        sql = "select "
-	        	    + "sum(case when status = 'RETURNED' "
-	        	    + "and return_date is not null and return_date <= due_date then 1 else 0 end), "
-	        	    + "sum(case when "
-	        	    + "(status = 'RETURNED' and return_date is not null and return_date > due_date) "
-	        	    + "or status = 'OVERDUE' then 1 else 0 end), "
-	        	    + "coalesce(max(case "
-	        	    + "when status = 'RETURNED' and return_date > due_date "
-	        	    + "then datediff(return_date, due_date) "
-	        	    + "when status = 'OVERDUE' "
-	        	    + "then datediff(curdate(), due_date) "
-	        	    + "else 0 end), 0) "
-	        	    + "from rental where member_id = ?";
+			sql = "select "
+			    + "sum(case when status = 'RETURNED' "
+			    + "and return_date is not null and date(return_date) <= date(due_date) then 1 else 0 end), "
+			    + "sum(case when "
+			    + "(status = 'RETURNED' and return_date is not null and date(return_date) > date(due_date)) "
+			    + "or status = 'OVERDUE' then 1 else 0 end), "
+			    + "coalesce(max(case "
+			    + "when status = 'RETURNED' and date(return_date) > date(due_date) "
+			    + "then datediff(return_date, due_date) "
+			    + "when status = 'OVERDUE' "
+			    + "then datediff(curdate(), due_date) "
+			    + "else 0 end), 0) "
+			    + "from rental where member_id = ?";
 
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, memberId);
