@@ -991,6 +991,67 @@ public class RentalMgr {
 		}
 	}
 	
+	/** (추가)
+	 * 기관이 승인 후 미수령된 대여를 취소함
+	 * 대여 취소와 실물 예약 해제를 하나의 트랜잭션으로 처리
+	 */
+	public boolean cancelApprovedRental(int rentalNo, int agencyNo) {
+	    Connection con = null;
+	    PreparedStatement pstmt1 = null;
+	    PreparedStatement pstmt2 = null;
+
+	    try {
+	        con = pool.getConnection();
+	        con.setAutoCommit(false);
+	        String sql = "update rental r "
+	                + "join product p on r.product_no = p.product_no "
+	                + "set r.status = 'CANCELED' "
+	                + "where r.rental_no = ? and p.agency_no = ? and r.status = 'APPROVED' and r.item_no is not null";
+	        pstmt1 = con.prepareStatement(sql);
+	        pstmt1.setInt(1, rentalNo);
+	        pstmt1.setInt(2, agencyNo);
+
+	        if (pstmt1.executeUpdate() != 1) {
+	            con.rollback();
+	            return false;
+	        }
+
+	        sql = "update item i "
+	                + "join rental r on i.item_no = r.item_no "
+	                + "set i.status = 'AVAILABLE' "
+	                + "where r.rental_no = ? and r.product_no = i.product_no and i.status = 'RESERVED'";
+	        pstmt2 = con.prepareStatement(sql);
+	        pstmt2.setInt(1, rentalNo);
+
+	        if (pstmt2.executeUpdate() != 1) {
+	            con.rollback();
+	            return false;
+	        }
+
+	        con.commit();
+	        return true;
+
+	    } catch (Exception e) {
+	        try {
+	            if (con != null) con.rollback();
+	        } catch (SQLException e2) {
+	            e2.printStackTrace();
+	        }
+	        e.printStackTrace();
+	        return false;
+
+	    } finally {
+	        try {
+	            if (pstmt2 != null) pstmt2.close();
+	            if (pstmt1 != null) pstmt1.close();
+	            if (con != null) con.setAutoCommit(true);
+	        } catch (SQLException e) {
+	            e.printStackTrace();
+	        }
+	        if (con != null) pool.freeConnection(con, null);
+	    }
+	}
+	
 	/**
 	 * 이용자가 대여 중인 건에 대해 연장을 신청한다.
 	 * 본인의 RENTED 상태 대여만 신청할 수 있으며

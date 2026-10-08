@@ -63,8 +63,48 @@
 			response.sendRedirect(request.getContextPath() + "/index.jsp");
 			return;
 		}
+		
+		if ("cancelApproved".equals(act)) {
+		    String rentalNoStr = request.getParameter("rental_no");
 
-	if ("approve".equals(act)) {
+		    try {
+		        int rentalNo = Integer.parseInt(rentalNoStr);
+
+		        String agencyMemberId = (String) session.getAttribute("idKey");
+		        AgencyBean loginAgency =
+		                new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+
+		        if (loginAgency != null) {
+		            RentalMgr rmgr = new RentalMgr();
+
+		            boolean canceled = rmgr.cancelApprovedRental(
+		                    rentalNo, loginAgency.getAgencyNo()
+		            );
+
+		            if (canceled) {
+		                RentalBean rental = rmgr.getRental(rentalNo);
+
+		                if (rental != null && rental.getMemberId() != null) {
+		                    AlarmBean alarm = new AlarmBean();
+		                    alarm.setMemberId(rental.getMemberId());
+		                    alarm.setAlarmKind("RENTAL");
+		                    alarm.setContent("승인된 대여 신청이 기관에 의해 취소되었습니다.");
+		                    alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
+
+		                    new AlarmMgr().insertAlarm(alarm);
+		                }
+		            }
+		        }
+		    } catch (NumberFormatException e) {
+		        // 잘못된 대여 번호는 처리하지 않음
+		    }
+
+		    response.sendRedirect(
+		        request.getContextPath() + "/share/rentalManage.jsp?st=APPROVED"
+		    );
+		    return;
+
+		} else if ("approve".equals(act)) {
 	    String rentalNoStr = request.getParameter("rental_no");
 	    String itemNoStr = request.getParameter("item_no");
 	

@@ -401,7 +401,7 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 							<div class="act">
 							<%if("RENTED".equals(item.getStatus()) && rentalInfo != null && rentalInfo[2] != null){ %>
 								<a class="btn btn-ghost btn-sm"
-									href="<%=request.getContextPath()%>/share/rentalManage.jsp?rental_no=<%=rentalInfo[2]%>">
+									href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=RENTED&rental_no=<%=rentalInfo[2]%>">
 									반납 처리 
 								</a>
 							<%}else if("REPAIR".equals(item.getStatus())){ %>

@@ -425,6 +425,27 @@ PageText pageTxt = new PageText("share/rentalmanage", "ADMIN".equals(session.get
 	        cleanDateField.style.display = "none";
 	    }
 	}
+	
+	/* 승인 취소 모달 열기 */
+	function openCancelModal(rentalNo) {
+	    const modal = document.getElementById("cancelModal");
+	    const rentalInput = document.getElementById("cancelRentalNo");
+
+	    if (!modal || !rentalInput) return;
+
+	    rentalInput.value = rentalNo;
+	    modal.hidden = false;
+	}
+
+	/* 승인 취소 모달 닫기 */
+	function closeCancelModal() {
+	    const modal = document.getElementById("cancelModal");
+
+	    if (!modal) return;
+
+	    modal.hidden = true;
+	    document.getElementById("cancelRentalNo").value = "";
+	}
 </script>
 
 <style>
@@ -688,6 +709,55 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
     justify-content:flex-end;
     margin-top:20px;
 }
+
+/* 승인 취소 모달 */
+.cancel-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+.cancel-modal-overlay[hidden] {
+    display: none;
+}
+
+.cancel-modal-box {
+    width: 100%;
+    max-width: 420px;
+    background: #fff;
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.15);
+}
+
+.cancel-modal-box h3 {
+    margin: 0 0 16px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.cancel-modal-box p {
+    margin: 0 0 12px;
+    line-height: 1.6;
+}
+
+.cancel-modal-desc {
+    color: #666;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.cancel-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 24px;
+}
 </style>
 
 <section class="page-head">
@@ -841,16 +911,25 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 				</td>
 		  		<td><span class="badge b-mint">수령 대기</span></td>
 		  		<td>
-		  			<form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
-		  				<input type="hidden" name="act" value="receive">
-		  				<input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
-		  				<input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
-		  				<button type="submit" class="btn btn-primary btn-sm">수령 처리</button>
-		  			</form>
-		  			<%if(ibean != null){ %>
-		  				<span class="sm"><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
-		  			<%}%>
-		  		</td>
+    				<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+				        <!-- 수령 처리 -->
+				        <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp" style="margin:0;">
+				            <input type="hidden" name="act" value="receive">
+				            <input type="hidden" name="rental_no" value="<%=rbean.getRentalNo()%>">
+				            <input type="hidden" name="item_no" value="<%=rbean.getItemNo()%>">
+				            <button type="submit" class="btn btn-primary btn-sm">수령 처리</button>
+				        </form>
+
+				        <!-- 승인 취소 -->
+				        <button type="button" class="btn btn-ghost btn-sm" onclick="openCancelModal(<%=rbean.getRentalNo()%>)">
+				            승인 취소
+				        </button>
+    				</div>
+
+				    <%if(ibean != null){%>
+				        <span class="sm"><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
+				    <%}%>
+				</td>
 		  	</tr>
 	  <%
 	  		}
@@ -1313,6 +1392,38 @@ if (totalPage > 0) {
         <div class="applicant-actions">
             <button type="button" class="btn btn-primary" onclick="closeApplicant()">확인</button>
         </div>
+    </div>
+</div>
+
+<!-- 대여 승인 취소 확인 팝업 -->
+<div id="cancelModal" class="cancel-modal-overlay" hidden>
+    <div class="cancel-modal-box"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="cancelModalTitle">
+
+        <h3 id="cancelModalTitle"><%=pageTxt.text("share.rentalmanage.cancel.title")%></h3>
+
+        <p><%=pageTxt.text("share.rentalmanage.cancel.confirm")%></p>
+
+        <p class="cancel-modal-desc">
+            <%=pageTxt.text("share.rentalmanage.cancel.desc")%>
+        </p>
+
+        <form method="post" action="<%=request.getContextPath()%>/share/rentalProc.jsp">
+            <input type="hidden" name="act" value="cancelApproved">
+            <input type="hidden" name="rental_no" id="cancelRentalNo">
+            <div class="cancel-modal-actions">
+                <button type="button"
+                        class="btn btn-ghost"
+                        onclick="closeCancelModal()">
+                    닫기
+                </button>
+                <button type="submit" class="btn btn-primary">
+                    승인 취소
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 </main>
