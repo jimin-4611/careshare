@@ -11,7 +11,7 @@
    제품 수정 : productForm.jsp?no=제품번호
    ════════════════════════════════════════════════════════════════ */
 
-request.setAttribute("menu", "share");
+request.setAttribute("menu", "agency");
 request.setAttribute("title", "제품 등록");
 
 /* 로그인 확인 — 기관 회원만 접근 가능 */

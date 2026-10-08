@@ -69,7 +69,9 @@
       <a class="<%= "mypage".equals(menu) ? "active" : "" %>"    href="<%=request.getContextPath()%>/mypage/index.jsp">나의 이용</a>
 <% } %>
 <% if ("AGENCY".equals(typeKey)) { %>
-      <a href="<%=request.getContextPath()%>/share/itemList.jsp">물품 관리</a>
+      <a class="<%="agency".equals(menu) ? "active" : ""%>" href="<%=request.getContextPath()%>/share/itemList.jsp">물품 관리</a>
+      <!-- 기관 대시보드 페이지 이동 추가 -->
+      <a class="<%="dashboard".equals(menu) ? "active" : ""%>" href="<%=request.getContextPath()%>/share/dashboard.jsp">대시보드</a>
 <% } else if ("ADMIN".equals(typeKey)) { %>
       <a href="<%=request.getContextPath()%>/admin/index.jsp">관리자</a>
 <% } %>

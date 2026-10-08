@@ -1,0 +1,351 @@
+<%-- ════════════════════════════════════════════════════════════════
+     관리자 · 문구 수정 탭   담당 : 케어 ① (팀장)   (10월 7일, admin/index.jsp 의 "문구 수정" 탭에서 붙인다)
+     테이블 : site_text
+
+     ── 왼쪽 : 문구가 있는 화면을 공통 · 회원 · 케어 · 쉐어 · 커뮤니티로 묶어 한글 이름으로 보인다.
+     ── 오른쪽 : 고른 화면을 그대로 띄우고, 문구 고치기(점선)를 켠 상태로 연다.
+        점선 문구를 누르면 그 자리에서 고친다 (WEB-INF/jspf/siteTextEdit.jspf 가 하는 일과 같다).
+        화면 안에서는 같은 화면의 탭 이동만 되고, 다른 화면으로 넘어가는 링크와 저장 버튼은 막는다.
+     ── 관리자가 들어갈 수 없는 화면(기관·돌보미 전용, 본인 자료만 보이는 화면)은 시연 자료의 회원을
+        하나 골라 그 회원 화면으로 띄운다 (주소 끝 stxAs, careshare.common.SiteTextPreviewFilter).
+        화면을 띄울 자료가 없을 때만 화면 대신 문구 목록을 보여 주고 목록에서 고친다.
+        그 회원 화면으로 띄울 때는 이름 · 전화번호 · 이메일 · 주소 · 대화 내용 · 상황 설명을 가려서 보여 준다.
+     ── 지금 화면에 안 보이는 문구(목록이 비었을 때만 나오는 문구 등)는 화면 아래에 따로 모은다.
+     저장은 모두 admin/siteTextProc.jsp 가 한다.
+     ════════════════════════════════════════════════════════════════ --%>
+<%!
+	/* HTML 특수문자 (이 조각 전용) */
+	static String stxH(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+	/* 스크립트의 "..." 안에 넣을 글자 */
+	static String stxJs(String v) {
+		if (v == null) return "";
+		return v.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")
+		        .replace("<", "\\u003c").replace(">", "\\u003e").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+	}
+%>
+<%
+	SiteTextMgr stxMgr = new SiteTextMgr();
+	java.util.LinkedHashMap<String, Integer> stxCount = stxMgr.listPageCount();
+	String stxPage = request.getParameter("page");
+	if (stxPage == null || !stxCount.containsKey(stxPage)) {
+		stxPage = stxCount.containsKey("care/home") ? "care/home"
+		        : (stxCount.isEmpty() ? null : stxCount.keySet().iterator().next());
+	}
+	Vector<SiteTextBean> stxTexts = (stxPage == null) ? new Vector<SiteTextBean>() : stxMgr.listPageTexts(stxPage);
+	String stxPath = (stxPage == null) ? null : stxMgr.previewPath(stxPage);
+	String stxRole = (stxPage == null) ? null : SiteTextMgr.previewRole(stxPage);   // 돌보미 · 보호자 · 기관 화면으로 띄우는 곳
+	Vector<String> stxNames = (stxRole != null && stxPath != null) ? stxMgr.listPersonNames() : new Vector<String>();   // 가릴 이름
+%>
+<style>
+.stx{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:start}
+.stx-side{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:12px;position:sticky;top:96px}
+.stx-side input{width:100%;height:40px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:13px;margin-bottom:2px}
+.stx-side h4{margin:12px 0 4px;padding-left:8px;font-size:12px;color:#9ba7a4;font-weight:700}
+.stx-pg{display:flex;align-items:center;padding:8px 10px;border-radius:10px;font-size:14px;color:var(--text);text-decoration:none}
+.stx-pg:hover{background:var(--bg)}
+.stx-pg.on{background:var(--mint-soft);color:var(--mint-dark);font-weight:700}
+.stx-pg .c{margin-left:auto;font-size:12px;color:#9ba7a4;font-weight:400}
+.stx-main{min-width:0;background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.stx-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
+.stx-head h2{margin:0;font-size:19px}
+.stx-head .meta{font-size:12.5px;color:var(--sub)}
+.stx-head .act{margin-left:auto;display:flex;gap:8px}
+.stx-guide{padding:10px 20px;background:#fbfdfc;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub);line-height:1.6}
+.stx-guide b{color:var(--mint-dark)}
+.stx-guide.warn{background:#fdf6f1;color:#9a5a37}
+/* 사이트 화면은 너비 1200px 기준이다. 칸이 좁으면 화면을 통째로 줄여서 보여 준다 (fit) */
+.stx-view{position:relative;overflow:hidden;height:calc(100vh - 230px);min-height:560px;background:var(--bg)}
+#stxFrame{position:absolute;left:0;top:0;width:1240px;border:0;background:var(--bg);transform-origin:0 0}
+.stx-view[hidden],.stx-box[hidden]{display:none}
+.stx-box{border-top:1px solid var(--line)}
+.stx-box h3{margin:0;padding:14px 20px 4px;font-size:15px}
+.stx-box p.d{margin:0;padding:0 20px 8px;font-size:12.5px;color:var(--sub)}
+.stx-row{display:grid;grid-template-columns:210px minmax(0,1fr) 92px;gap:16px;align-items:start;padding:13px 20px;border-top:1px solid #f0f4f3}
+.stx-row .lb b{display:block;font-size:13.5px;color:#3d4c48}
+.stx-row .lb small{display:block;font-size:11px;color:#b0bbb8;margin-top:3px;word-break:break-all}
+.stx-row .tx{font-size:14px;line-height:1.7;color:#2c3d3a;min-width:0;word-break:keep-all}
+.stx-row .ac{text-align:right}
+.stx-row.ed{background:#fbfefd}
+.stx-row.ed textarea{width:100%;border:1.5px solid var(--mint);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;resize:vertical;outline:0}
+.stx-row.ed .bt{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:8px}
+.stx-row.ed .n{margin-right:auto;font-size:12px;color:#9ba7a4}
+.stx-tok{display:inline-block;background:#fff4d6;border:1px solid #f1d98c;border-radius:5px;font-size:11px;padding:0 5px;color:#8a6a10;margin:0 1px}
+.stx-row.saved{animation:stxFl 1.6s}@keyframes stxFl{0%{background:#dff5ef}100%{background:transparent}}
+.stx-empty{padding:40px 20px;text-align:center;color:#9ba7a4;font-size:14px}
+</style>
+
+<% if (stxPage == null) { %>
+  <div class="card"><div class="stx-empty">등록된 화면 문구가 없습니다.</div></div>
+<% } else { %>
+<div class="stx">
+  <aside class="stx-side">
+    <input type="text" id="stxFind" placeholder="화면 이름으로 찾기">
+    <div id="stxList">
+<%   for (int stxG = 0; stxG < SiteTextMgr.GROUPS.length; stxG++) {
+       boolean stxHead = false;
+       for (String stxKey : stxCount.keySet()) {
+         if (!SiteTextMgr.GROUPS[stxG].equals(SiteTextMgr.pageGroup(stxKey))) continue;
+         if (!stxHead) { stxHead = true; %>
+      <h4><%= SiteTextMgr.GROUPS[stxG] %></h4>
+<%       } %>
+      <a class="stx-pg<%= stxKey.equals(stxPage) ? " on" : "" %>" data-name="<%= stxH(SiteTextMgr.pageName(stxKey)) %>"
+         href="?tab=siteText&amp;page=<%= java.net.URLEncoder.encode(stxKey, "UTF-8") %>"><%= stxH(SiteTextMgr.pageName(stxKey)) %><span class="c"><%= stxCount.get(stxKey) %></span></a>
+<%     }
+     } %>
+    </div>
+  </aside>
+
+  <section class="stx-main">
+    <div class="stx-head">
+      <h2><%= stxH(SiteTextMgr.pageName(stxPage)) %></h2>
+      <span class="meta">문구 <%= stxTexts.size() %>개<%= stxRole != null && stxPath != null ? " · " + stxRole + " 회원 화면" : "" %></span>
+<% if (stxPath != null) { %>
+      <span class="act"><button type="button" class="btn btn-ghost btn-sm" id="stxReload">처음 화면으로</button></span>
+<% } %>
+    </div>
+<% if (stxPath != null) { %>
+    <div class="stx-guide" id="stxGuide">
+<% if (stxRole != null) { %>
+      관리자는 들어갈 수 없는 화면이라 시연 자료의 <b><%= stxRole %></b> 회원 한 명의 화면으로 띄웠습니다. 문구 위치를 보기 위한 것이라 그 회원 이름으로 저장되거나 보내지는 것은 없고,
+      이름 · 연락처 · 주소 · 대화 내용 같은 개인 정보는 가려서 보여 드립니다.
+<% } else { %>
+      실제 화면입니다.
+<% } %>
+      <b>점선</b>으로 표시된 문구를 누르면 그 자리에서 고칠 수 있고, 저장하면 바로 반영됩니다.
+      같은 화면 안의 탭은 눌러 볼 수 있지만 다른 화면으로 넘어가는 링크와 저장 버튼은 막아 두었습니다.</div>
+    <div class="stx-view" id="stxView"><iframe id="stxFrame" title="<%= stxH(SiteTextMgr.pageName(stxPage)) %>" src="<%= request.getContextPath() + stxPath %>"></iframe></div>
+<% } else { %>
+    <div class="stx-guide warn">이 화면은 띄울 수 없어 문구 목록에서 고칩니다.</div>
+<% } %>
+    <div class="stx-box" id="stxBox"<%= stxPath != null ? " hidden" : "" %>>
+      <h3 id="stxBoxTitle"><%= stxPath != null ? "화면에 안 보이는 문구" : "문구 목록" %></h3>
+      <p class="d" id="stxBoxDesc"><b style="color:var(--mint-dark)">[[ ]]</b> 로 감싸면 강조됩니다. <b style="color:var(--mint-dark)">{n}</b> · <b style="color:var(--mint-dark)">{q}</b> 는 화면이 숫자·검색어를 넣는 자리라 지우면 안 됩니다.</p>
+      <div id="stxRows"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var CTX  = '<%=request.getContextPath()%>';
+  var PAGE = "<%= stxJs(stxPage) %>";
+  var PATH = <%= stxPath == null ? "null" : "\"" + stxJs(request.getContextPath() + stxPath) + "\"" %>;
+  /* 이 화면의 문구 — DB 의 최신 문구 */
+  var TEXTS = [
+<% for (int stxI = 0; stxI < stxTexts.size(); stxI++) { SiteTextBean stxB = stxTexts.get(stxI); %>
+    { k: "<%= stxJs(stxB.getTextKey()) %>", l: "<%= stxJs(stxB.getLabel()) %>", c: "<%= stxJs(stxB.getContent()) %>", m: "<%= "Y".equals(stxB.getMultiYn()) ? "Y" : "N" %>" }<%= stxI < stxTexts.size() - 1 ? "," : "" %>
+<% } %>
+  ];
+  /* 그 회원 화면으로 띄울 때 가릴 회원 이름 */
+  var NAMES = [<% for (int stxI = 0; stxI < stxNames.size(); stxI++) { %><%= stxI > 0 ? "," : "" %>"<%= stxJs(stxNames.get(stxI)) %>"<% } %>];
+  var frame = document.getElementById('stxFrame'), viewEl = document.getElementById('stxView');
+  /* 화면을 칸 너비에 맞춰 줄인다. 높이는 칸 높이를 같은 비율로 늘려 아래까지 스크롤되게 한다 */
+  function fit(){
+    if (!frame || !viewEl || viewEl.hidden) return;
+    var s = Math.min(1, viewEl.clientWidth / 1240);
+    frame.style.transform = 'scale(' + s + ')';
+    frame.style.height = Math.ceil(viewEl.clientHeight / s) + 'px';
+  }
+  fit(); window.addEventListener('resize', fit);
+  var box = document.getElementById('stxBox'), rowsEl = document.getElementById('stxRows');
+  var shown = TEXTS.map(function(t){ return t.k; });   // 목록에 보일 문구 (처음에는 전부)
+  var HINT = document.getElementById('stxBoxDesc').innerHTML;
+  var editing = null;
+
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function view(t){
+    var h = esc(t.c).replace(/\[\[(.+?)\]\]/g, '<b>$1</b>')
+                    .replace(/\{n\}/g, '<span class="stx-tok">숫자</span>').replace(/\{q\}/g, '<span class="stx-tok">검색어</span>');
+    return h.replace(/\n/g, '<br>');
+  }
+  function find(k){ for (var i = 0; i < TEXTS.length; i++) if (TEXTS[i].k === k) return TEXTS[i]; return null; }
+
+  /* ── 목록 (띄울 수 없는 화면 · 화면에 안 보이는 문구) ── */
+  function drawRows(){
+    var h = '';
+    shown.forEach(function(k){
+      var t = find(k); if (!t) return;
+      if (editing === k) {
+        h += '<div class="stx-row ed"><div class="lb"><b>' + esc(t.l) + '</b><small>' + esc(t.k) + '</small></div>'
+          +  '<div class="tx"><textarea id="stxTa" rows="' + (t.m === 'Y' ? 4 : 2) + '" maxlength="500">' + esc(t.c) + '</textarea>'
+          +  '<div class="bt"><span class="n" id="stxCnt"></span><button type="button" class="btn btn-ghost btn-sm" data-a="cancel">취소</button>'
+          +  '<button type="button" class="btn btn-primary btn-sm" data-a="save" data-k="' + esc(k) + '">저장</button></div></div><div></div></div>';
+      } else {
+        h += '<div class="stx-row" id="stxR_' + esc(k).replace(/\./g, '_') + '"><div class="lb"><b>' + esc(t.l) + '</b><small>' + esc(t.k) + '</small></div>'
+          +  '<div class="tx">' + view(t) + '</div><div class="ac"><button type="button" class="btn btn-ghost btn-sm" data-a="edit" data-k="' + esc(k) + '">고치기</button></div></div>';
+      }
+    });
+    rowsEl.innerHTML = h;
+    var ta = document.getElementById('stxTa');
+    if (ta) {
+      var cnt = function(){ document.getElementById('stxCnt').textContent = ta.value.length + ' / 500자'; };
+      ta.addEventListener('input', cnt); cnt(); ta.focus();
+    }
+  }
+  function save(k){
+    var t = find(k), ta = document.getElementById('stxTa');
+    var v = ta.value.replace(/\r\n?/g, '\n').trim();
+    if (t.m !== 'Y') v = v.replace(/\n/g, ' ');
+    if (!v) return warnField(ta, '문구를 비울 수는 없습니다.');
+    if (v.length > 500) return warnField(ta, '문구는 500자까지 적을 수 있습니다.');
+    if (t.c.indexOf('{n}') >= 0 && v.indexOf('{n}') < 0) return warnField(ta, '{n} 자리를 지우면 숫자가 나오지 않습니다.');
+    if (v === t.c) { editing = null; drawRows(); return; }
+    var body = new URLSearchParams();
+    body.append('key', k); body.append('page', PAGE); body.append('multi', t.m); body.append('content', v);
+    fetch(CTX + '/admin/siteTextProc.jsp', { method: 'POST', body: body })
+      .then(function(r){ return r.json(); })
+      .then(function(res){
+        if (res.login) {
+          toast(res.msg, true);
+          setTimeout(function(){ location.href = CTX + '/member/login.jsp?url=' + encodeURIComponent('/admin/index.jsp?tab=siteText&page=' + PAGE); }, 1500);
+          return;
+        }
+        if (!res.ok) { toast(res.msg, true); return; }
+        t.c = v; editing = null; drawRows();
+        var row = document.getElementById('stxR_' + k.replace(/\./g, '_')); if (row) row.classList.add('saved');
+        toast(res.msg);
+      })
+      .catch(function(){ toast('저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true); });
+  }
+  rowsEl.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'edit') { editing = b.dataset.k; drawRows(); }
+    else if (b.dataset.a === 'cancel') { editing = null; drawRows(); }
+    else if (b.dataset.a === 'save') save(b.dataset.k);
+  });
+
+  /* 화면을 띄울 수 없을 때 — 목록으로 */
+  function fallback(msg){
+    if (viewEl) viewEl.hidden = true;
+    var g = document.getElementById('stxGuide'), rl = document.getElementById('stxReload');
+    if (g) { g.className = 'stx-guide warn'; g.textContent = msg; }
+    if (rl) rl.hidden = true;
+    document.getElementById('stxBoxTitle').textContent = '문구 목록';
+    shown = TEXTS.map(function(t){ return t.k; });
+    box.hidden = false; drawRows();
+  }
+
+  /* ── 개인 정보 가리기 (그 회원 화면으로 띄울 때만, 10월 7일 추가) ──
+     점선 문구(st-edit)와 고치는 창은 건드리지 않는다. 화면에만 가려 보일 뿐 DB 는 그대로다 */
+  var nameRe = NAMES.length ? new RegExp('(?<![가-힣])(' + NAMES.map(function(n){ return n.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'); }).join('|') + ')(?![가-힣])', 'g') : null;
+  var PHONE = /(?<!\d)(0\d{1,2})[-.\s]?\d{3,4}[-.\s]?(\d{4})(?!\d)/g;
+  var MAIL  = /([\w.-]{1,2})[\w.-]*@([\w-]+(\.[\w-]+)+)/g;
+  var ADDR  = /([가-힣]+[구군])\s+[가-힣0-9]+(로|길)\s*\d+[^\n,·|]*/g;   // 도로명 주소는 구까지만
+  function maskName(n){   // 김영희 → 김○희, 이산 → 이○
+    return n.length <= 2 ? n.charAt(0) + '○' : n.charAt(0) + new Array(n.length - 1).join('○') + n.charAt(n.length - 1);
+  }
+  function maskText(t){
+    if (nameRe) t = t.replace(nameRe, maskName);
+    return t.replace(PHONE, '$1-****-$2').replace(MAIL, '$1***@$2').replace(ADDR, '$1 ○○○');
+  }
+  function skip(el){ return !el || !!el.closest('.st-edit, .st-pop, script, style'); }
+  function maskNode(nd){
+    if (skip(nd.parentElement)) return;
+    var v = maskText(nd.nodeValue); if (v !== nd.nodeValue) nd.nodeValue = v;
+  }
+  function maskAll(root){
+    var doc = root.ownerDocument;
+    /* 대화 말풍선 · 제안 메시지 */
+    root.querySelectorAll('.msg .bub, .note .tx').forEach(function(el){
+      if (!skip(el) && !el.querySelector('.st-edit') && el.textContent !== '(대화 내용은 가렸습니다)') el.textContent = '(대화 내용은 가렸습니다)';
+    });
+    /* 표의 주소는 구까지만, 상황 설명은 통째로 */
+    root.querySelectorAll('dt').forEach(function(dt){
+      var dd = dt.nextElementSibling, k = dt.textContent.trim();
+      if (!dd || dd.tagName !== 'DD' || skip(dd) || dd.querySelector('.st-edit') || dd.getAttribute('data-stx-mask')) return;
+      if (k.indexOf('주소') >= 0) {
+        var m = dd.textContent.trim().match(/^(.*?[가-힣]+구)(\s|$)/);
+        dd.setAttribute('data-stx-mask', 'Y'); dd.textContent = (m ? m[1] + ' ' : '') + '○○○';
+      } else if (k.indexOf('상황 설명') >= 0) {
+        dd.setAttribute('data-stx-mask', 'Y'); dd.textContent = '(상황 설명은 가렸습니다)';
+      }
+    });
+    /* 이름 · 전화번호 · 이메일 */
+    var w = doc.createTreeWalker(root, 4), nd, list = [];   // 4 = 글자 노드
+    while ((nd = w.nextNode())) list.push(nd);
+    list.forEach(maskNode);
+    /* 입력칸에 채워진 값 */
+    root.querySelectorAll('input[type=text], input[type=tel], input[type=email], input:not([type]), textarea').forEach(function(f){
+      if (skip(f) || !f.value) return;
+      if (/addr/i.test(f.name || '')) { f.value = '○○○'; return; }
+      var v = maskText(f.value); if (v !== f.value) f.value = v;
+    });
+  }
+
+  /* ── 화면 띄우기 ── */
+  if (frame) {
+    var base = PATH.split('?')[0];
+    var AS = new URL(PATH, location.href).searchParams.get('stxAs');   // 그 회원 화면으로 띄우는 중이면 회원 아이디
+    var shownOnce = false, backOnce = false;
+    frame.addEventListener('load', function(){
+      var doc, win;
+      try { doc = frame.contentDocument; win = frame.contentWindow; } catch (e) { doc = null; }
+      if (!doc || !doc.body) { fallback('화면을 열지 못해 문구 목록에서 고칩니다.'); return; }
+      /* 다른 화면으로 돌려보내졌거나, 이 화면의 문구 칸이 하나도 없으면 관리자가 볼 수 없는 화면이다 */
+      if (win.location.pathname !== base || !doc.querySelector('.st-edit[data-page="' + PAGE + '"]')) {
+        /* 한 번 잘 열린 뒤 화면 안의 이동이 다른 곳으로 튕겼으면 처음 화면으로 돌아간다 */
+        if (shownOnce && !backOnce) { backOnce = true; toast('그 이동은 여기서 보여 드릴 수 없어 처음 화면으로 돌아갑니다.'); frame.src = PATH; return; }
+        fallback('이 화면을 띄울 시연 자료가 없어 문구 목록에서 고칩니다.');
+        return;
+      }
+      shownOnce = true; backOnce = false;
+      /* 그 회원 화면이면 개인 정보부터 가린다. 나중에 화면이 덧붙이는 내용(새 메시지 등)도 가린다 */
+      if (AS) {
+        maskAll(doc.body);
+        new win.MutationObserver(function(ms){
+          ms.forEach(function(m){
+            m.addedNodes.forEach(function(nd){ if (nd.nodeType === 1) maskAll(nd); else if (nd.nodeType === 3) maskNode(nd); });
+          });
+        }).observe(doc.body, { childList: true, subtree: true });
+      }
+      /* 문구 고치기를 켠 상태로 연다 (점선이 생기고 문구를 누르면 고치는 창이 뜬다) */
+      doc.body.classList.add('st-on');
+      /* 같은 화면의 탭 이동만 허락하고, 다른 화면으로 가는 링크·저장 버튼은 막는다 */
+      doc.addEventListener('click', function(e){
+        var a = e.target.closest ? e.target.closest('a[href]') : null;
+        if (a && !e.defaultPrevented) {
+          var u; try { u = new URL(a.href, win.location.href); } catch (x) { u = null; }
+          if (!u || u.pathname !== base || a.target) { e.preventDefault(); toast('문구를 고치는 중에는 다른 화면으로 넘어가지 않습니다.'); }
+        }
+      }, true);
+      /* 그 회원 화면으로 띄운 중이면 같은 화면의 탭 링크에도 회원 아이디를 붙여 둔다 */
+      if (AS) doc.querySelectorAll('a[href]').forEach(function(a){
+        var hv = a.getAttribute('href');
+        if (!hv || hv.charAt(0) === '#' || hv.indexOf('javascript:') === 0) return;
+        var u; try { u = new URL(a.href, win.location.href); } catch (x) { return; }
+        if (u.pathname !== base || u.searchParams.get('stxAs') === AS) return;
+        u.searchParams.set('stxAs', AS); a.href = u.href;
+      });
+      doc.addEventListener('submit', function(e){ e.preventDefault(); toast('문구를 고치는 중에는 저장 버튼이 동작하지 않습니다.'); }, true);
+      /* 화면에 안 보이는 문구는 아래 목록으로 */
+      var seen = {};
+      doc.querySelectorAll('[data-key]').forEach(function(el){ seen[el.getAttribute('data-key')] = true; });
+      shown = TEXTS.filter(function(t){ return !seen[t.k]; }).map(function(t){ return t.k; });
+      document.getElementById('stxBoxTitle').textContent = '지금 화면에 안 보이는 문구 ' + shown.length + '개';
+      document.getElementById('stxBoxDesc').innerHTML = '다른 탭에 있거나 목록이 비었을 때처럼 특정 상황에서만 나오는 문구입니다. 여기서 바로 고칠 수 있습니다. ' + HINT;
+      box.hidden = (shown.length === 0);
+      editing = null; drawRows();
+    });
+    document.getElementById('stxReload').addEventListener('click', function(){ frame.src = PATH; });
+  } else {
+    drawRows();
+  }
+
+  /* 왼쪽 화면 목록 찾기 — 화면 이름으로 거른다 */
+  document.getElementById('stxFind').addEventListener('input', function(){
+    var q = this.value.trim();
+    document.querySelectorAll('#stxList .stx-pg').forEach(function(a){
+      a.style.display = (!q || a.getAttribute('data-name').indexOf(q) >= 0) ? '' : 'none';
+    });
+    document.querySelectorAll('#stxList h4').forEach(function(h){
+      var n = h.nextElementSibling, any = false;
+      while (n && n.tagName !== 'H4') { if (n.style.display !== 'none') any = true; n = n.nextElementSibling; }
+      h.style.display = any ? '' : 'none';
+    });
+  });
+})();
+</script>
+<% } %>

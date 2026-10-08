@@ -345,35 +345,34 @@
 	bean.setContent(content.trim());
 	bean.setGu(guKey);
 	
+	 int agencyNo = 0;
+	 AgencyMgr agencyMgr = new AgencyMgr();
+	
 	/* 후기인 경우 대여번호와 만족도 저장 */
 	if(isReview){
 		bean.setRentalNo(rentalNo);
 		bean.setSatisfaction(satisfaction);
 	}
 	
-	if ("QNA".equals(category)) {
-		if (agencyNoStr == null || "".equals(agencyNoStr.trim())) {
-			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
-			return;
-		}
+	// 질문(QNA)은 일반 커뮤니티 질문과 기관 질문을 모두 허용
+	// agency_no가 있으면 기관 질문, 없으면 일반 커뮤니티 질문
+	if ("QNA".equals(category) && agencyNoStr != null && !"".equals(agencyNoStr.trim())) {
+	    try {
+	        agencyNo = Integer.parseInt(agencyNoStr);
+	    } catch (NumberFormatException e) {
+	        response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	        return;
+	    }
 
-		int agencyNo = 0;
-		try {
-			agencyNo = Integer.parseInt(agencyNoStr);
-		} catch (NumberFormatException e) {
-			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
-			return;
-		}
+	    AgencyBean agency = agencyMgr.getAgency(agencyNo);
 
-		AgencyMgr agencyMgr = new AgencyMgr();
-		AgencyBean agency = agencyMgr.getAgency(agencyNo);
-		if (agency == null) {
-			response.sendRedirect(request.getContextPath() + "/share/search.jsp");
-			return;
-		}
-
-		bean.setAgencyNo(agencyNo);
+	    if (agency == null) {
+	        response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	        return;
+	    }
 	}
+	
+	bean.setAgencyNo(agencyNo);
 	
 	mgr.insertBoard(bean);
 

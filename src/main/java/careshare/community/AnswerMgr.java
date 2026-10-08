@@ -221,7 +221,7 @@ public class AnswerMgr {
 	}
 
 	/** 사람 이름은 가운데를 가리고, 기관명은 호출한 쪽에서 그대로 쓴다. */
-	private String maskName(String name) {
+	public String maskName(String name) {
 		if (name == null || name.length() == 0) return "";
 		StringBuffer sb = new StringBuffer();
 		sb.append(name.charAt(0));

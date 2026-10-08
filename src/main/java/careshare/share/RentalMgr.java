@@ -4,8 +4,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.Vector;
 
+import careshare.common.AlarmBean;
+import careshare.common.AlarmMgr;
 import careshare.common.DBConnectionMgr;
 
 public class RentalMgr {
@@ -31,8 +34,9 @@ public class RentalMgr {
 			con = pool.getConnection();
 			sql = "select r.* from rental r "
 			        + "join product p on p.product_no = r.product_no "
+			        + "join member m on m.member_id = r.member_id "
 			        + "where p.agency_no = ? "
-			        + "order by r.rental_no desc";
+			        + "order by case when r.ext_status = 'REQUESTED' and m.rent_grade = 'EXCELLENT' then 0 else 1 end, r.rental_no desc";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			rs = pstmt.executeQuery();
@@ -86,6 +90,38 @@ public class RentalMgr {
 			pool.freeConnection(con, pstmt, rs);
 		}
 		return vlist;
+	}
+
+	/**
+	 * 기관 대여 목록의 신청자 대여 신뢰 등급을 한 번에 읽는다.
+	 * RentalBean은 rental 테이블 컬럼을 기준으로 유지하고, 목록 화면의 표시용 값은 별도 맵으로 돌려준다.
+	 */
+	public HashMap<Integer, String> getRentalRentGradeMap(int agencyNo) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+		HashMap<Integer, String> gradeMap = new HashMap<Integer, String>();
+
+		try {
+			con = pool.getConnection();
+			sql = "select r.rental_no, m.rent_grade from rental r "
+					+ "join product p on p.product_no = r.product_no "
+					+ "join member m on m.member_id = r.member_id "
+					+ "where p.agency_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, agencyNo);
+			rs = pstmt.executeQuery();
+
+			while (rs.next()) {
+				gradeMap.put(rs.getInt("rental_no"), rs.getString("rent_grade"));
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		} finally {
+			pool.freeConnection(con, pstmt, rs);
+		}
+		return gradeMap;
 	}
 	
 	/**
@@ -249,6 +285,7 @@ public class RentalMgr {
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
 	    String sql = null;
+	    boolean committed = false;
 
 	    try {
 	        con = pool.getConnection();
@@ -278,6 +315,7 @@ public class RentalMgr {
 
 	        if (itemResult == 1) {
 	            con.commit();
+	            committed = true;
 	        } else {
 	            con.rollback();
 	        }
@@ -303,6 +341,14 @@ public class RentalMgr {
 	            e.printStackTrace();
 	        }
 	        pool.freeConnection(con, pstmt1);
+	    }
+
+	    if (committed) {
+	        RentalBean returnedRental = getRental(rentalNo);
+	        if (returnedRental != null && returnedRental.getMemberId() != null
+	                && !returnedRental.getMemberId().trim().isEmpty()) {
+	            updateRentGrade(returnedRental.getMemberId());
+	        }
 	    }
 	}
 	
@@ -466,7 +512,7 @@ public class RentalMgr {
 	 * 점검 결과와 비고를 저장하고 결과에 따라 실물 상태를 변경
 	 * 두 작업은 하나의 트랜잭션으로 처리
 	 */
-	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo) {
+	public void checkRental(int rentalNo, int itemNo, String checkResult, String checkMemo, String cleanDate) {
 	    Connection con = null;
 	    PreparedStatement pstmt1 = null;
 	    PreparedStatement pstmt2 = null;
@@ -510,13 +556,36 @@ public class RentalMgr {
 
 	        /*
 	         * 점검 결과에 따라 실물 상태 변경
-	         * 점검 처리는 소독 완료된 경우에만 가능하므로 최근 소독일도 함께 갱신
+	         * - 정상: 대여 가능 상태로 변경하고 소독일 갱신
+	         * - 수리/폐기: 상태만 변경하고 기존 소독일 유지
 	         */
-	        sql = "update item set status = ?, last_clean_date = curdate() where item_no = ? and status = 'CHECKING'";
-	        pstmt2 = con.prepareStatement(sql);
-	        pstmt2.setString(1, itemStatus);
-	        pstmt2.setInt(2, itemNo);
-	        int itemResult = pstmt2.executeUpdate();
+	        int itemResult = 0;
+
+	        if ("NORMAL".equals(checkResult)) {
+
+	            /* 정상인 경우 소독일도 함께 갱신 */
+	            sql = "update item set status = ?, last_clean_date = ? "
+	                + "where item_no = ? and status = 'CHECKING'";
+
+	            pstmt2 = con.prepareStatement(sql);
+	            pstmt2.setString(1, itemStatus);
+	            pstmt2.setString(2, cleanDate);
+	            pstmt2.setInt(3, itemNo);
+
+	            itemResult = pstmt2.executeUpdate();
+
+	        } else {
+
+	            /* 수리 또는 폐기인 경우 기존 소독일은 변경하지 않음 */
+	            sql = "update item set status = ? "
+	                + "where item_no = ? and status = 'CHECKING'";
+
+	            pstmt2 = con.prepareStatement(sql);
+	            pstmt2.setString(1, itemStatus);
+	            pstmt2.setInt(2, itemNo);
+
+	            itemResult = pstmt2.executeUpdate();
+	        }
 
 	        if (itemResult != 1) {
 	            con.rollback();
@@ -615,19 +684,33 @@ public class RentalMgr {
 	 * 연체 없이 기한 내 반납 5회 이상이면 EXCELLENT
 	 * 그 외에는 NORMAL로 처리
 	 */
-	public void updateRentGrade(String memberId) {
+	public boolean updateRentGrade(String memberId) {
 	    Connection con = null;
 	    PreparedStatement pstmt = null;
 	    ResultSet rs = null;
 	    String sql = null;
+	    boolean alarmInserted = false;
 
 	    int normalCount = 0;
 	    int overdueCount = 0;
 	    int maxOverdueDays = 0;
 	    String rentGrade = "NORMAL";
+	    String previousGrade = null;
 
 	    try {
 	        con = pool.getConnection();
+
+	        sql = "select rent_grade from member where member_id = ?";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setString(1, memberId);
+	        rs = pstmt.executeQuery();
+	        if (rs.next()) {
+	            previousGrade = rs.getString(1);
+	        }
+	        rs.close();
+	        rs = null;
+	        pstmt.close();
+	        pstmt = null;
 
 	        sql = "select "
 	        	    + "sum(case when status = 'RETURNED' "
@@ -668,13 +751,29 @@ public class RentalMgr {
 	        pstmt = con.prepareStatement(sql);
 	        pstmt.setString(1, rentGrade);
 	        pstmt.setString(2, memberId);
-	        pstmt.executeUpdate();
+	        int changed = pstmt.executeUpdate();
+
+	        /* 실제 등급 값이 바뀐 경우에만 기존 공통 알림으로 안내한다. */
+	        if (changed == 1 && previousGrade != null && !previousGrade.equals(rentGrade)) {
+	            AlarmBean alarm = new AlarmBean();
+	            alarm.setMemberId(memberId);
+	            alarm.setAlarmKind("ADMIN");
+	            alarm.setContent("대여 신뢰 등급이 변경되었습니다. 현재 등급은 "
+                    + rentGrade + "입니다. 마이페이지에서 확인해 주세요.");
+	            alarm.setLinkUrl("/mypage/index.jsp?tab=trust");
+
+	            pstmt.close();
+	            pstmt = null;
+	            new AlarmMgr().insertAlarm(alarm);
+	            alarmInserted = true;
+	        }
 
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	    } finally {
 	        pool.freeConnection(con, pstmt, rs);
 	    }
+	    return alarmInserted;
 	}
 	
 	/**
@@ -995,6 +1094,89 @@ public class RentalMgr {
 		} finally {
 			pool.freeConnection(con, pstmt);
 		}
+	}
+	
+	/**
+	 * 해당 기관의 연체 대여 건 목록 조회
+	 * 연체 알림 생성에 사용
+	 */
+	public Vector<RentalBean> getOverdueRentalList(int agencyNo) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+	                   + "from rental r "
+	                   + "join product p on r.product_no = p.product_no "
+	                   + "where p.agency_no = ? and r.status = 'OVERDUE'";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setDueDate(rs.getString("due_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
+	}
+	
+	/**
+	 * 해당 기관의 반납 1일 전 대여 건 목록 조회
+	 * 반납 예정 알림 생성에 사용
+	 */
+	public Vector<RentalBean> getTomorrowReturnRentalList(int agencyNo) {
+
+	    Connection con = null;
+	    PreparedStatement pstmt = null;
+	    ResultSet rs = null;
+	    Vector<RentalBean> vlist = new Vector<RentalBean>();
+
+	    try {
+	        con = pool.getConnection();
+	        String sql = "select r.rental_no, r.member_id, r.product_no, r.due_date, p.item_name "
+	                   + "from rental r "
+	                   + "join product p on r.product_no = p.product_no "
+	                   + "where p.agency_no = ? and r.status = 'RENTED' and r.due_date = date_add(curdate(), interval 1 day)";
+	        pstmt = con.prepareStatement(sql);
+	        pstmt.setInt(1, agencyNo);
+	        rs = pstmt.executeQuery();
+
+	        while (rs.next()) {
+	            RentalBean bean = new RentalBean();
+
+	            bean.setRentalNo(rs.getInt("rental_no"));
+	            bean.setMemberId(rs.getString("member_id"));
+	            bean.setProductNo(rs.getInt("product_no"));
+	            bean.setDueDate(rs.getString("due_date"));
+	            bean.setItemName(rs.getString("item_name"));
+
+	            vlist.add(bean);
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    } finally {
+	        pool.freeConnection(con, pstmt, rs);
+	    }
+	    return vlist;
 	}
 	
 	/* ── 아래 둘은 쉐어① 이 만든 것. 대여 신청(RNT-01)에 쓴다 ── */

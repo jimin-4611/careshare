@@ -41,8 +41,14 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 <script>alert('이미 쓰고 있는 아이디입니다.');</script>
 <% } %>
 
+<%
+/* ★ 화면 안내 문구는 DB(site_text)에서 읽는다 (10월 7일 수정).
+     이 화면은 로그인한 관리자가 메뉴로 들어올 수 없으므로 화면 위 "문구 고치기" 대신
+     관리자 화면의 "문구 수정" 탭에서 고친다. 입력칸 이름·버튼·오류 메시지는 코드에 둔다. */
+careshare.common.PageText pageTxt = new careshare.common.PageText("member/join", "ADMIN".equals(session.getAttribute("typeKey")));
+%>
 <section class="page-head">
-  <div class="page-head-inner"><h1>회원가입</h1><p>가입 유형에 따라 쓰실 수 있는 기능이 달라집니다.</p></div>
+  <div class="page-head-inner"><h1><%= pageTxt.text("member.join.head.title") %></h1><p><%= pageTxt.text("member.join.head.desc") %></p></div>
 </section>
 
 <main>
@@ -50,21 +56,21 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 <form method="post" action="<%=request.getContextPath()%>/member/joinProc.jsp" id="jf" novalidate>
 
   <div class="card2">
-    <h2>어떤 분이신가요?<span class="req">*</span></h2>
-    <p class="sh">가입 후에는 바꿀 수 없습니다. 기관은 관리자 승인 뒤에 쓰실 수 있습니다.</p>
+    <h2><%= pageTxt.text("member.join.type.title") %><span class="req">*</span></h2>
+    <p class="sh"><%= pageTxt.text("member.join.type.desc") %></p>
     <div class="type-pick">
       <%-- 보호자의 회원 유형 코드는 USER 다 (DB 설계서 5.1). top.jsp · 돌봄 찾기 홈이 USER 로 구분한다. --%>
       <label><input type="radio" name="member_type" value="USER" checked>
-        <span><b>보호자</b><small>돌봄이 필요한<br>가족이 있어요</small></span></label>
+        <span><b>보호자</b><small><%= pageTxt.text("member.join.type.user") %></small></span></label>
       <label><input type="radio" name="member_type" value="CAREGIVER">
-        <span><b>돌보미</b><small>돌봄 일을<br>하고 싶어요</small></span></label>
+        <span><b>돌보미</b><small><%= pageTxt.text("member.join.type.caregiver") %></small></span></label>
       <label><input type="radio" name="member_type" value="AGENCY">
-        <span><b>기관</b><small>복지용구를<br>빌려드려요</small></span></label>
+        <span><b>기관</b><small><%= pageTxt.text("member.join.type.agency") %></small></span></label>
     </div>
   </div>
 
   <div class="card2">
-    <h2>계정 정보</h2>
+    <h2><%= pageTxt.text("member.join.account.title") %></h2>
     <div class="field">
       <label>아이디<span class="req">*</span></label>
       <div class="inline">
@@ -87,7 +93,7 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
   </div>
 
   <div class="card2">
-    <h2>연락처와 주소</h2>
+    <h2><%= pageTxt.text("member.join.contact.title") %></h2>
     <div class="row">
       <div class="field">
         <label>이름<span class="req">*</span></label>
@@ -111,7 +117,7 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
       <input type="text" name="address1" id="addr1" placeholder="기본 주소" readonly
              style="margin-top:8px;background:#f6f9f8">
       <input type="text" name="address2" maxlength="100" placeholder="상세 주소 (동·호수)" style="margin-top:8px">
-      <p class="chk-msg ok" style="color:#8a9694">부산광역시 안의 주소만 가입할 수 있습니다.</p>
+      <p class="chk-msg ok" style="color:#8a9694"><%= pageTxt.text("member.join.addr.note") %></p>
     </div>
   </div>
 
@@ -120,8 +126,8 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
        커뮤니티 홈의 맞춤 글과 돌봄 찾기 홈의 맞춤 돌보미 추천이 이 값을 쓴다.
        가입 뒤에는 마이페이지의 돌봄 프로필에서 고칠 수 있다. --%>
   <div class="card2 only" data-for="USER">
-    <h2>돌봄이 필요한 분</h2>
-    <p class="sh">여러 분을 고를 수 있습니다. 지금 고르지 않으셔도 마이페이지에서 정하실 수 있습니다.</p>
+    <h2><%= pageTxt.text("member.join.target.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.join.target.desc") %></p>
     <div class="choice-grid">
       <label><input type="checkbox" name="target" value="SENIOR"><span>어르신</span></label>
       <label><input type="checkbox" name="target" value="DISABLED"><span>장애가 있는 가족</span></label>
@@ -135,28 +141,26 @@ main{width:560px;margin:0 auto;padding:40px 0 100px}
 
   <!-- 돌보미를 고르면 나오는 부분 -->
   <div class="card2 only" data-for="CAREGIVER">
-    <h2>돌보미 프로필</h2>
-    <p class="sh">가입을 마치면 바로 돌보미 등록 화면으로 넘어갑니다.</p>
+    <h2><%= pageTxt.text("member.join.cg.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.join.cg.desc") %></p>
     <p style="font-size:13px;color:#5b6b68;line-height:1.8;margin:0">
-      가능한 요일과 시각, 할 수 있는 일, 활동 지역, 자격증을 그 화면에서 받습니다.
-      등록을 마치셔야 보호자에게 추천됩니다.
+      <%= pageTxt.text("member.join.cg.note") %>
     </p>
   </div>
 
   <!-- 기관을 고르면 나오는 부분 -->
   <div class="card2 only" data-for="AGENCY">
-    <h2>기관 정보</h2>
-    <p class="sh">가입을 마치면 기관 등록 화면으로 넘어갑니다. 관리자 승인 뒤에 물품을 올리실 수 있습니다.</p>
+    <h2><%= pageTxt.text("member.join.agency.title") %></h2>
+    <p class="sh"><%= pageTxt.text("member.join.agency.desc") %></p>
     <p style="font-size:13px;color:#5b6b68;line-height:1.8;margin:0">
-      사업자등록번호, 기관 주소, 운영 시간, 사업자등록증 사본을 그 화면에서 받습니다.
+      <%= pageTxt.text("member.join.agency.note") %>
     </p>
   </div>
 
   <div class="card2">
     <label class="agree">
       <input type="checkbox" id="jagree" required>
-      <span>이용약관과 개인정보 처리방침에 동의합니다.
-        매칭이 확정되기 전에는 실명과 연락처가 상대방에게 보이지 않습니다.</span>
+      <span><%= pageTxt.text("member.join.agree") %></span>
     </label>
     <button type="submit" class="btn btn-primary" style="width:100%;height:50px;margin-top:20px">
       가입하기</button>

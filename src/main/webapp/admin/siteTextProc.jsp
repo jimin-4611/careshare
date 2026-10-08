@@ -53,6 +53,12 @@ if (key == null || !key.matches("[a-z0-9._]{1,50}")
 
 SiteTextMgr mgr = new SiteTextMgr();
 SiteTextBean old = mgr.getText(key);
+/* 이미 등록된 문구는 원래 속한 화면에서만 고친다.
+   DB 에 아직 없는 문구를 PageText 화면에서 처음 채우는 기존 기능은 그대로 둔다. */
+if (old != null && !pageKey.equals(old.getPageKey())) {
+	out.print(res(false, "고칠 문구를 찾지 못했습니다."));
+	return;
+}
 /* 여러 줄 문구인지는 표의 값을 따른다. 표에 없던 문구만 화면이 보낸 값(multi)을 쓴다 */
 boolean multi = (old != null) ? "Y".equals(old.getMultiYn()) : "Y".equals(request.getParameter("multi"));
 

@@ -1,9 +1,39 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.community.*" %>
+<%@ page import="careshare.common.MemberBean" %>
+<%@ page import="careshare.common.MemberMgr" %>
 <%@ page import="careshare.common.UploadFileBean" %>
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
+<%!
+	static String h(String v) {
+		if (v == null) return "";
+		return v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+				.replace("\"", "&quot;").replace("'", "&#39;");
+	}
+	static String writerRoleName(String memberType) {
+		if ("USER".equals(memberType)) return "보호자";
+		if ("CAREGIVER".equals(memberType)) return "돌보미";
+		if ("AGENCY".equals(memberType)) return "기관";
+		if ("ADMIN".equals(memberType)) return "관리자";
+		return "";
+	}
+	static String writerRoleClass(String memberType) {
+		if ("USER".equals(memberType)) return "b-mint";
+		if ("CAREGIVER".equals(memberType)) return "b-yellow";
+		if ("AGENCY".equals(memberType)) return "read-role-blue";
+		if ("ADMIN".equals(memberType)) return "b-danger";
+		return "b-gray";
+	}
+	static String writerName(AnswerMgr answerMgr, MemberBean member) {
+		if (member == null) return "탈퇴한 회원";
+		if ("ADMIN".equals(member.getMemberType())) return "관리자";
+		if ("WITHDRAWN".equals(member.getStatus())) return "탈퇴한 회원";
+		if ("AGENCY".equals(member.getMemberType())) return member.getName() == null ? "" : member.getName();
+		return answerMgr.maskName(member.getName());
+	}
+%>
 <%
 /* 화면 19 · 게시글 상세
    답변 조회·등록·채택, 댓글 조회, 도움됐어요 조회·등록까지 연결했다 
@@ -12,16 +42,27 @@ request.setAttribute("menu", "community");
 request.setAttribute("title", "게시글 상세");
 int boardNo = 0;
 try { boardNo = Integer.parseInt(request.getParameter("board_no")); } catch (Exception e2) {}
+String memberId = (String)session.getAttribute("idKey");
+boolean adminViewer = "ADMIN".equals(session.getAttribute("typeKey"));
 
 BoardMgr mgr = new BoardMgr();
 BoardBean board = null;
 if (boardNo > 0) {
-	board = mgr.getBoard(boardNo, (String)session.getAttribute("idKey"));
+	board = mgr.getBoard(boardNo, memberId, adminViewer);
 }
-if (board == null) {
+if (board == null || ("HIDDEN".equals(board.getStatus()) && !adminViewer)) {
 	response.sendRedirect(request.getContextPath() + "/community/list.jsp");
 	return;
 }
+
+int hiddenBoardPage = 1;
+try { hiddenBoardPage = Integer.parseInt(request.getParameter("hiddenBoardPage")); } catch (Exception e3) {}
+if (hiddenBoardPage < 1) hiddenBoardPage = 1;
+String adminReturnUrl = request.getContextPath()
+		+ "/admin/index.jsp?tab=report&reportTab=hidden&hiddenBoardPage=" + hiddenBoardPage;
+
+mgr.increaseHit(boardNo);
+board.setHit(board.getHit() + 1);
 
 HashMap<String, String> catMap = mgr.getCategoryMap();
 String categoryName = catMap.get(board.getCategory());
@@ -38,9 +79,16 @@ if ("QNA".equals(board.getCategory()) && board.getAgencyNo() > 0) {
 	agency = new AgencyMgr().getAgency(board.getAgencyNo());
 }
 
+AnswerMgr answerMgr = new AnswerMgr();
+MemberMgr memberMgr = new MemberMgr();
+MemberBean boardMember = memberMgr.getMember(board.getMemberId());
+String boardWriterName = writerName(answerMgr, boardMember);
+String boardWriterRoleName = writerRoleName(boardMember == null ? null : boardMember.getMemberType());
+String boardWriterRoleClass = writerRoleClass(boardMember == null ? null : boardMember.getMemberType());
+HashMap<String, MemberBean> commentMemberMap = new HashMap<String, MemberBean>();
 Vector<AnswerBean> answerList = new Vector<AnswerBean>();
 if ("QNA".equals(board.getCategory())) {
-	answerList = new AnswerMgr().getAnswerList(boardNo);
+	answerList = answerMgr.getAnswerList(boardNo);
 }
 
 Vector<CommentBean> boardCommentList = mgr.getCommentList("BOARD", boardNo);
@@ -81,44 +129,51 @@ boolean canPick = session.getAttribute("idKey") != null
 %>
 <%@ include file="/inc/top.jsp" %>
 
+<style>
+  .read-role-blue{background:#eef6fb;color:#4d7da5}
+</style>
+
 <section class="page-head">
   <div class="page-head-inner">
-    <div class="crumb">커뮤니티 &nbsp;›&nbsp; <b><%=categoryName%></b></div>
+    <div class="crumb">커뮤니티 &nbsp;›&nbsp; <b><%=h(categoryName)%></b></div>
     <h1>게시글 상세</h1>
   </div>
 </section>
 
 <main class="wrap" style="display:flex;gap:24px;align-items:flex-start;">
   <div class="detail-col" style="display:grid;gap:18px;">
-  <% if ("HIDDEN".equals(board.getStatus())) { %>
-    <div class="notice-line">신고 처리로 비공개 전환된 글입니다. 작성자 본인에게만 보입니다.</div>
-  <% } %>
-
   <article class="card">
     <div class="card-head">
       <h2>게시글</h2>
-      <span><%=board.getRegDate()%></span>
+      <% if ("HIDDEN".equals(board.getStatus())) { %>
+        <strong class="badge b-yellow" style="margin-left:auto;">관리자에 의해 비공개 처리된 글입니다</strong>
+      <% } %>
+      <span><%=h(board.getRegDate())%></span>
     </div>
     <p>
-      <span class="badge b-mint"><%=categoryName%></span>
+      <span class="badge b-mint"><%=h(categoryName)%></span>
       <span class="badge b-gray"><%=statusName%></span>
       <% if (agency != null) { %>
-        <span class="badge b-yellow"><%=agency.getAgencyName()%>기관에 한 질문</span>
+        <span class="badge b-yellow"><%=h(agency.getAgencyName())%>기관에 한 질문</span>
       <% } %>
     </p>
-    <h2><%=board.getTitle()%></h2>
-    <p class="sh"><%=board.getWriterName()%> · <%=board.getGu()%> · <%=board.getRegDate()%> · 조회 <%=board.getHit()%></p>
+    <h2><%=h(board.getTitle())%></h2>
+    <p class="sh"><%=h(boardWriterName)%>
+      <% if (boardWriterRoleName.length() > 0) { %>
+        <span class="badge <%=boardWriterRoleClass%>"><%=h(boardWriterRoleName)%></span>
+      <% } %>
+      · <%=h(board.getGu())%> · <%=h(board.getRegDate())%> · 조회 <%=board.getHit()%></p>
 
     <% if (board.getTagNames() != null && board.getTagNames().length() > 0) { %>
       <p>
       <% StringTokenizer tags = new StringTokenizer(board.getTagNames(), ",");
          while (tags.hasMoreTokens()) { %>
-        <span class="badge b-gray"><%=tags.nextToken()%></span>
+        <span class="badge b-gray"><%=h(tags.nextToken())%></span>
       <% } %>
       </p>
     <% } %>
 
-    <div style="white-space:pre-wrap;"><%=board.getContent()%></div>
+    <div style="white-space:pre-wrap;"><%=h(board.getContent())%></div>
     <%-- 게시글 첨부 이미지 출력 --%>
     <% if (hasBoardFile) { %>
       <div class="field">
@@ -155,10 +210,22 @@ boolean canPick = session.getAttribute("idKey") != null
       <span><%=boardCommentList.size()%>개</span>
     </div>
     <% for (int i = 0; i < boardCommentList.size(); i++) {
-         CommentBean comment = boardCommentList.get(i); %>
+         CommentBean comment = boardCommentList.get(i);
+         MemberBean commentMember = commentMemberMap.get(comment.getMemberId());
+         if (!commentMemberMap.containsKey(comment.getMemberId())) {
+             commentMember = memberMgr.getMember(comment.getMemberId());
+             commentMemberMap.put(comment.getMemberId(), commentMember);
+         }
+         String commentWriterName = writerName(answerMgr, commentMember);
+         String commentWriterRoleName = writerRoleName(commentMember == null ? null : commentMember.getMemberType());
+         String commentWriterRoleClass = writerRoleClass(commentMember == null ? null : commentMember.getMemberType()); %>
       <div class="field">
-        <p><b><%=comment.getMemberId()%></b> <span class="badge b-mint"><%=comment.getRegDate()%></span></p>
-        <div style="white-space:pre-wrap;"><%=comment.getContent()%></div>
+        <p><b><%=h(commentWriterName)%></b>
+        <% if (commentWriterRoleName.length() > 0) { %>
+          <span class="badge <%=commentWriterRoleClass%>"><%=h(commentWriterRoleName)%></span>
+        <% } %>
+        <span class="badge b-mint"><%=h(comment.getRegDate())%></span></p>
+        <div style="white-space:pre-wrap;"><%=h(comment.getContent())%></div>
         <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
           <%-- 본인 게시글 댓글에만 삭제 버튼 표시 --%>
           <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
@@ -184,7 +251,7 @@ boolean canPick = session.getAttribute("idKey") != null
       </form>
     <% } else if (session.getAttribute("idKey") == null) { %>
       <%-- 비로그인 댓글 작성 안내와 로그인 연결  --%>
-      <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=commentLoginUrl%>">로그인</a>해 주세요.</div>
+      <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a>해 주세요.</div>
     <% } %>
   </section>
 
@@ -197,20 +264,22 @@ boolean canPick = session.getAttribute("idKey") != null
 
       <% for (int i = 0; i < answerList.size(); i++) {
            AnswerBean answer = answerList.get(i);
-           String writerTypeName = "이용자";
-           if ("CAREGIVER".equals(answer.getWriterType())) writerTypeName = "돌보미";
-           else if ("AGENCY".equals(answer.getWriterType())) writerTypeName = "기관";
+           String answerWriterName = "ADMIN".equals(answer.getWriterType()) ? "관리자" : answer.getWriterName();
+           String writerTypeName = writerRoleName(answer.getWriterType());
+           String writerTypeClass = writerRoleClass(answer.getWriterType());
       %>
         <div class="field">
           <p>
-            <b><%=answer.getWriterName()%></b>
-            <span class="badge b-gray"><%=writerTypeName%></span>
-            <span class="badge b-mint"><%=answer.getRegDate()%></span>
+            <b><%=h(answerWriterName)%></b>
+            <% if (writerTypeName.length() > 0) { %>
+              <span class="badge <%=writerTypeClass%>"><%=h(writerTypeName)%></span>
+            <% } %>
+            <span class="badge b-mint"><%=h(answer.getRegDate())%></span>
 			<% if ("Y".equals(answer.getPickYn())) { %>
 			  <span class="badge b-yellow">채택된 답변</span>
 			<% } %>
           </p>
-          <div style="white-space:pre-wrap;"><%=answer.getContent()%></div>
+          <div style="white-space:pre-wrap;"><%=h(answer.getContent())%></div>
 		  <% int answerHelpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
 		     boolean answerHelpful = helpfulMemberId != null
 					 && mgr.isHelpful("ANSWER", answer.getAnswerNo(), helpfulMemberId); %>
@@ -243,10 +312,22 @@ boolean canPick = session.getAttribute("idKey") != null
 
 		  <% Vector<CommentBean> answerCommentList = mgr.getCommentList("ANSWER", answer.getAnswerNo()); %>
 		  <% for (int j = 0; j < answerCommentList.size(); j++) {
-		       CommentBean comment = answerCommentList.get(j); %>
+		       CommentBean comment = answerCommentList.get(j);
+		       MemberBean commentMember = commentMemberMap.get(comment.getMemberId());
+		       if (!commentMemberMap.containsKey(comment.getMemberId())) {
+		           commentMember = memberMgr.getMember(comment.getMemberId());
+		           commentMemberMap.put(comment.getMemberId(), commentMember);
+		       }
+		       String commentWriterName = writerName(answerMgr, commentMember);
+	       String commentWriterRoleName = writerRoleName(commentMember == null ? null : commentMember.getMemberType());
+	       String commentWriterRoleClass = writerRoleClass(commentMember == null ? null : commentMember.getMemberType()); %>
 		    <div class="field" style="margin-left:32px;">
-		      <p><b><%=comment.getMemberId()%></b> <span class="badge b-mint"><%=comment.getRegDate()%></span></p>
-		      <div style="white-space:pre-wrap;"><%=comment.getContent()%></div>
+		      <p><b><%=h(commentWriterName)%></b>
+		      <% if (commentWriterRoleName.length() > 0) { %>
+	        <span class="badge <%=commentWriterRoleClass%>"><%=h(commentWriterRoleName)%></span>
+		      <% } %>
+		      <span class="badge b-mint"><%=h(comment.getRegDate())%></span></p>
+		      <div style="white-space:pre-wrap;"><%=h(comment.getContent())%></div>
 		      <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
 		        <%-- 본인 답변 댓글에만 삭제 버튼 표시--%>
 		        <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
@@ -272,7 +353,7 @@ boolean canPick = session.getAttribute("idKey") != null
 		    </form>
 		  <% } else if (session.getAttribute("idKey") == null) { %>
 		    <%-- 비로그인 답변 댓글 작성 안내와 로그인 연결 --%>
-		    <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=commentLoginUrl%>">로그인</a>해 주세요.</div>
+		    <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a>해 주세요.</div>
 		  <% } %>
         </div>
       <% } %>
@@ -301,13 +382,20 @@ boolean canPick = session.getAttribute("idKey") != null
   <aside class="side-col" style="width:280px;">
     <section class="act-card">
       <h3>게시글 정보</h3>
-      <p class="sh"><%=board.getWriterName()%> · <%=board.getGu()%></p>
+      <p class="sh"><%=h(boardWriterName)%>
+        <% if (boardWriterRoleName.length() > 0) { %>
+          <span class="badge <%=boardWriterRoleClass%>"><%=h(boardWriterRoleName)%></span>
+        <% } %>
+        · <%=h(board.getGu())%></p>
       <p>
-        <span class="badge b-mint"><%=categoryName%></span>
+        <span class="badge b-mint"><%=h(categoryName)%></span>
         <span class="badge b-gray"><%=statusName%></span>
       </p>
       <% if (agency != null) { %>
-        <p><span class="badge b-yellow"><%=agency.getAgencyName()%>기관에 한 질문</span></p>
+        <p><span class="badge b-yellow"><%=h(agency.getAgencyName())%>기관에 한 질문</span></p>
+      <% } %>
+      <% if (adminViewer && "HIDDEN".equals(board.getStatus())) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=adminReturnUrl%>">관리자 페이지로 돌아가기</a>
       <% } %>
       <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/list.jsp">목록으로</a>
       <% if (helpfulMemberId != null && board.getMemberId().equals(helpfulMemberId)) { %>

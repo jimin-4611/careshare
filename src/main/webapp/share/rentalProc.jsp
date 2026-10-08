@@ -102,7 +102,7 @@
                     AlarmBean alarm = new AlarmBean();
                     alarm.setMemberId(updated.getMemberId());
                     alarm.setAlarmKind("RENTAL");
-                    alarm.setContent("물품 대여 신청이 승인되었습니다.");
+                    alarm.setContent("'" + product.getItemName() + "' 대여 신청이 승인되었습니다."); // 물품 이름으로 나오게 변경
                     alarm.setLinkUrl("/mypage/index.jsp?tab=rental");
                     new AlarmMgr().insertAlarm(alarm);
                 }
@@ -348,7 +348,7 @@
 	    String itemNoStr = request.getParameter("item_no");
 	    String checkResult = request.getParameter("check_result");
 	    String checkMemo = request.getParameter("check_memo");
-	    String cleanYn = request.getParameter("clean_yn");
+	    String cleanDate = request.getParameter("clean_date");
 
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("") || checkResult == null || checkResult.equals("")) {
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
@@ -361,11 +361,9 @@
 	        return;
 	    }
 	    
-	    /* 정상 처리 시에는 소독 완료 필수 */
-	    if ("NORMAL".equals(checkResult) && !"Y".equals(cleanYn)) {
-	        response.sendRedirect(
-	            request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED"
-	        );
+	    /* 정상 점검인 경우에만 소독일 필수 */
+	    if ("NORMAL".equals(checkResult) && (cleanDate == null || cleanDate.trim().isEmpty())) {
+	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RETURNED");
 	        return;
 	    }
 
@@ -374,7 +372,7 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
-	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo);
+	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
 
 	    } catch (NumberFormatException e) {
 	        e.printStackTrace();
@@ -453,6 +451,11 @@ String userName = request.getParameter("user_name");
 String userRelation = request.getParameter("user_relation");
 String userPhone = request.getParameter("user_phone");
 
+//배송일 경우 받는 사람 정보를 실제 사용자 정보로 사용
+if ("DELIVERY".equals(getType)) {
+	userName = recvName;
+	userPhone = recvPhone;
+}
 
 String visitDate = request.getParameter("visit_date");
 String visitTime = request.getParameter("visit_time");

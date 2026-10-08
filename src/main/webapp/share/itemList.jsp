@@ -9,7 +9,7 @@
    테이블 : product, item
    ════════════════════════════════════════════════════════════════ */
 
-request.setAttribute("menu",  "share");            // 헤더 메뉴 활성화
+request.setAttribute("menu",  "agency");            // 헤더 메뉴 활성화
 request.setAttribute("title", "보유 물품 관리");   // 브라우저 탭 제목
 
 /* 로그인 확인 — 기관 회원만 들어올 수 있다 */
@@ -79,13 +79,12 @@ if (selProductNo == 0 && plist.size() > 0) {
 }
 
 String selProductName = "";
-for(int i = 0; i < plist.size(); i++){
-	 ProductBean pbean = plist.get(i);
-	 
-	 if(pbean.getProductNo() == selProductNo){
-		 selProductName = pbean.getItemName();
-		 break;
-	 }
+if (selProductNo != 0) {
+    ProductBean selProduct = pmgr.getProduct(selProductNo);
+
+    if (selProduct != null && selProduct.getAgencyNo() == agencyNo) {
+        selProductName = selProduct.getItemName();
+    }
 }
 
 Vector<ItemBean> ilist = new Vector<ItemBean>();
@@ -132,11 +131,19 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 	        return;
 	    }
 
+	    const cleanDate = document.getElementById("repairCleanDate").value;
+
+	    if (!cleanDate) {
+	        alert("소독일을 선택해 주세요.");
+	        return;
+	    }
+
 	    location.href =
 	        "<%=request.getContextPath()%>/share/itemProc.jsp"
 	        + "?act=repairComplete"
 	        + "&item_no=" + repairItemNo
-	        + "&product_no=" + repairProductNo;
+	        + "&product_no=" + repairProductNo
+	        + "&clean_date=" + encodeURIComponent(cleanDate);
 	}
 </script>
 
@@ -429,6 +436,11 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
         <p class="repair-desc">
             <%=pageTxt.text("share.itemlist.repair.desc")%>
         </p>
+        <div class="field" style="margin-top: 16px;">
+        	<label for="repairCleanDate">소독일</label>
+        	<input type="date" id="repairCleanDate" max="<%=java.time.LocalDate.now()%>" value="<%=java.time.LocalDate.now()%>">
+        	<div class="hint">소독을 완료한 날짜를 선택해 주세요.</div>
+        </div>
         <div class="repair-actions">
             <button type="button" class="btn btn-ghost btn-sm" onclick="closeRepairModal()">
                 취소
