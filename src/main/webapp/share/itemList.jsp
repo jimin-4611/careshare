@@ -79,18 +79,23 @@ if (selProductNo == 0 && plist.size() > 0) {
 }
 
 String selProductName = "";
+
 if (selProductNo != 0) {
     ProductBean selProduct = pmgr.getProduct(selProductNo);
 
-    if (selProduct != null && selProduct.getAgencyNo() == agencyNo) {
+    /*
+     * 다른 기관의 제품 번호를 직접 입력한 경우
+     * 해당 제품의 실물 목록을 조회하지 않도록 차단
+     */
+    if (selProduct == null || selProduct.getAgencyNo() != agencyNo) {
+        selProductNo = 0;
+    } else {
         selProductName = selProduct.getItemName();
     }
 }
 
 Vector<ItemBean> ilist = new Vector<ItemBean>();
-if(selProductNo != 0){
-	ilist = imgr.getItemList(selProductNo);
-}
+if (selProductNo != 0) ilist = imgr.getItemList(selProductNo);
 
 PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttribute("typeKey")));
 %>

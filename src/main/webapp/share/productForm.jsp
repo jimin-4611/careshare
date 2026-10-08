@@ -36,17 +36,25 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 
 	int productNo = 0;
 	ProductBean pbean = null;
-	
+
 	try{
-		productNo = Integer.parseInt(request.getParameter("no"));
+	    productNo = Integer.parseInt(request.getParameter("no"));
 	}catch(Exception e){
-		productNo = 0;
+	    productNo = 0;
 	}
-	
+
 	if(productNo > 0){
-		pbean = pmgr.getProduct(productNo);
+	    pbean = pmgr.getProduct(productNo);
+
+	    /* 수정하려는 제품이 현재 로그인한 기관의 제품인지 확인 */
+	    if(pbean == null || pbean.getAgencyNo() != agencyNo){
+	        response.sendRedirect(
+	            request.getContextPath() + "/share/itemList.jsp"
+	        );
+	        return;
+	    }
 	}
-	
+
 	boolean isEdit = (pbean != null);
 %>
 
