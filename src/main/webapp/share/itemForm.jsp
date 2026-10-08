@@ -329,17 +329,20 @@ function previewImage(input) {
 						<div class="form-row">
 							<%
 								String currentStatus = ibean.getStatus();
-    							boolean rentalLocked = "RESERVED".equals(currentStatus) || "RENTED".equals(currentStatus);
+								boolean rentalLocked = "RESERVED".equals(currentStatus) || "RENTED".equals(currentStatus);
+								boolean discardedLocked = "DISCARDED".equals(currentStatus);
+								boolean statusLocked = rentalLocked || discardedLocked;
 							%>
 							<label for="status">현재 상태</label>
 							<select id="status" name="status" required
-							        <%=rentalLocked ? "disabled" : ""%>>
+        						<%=statusLocked ? "disabled" : ""%>>
 							
-							    <% if (rentalLocked) { %>
-							        <option value="<%=currentStatus%>" selected>
-							            <%= "RESERVED".equals(currentStatus) ? "예약됨" : "대여 중" %>
-							        </option>
-							    <% } else { %>
+							    <% if (statusLocked) { %>
+    								<option value="<%=currentStatus%>" selected>
+								        <%= discardedLocked ? "폐기"
+								            : "RESERVED".equals(currentStatus) ? "예약됨" : "대여 중" %>
+								    </option>
+								<% } else { %>
 							        <option value="AVAILABLE"
 							            <%="AVAILABLE".equals(currentStatus) ? "selected" : ""%>>
 							            대여 가능
@@ -362,9 +365,13 @@ function previewImage(input) {
 							    <% } %>
 							</select>
 
-							<% if (rentalLocked) { %>
+							<% if (statusLocked) { %>
 							    <input type="hidden" name="status" value="<%=currentStatus%>">
-							    <small>예약·대여 중인 실물은 대여 관리에서 상태가 변경됩니다.</small>
+							    <small>
+							        <%= discardedLocked
+							            ? "폐기된 실물은 상태를 변경할 수 없습니다."
+							            : "예약·대여 중인 실물은 대여 관리에서 상태가 변경됩니다." %>
+							    </small>
 							<% } %>
 						</div>
 					<% } %>

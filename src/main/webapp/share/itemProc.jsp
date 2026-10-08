@@ -236,13 +236,19 @@ if (itemNoStr != null && !itemNoStr.trim().equals("")) {
         return;
     }
     
-    /* 예약·대여 중인 실물의 수동 상태 변경 방지 */
-    String oldStatus = oldItem.getStatus();
-
-    if (("RESERVED".equals(oldStatus) || "RENTED".equals(oldStatus)) && !oldStatus.equals(status)) {
-        response.sendRedirect(request.getContextPath()+ "/share/itemForm.jsp?no=" + itemNo);
-        return;
-    }
+    /* 예약·대여·폐기 상태인 실물의 수동 상태 변경 방지 */
+	String oldStatus = oldItem.getStatus();
+	
+	if (("RESERVED".equals(oldStatus)
+	        || "RENTED".equals(oldStatus)
+	        || "DISCARDED".equals(oldStatus))
+	        && !oldStatus.equals(status)) {
+	
+	    response.sendRedirect(
+	        request.getContextPath() + "/share/itemForm.jsp?no=" + itemNo
+	    );
+	    return;
+	}
     
     /* 예약·대여 상태로 수동 변경 방지 */
     if (("RESERVED".equals(status) || "RENTED".equals(status)) && !status.equals(oldStatus)) {
