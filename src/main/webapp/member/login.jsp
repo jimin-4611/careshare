@@ -20,6 +20,7 @@ String errMsg = null;
 if ("0".equals(err)) errMsg = "그런 아이디가 없습니다.";
 if ("1".equals(err)) errMsg = "비밀번호가 맞지 않습니다.";
 if ("3".equals(err)) errMsg = "탈퇴한 회원입니다.";
+if ("9".equals(err)) errMsg = "잠시 문제가 생겼습니다. 다시 로그인해 주세요.";
 %>
 <%@ include file="/inc/top.jsp" %>
 <%

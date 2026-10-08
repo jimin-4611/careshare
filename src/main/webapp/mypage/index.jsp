@@ -110,6 +110,7 @@ if (msg != null) {
 	else if ("v4".equals(msg)) { msgText = "상세 주소는 100자까지 적을 수 있습니다."; msgOk = false; }
 	else if ("v5".equals(msg)) { msgText = "주소 다시 찾기로 부산광역시 안의 주소를 골라 주세요."; msgOk = false; }
 	else if ("p1".equals(msg)) msgText = "돌봄 프로필을 저장했습니다. 커뮤니티 홈과 돌보미 추천에 바로 반영됩니다.";
+	else if ("p2".equals(msg)) { msgText = "돌봄이 필요한 분을 한 분 이상 골라 주세요."; msgOk = false; }
 	else if ("a1".equals(msg)) msgText = "알림 신청을 취소했습니다.";
 }
 
@@ -118,6 +119,8 @@ String[] DAY_NAME = { "월", "화", "수", "목", "금", "토", "일" };
 <%@ include file="/inc/top.jsp" %>
 
 <style>
+/* 돌봄 대상을 하나도 안 골랐을 때 고르는 칸을 주황 테두리로 (10월 8일 추가) */
+.choice-grid.bad label > span{border-color:#e0684f;box-shadow:0 0 0 3px rgba(224,104,79,.12)}
 main{width:1100px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-items:flex-start}
 .side{width:260px;flex:none;position:sticky;top:98px}
 .body{flex:1;min-width:0}
@@ -425,6 +428,18 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
       });
     });
     drawAlarm();
+<% if ("USER".equals(session.getAttribute("typeKey"))) { %>
+    /* 보호자는 돌봄이 필요한 분을 한 분 이상 고른다 (회원가입과 같은 규칙, 10월 8일 추가). 서버(profileProc)도 같은 것을 본다 */
+    document.getElementById('pf').addEventListener('submit', function(e){
+      if (document.querySelector('#pf input[name=target]:checked')) return;
+      e.preventDefault();
+      var grid = document.querySelector('#pf input[name=target]').closest('.choice-grid');
+      grid.classList.add('bad');
+      grid.addEventListener('change', function(){ grid.classList.remove('bad'); }, { once: true });
+      grid.scrollIntoView({ block: 'center' });
+      toast('돌봄이 필요한 분을 한 분 이상 골라 주세요.', true);
+    });
+<% } %>
     </script>
 
   <% } else if ("trust".equals(tab)) { %>
@@ -778,8 +793,8 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
     /* 취소는 되돌릴 수 없으므로 한 번 더 묻는다. 사유는 적지 않아도 된다. */
     function askCancel(f){
       if (!confirm('이 요청서를 취소하시겠습니까?\n진행 중인 문의도 함께 닫히고, 되돌릴 수 없습니다.')) return false;
-      var why = prompt('취소 사유를 적어 주세요. (적지 않으셔도 됩니다)', '');
-      f.cancel_reason.value = (why == null) ? '' : why;
+      var why = prompt('취소 사유를 적어 주세요. (적지 않으셔도 됩니다, 200자까지)', '');
+      f.cancel_reason.value = (why == null) ? '' : why.slice(0, 200);
       return true;
     }
     </script>

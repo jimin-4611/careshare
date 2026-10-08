@@ -337,7 +337,10 @@ public class SiteTextMgr {
 			path = path.replace("{agency}", v);
 		}
 		if (path.indexOf("{product}") >= 0) {
-			String v = firstValue("select product_no from product order by rental_count desc, product_no limit 1");
+			/* 승인된 기관의 제품만 고른다. 승인 전 기관 제품은 대여 신청 화면이 열리지 않는다 (10월 8일 수정) */
+			String v = firstValue("select p.product_no from product p join agency a on a.agency_no = p.agency_no"
+			                    + " where a.approve_status = 'APPROVED'"
+			                    + " order by p.rental_count desc, p.product_no limit 1");
 			if (v == null) return null;
 			path = path.replace("{product}", v);
 		}

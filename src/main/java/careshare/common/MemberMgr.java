@@ -322,6 +322,29 @@ public class MemberMgr {
 				vlist.addElement("대여 #" + rs.getInt(1) + " · " + rs.getString(2) + " (" + rs.getString(3) + ") · "
 				               + stName + " (" + how + ")");
 			}
+			rs.close();
+			pstmt.close();
+
+			/* 4) 기관 회원 — 우리 기관 물품의 진행 중인 대여 (10월 8일 추가)
+			      기관이 빠지면 빌려 간 이용자가 반납할 곳이 없어진다. 건수만 상태별로 알려 준다 */
+			sql = "select r.status, count(*)"
+			    + "  from rental r"
+			    + "  join product p on r.product_no = p.product_no"
+			    + "  join agency  a on p.agency_no  = a.agency_no"
+			    + " where a.member_id = ?"
+			    + "   and r.status in ('REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')"
+			    + " group by r.status"
+			    + " order by field(r.status, 'REQUESTED', 'APPROVED', 'RENTED', 'OVERDUE')";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setString(1, memberId);
+			rs = pstmt.executeQuery();
+			while (rs.next()) {
+				String st = rs.getString(1);
+				String stName = "REQUESTED".equals(st) ? "승인 대기" : "APPROVED".equals(st) ? "수령 대기"
+				              : "RENTED".equals(st) ? "대여 중" : "연체";
+				vlist.addElement("우리 기관 물품 대여 " + rs.getInt(2) + "건 · " + stName
+				               + " (신청 관리에서 모두 정리하신 뒤 탈퇴하실 수 있습니다)");
+			}
 		} catch (Exception e2) {
 			e2.printStackTrace();
 		} finally {

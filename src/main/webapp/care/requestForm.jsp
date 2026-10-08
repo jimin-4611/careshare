@@ -518,11 +518,11 @@ const TAG_DICTIONARY = [
       for (int k = 0; k < ws.length; k++) {
           if ("".equals(ws[k].trim())) continue;
           if (sbw.length() > 0) sbw.append(",");
-          sbw.append("'").append(ws[k].trim()).append("'");
+          sbw.append("'").append(js(ws[k].trim())).append("'");
       }
 %>
-  { code:'<%= tg.getTagCode() %>', tag:'<%= tg.getTagName() %>',
-    target:'<%= tg.getTargetType() == null ? "" : tg.getTargetType() %>',    words:[<%= sbw.toString() %>] },
+  { code:'<%= js(tg.getTagCode()) %>', tag:'<%= js(tg.getTagName()) %>',
+    target:'<%= tg.getTargetType() == null ? "" : js(tg.getTargetType()) %>',    words:[<%= sbw.toString() %>] },
 <% } %>
 ];
 
@@ -815,7 +815,9 @@ document.getElementById('requestForm').addEventListener('submit', e=>{
   }
   /* 서버(requestProc)도 같은 것을 본다. 여기서 먼저 알려 주면 다시 왔다 갔다 하지 않는다 (10월 6일 추가) */
   const sd = document.getElementById('startDate').value, ed = document.getElementById('endDate').value;
-  const today = new Date().toISOString().slice(0, 10);
+  /* 오늘 날짜는 이 컴퓨터 시각으로 구한다. toISOString 은 세계 표준시라 한국 0~9시에는 어제가 된다 (10월 8일 수정) */
+  const now0 = new Date();
+  const today = now0.getFullYear() + '-' + String(now0.getMonth() + 1).padStart(2, '0') + '-' + String(now0.getDate()).padStart(2, '0');
   let bad = null;
   /* 희망 금액 — 10원 단위, 0 ~ 1,000,000원 (지민 님과 정한 기준, 10월 6일) */
   const amt = document.getElementById('amountInput');

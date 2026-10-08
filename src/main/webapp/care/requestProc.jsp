@@ -60,10 +60,15 @@ if ("cancel".equals(request.getParameter("act"))) {
 	            && "RECRUIT".equals(old.getStatus());
 
 	if (done) {
-		mgr.cancelRequest(cancelNo, (String)session.getAttribute("idKey"),
-		                  request.getParameter("cancel_reason"));
+		/* 사유 칸은 200자다. 넘으면 저장이 실패하므로 잘라서 넣는다 (10월 8일 수정) */
+		String why = request.getParameter("cancel_reason");
+		if (why != null && why.trim().length() > 200) why = why.trim().substring(0, 200);
+		mgr.cancelRequest(cancelNo, (String)session.getAttribute("idKey"), why);
+		/* 정말 취소됐는지 다시 읽어 본다. 실패했는데 "취소했습니다" 로 안내하지 않게 (10월 8일 수정) */
+		CareRequestBean after = mgr.getRequest(cancelNo);
+		done = after != null && "CANCELED".equals(after.getStatus());
 		/* 끝난 요청서에 추천이 남아 있으면 돌보미 쪽 화면에 헛걸음이 생긴다 (기능 설계서 3.6) */
-		rec.deleteRecommend(cancelNo);
+		if (done) rec.deleteRecommend(cancelNo);
 	}
 
 	response.sendRedirect(request.getContextPath() + "/mypage/index.jsp?tab=request&msg=" + (done ? "c1" : "c0"));

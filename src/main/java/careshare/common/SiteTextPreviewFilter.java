@@ -38,7 +38,9 @@ public class SiteTextPreviewFilter implements Filter {
 
 		HttpServletRequest req = (HttpServletRequest) request;
 
-		if (!"GET".equals(req.getMethod()) || req.getRequestURI().endsWith("Proc.jsp")) {
+		/* 처리 파일인지는 getServletPath 로 본다. getRequestURI 는 "boardProc.jsp;x" 처럼
+		   주소 뒤에 붙인 값이 그대로 남아 Proc.jsp 로 끝나지 않게 만들 수 있다 (10월 8일 수정) */
+		if (!"GET".equals(req.getMethod()) || req.getServletPath().endsWith("Proc.jsp")) {
 			chain.doFilter(request, response);
 			return;
 		}
