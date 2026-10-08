@@ -118,6 +118,7 @@ public class AgencyMgr {
 					+ "where agency_no = ? "
 					+ "and agency_type in (?, ?) "
 					+ "and member_id is null "
+					+ "and approve_status = 'PENDING' "
 					+ "and exists (select 1 from member "
 					+ "where member_id = ? and member_type = ? and status = ?)";
 			pstmt = con.prepareStatement(sql);
@@ -209,7 +210,8 @@ public class AgencyMgr {
 			sql = "select * from agency "
 					+ "where agency_no = ? "
 					+ "and agency_type = ? "
-					+ "and member_id is null";
+					+ "and member_id is null "
+					+ "and approve_status = 'PENDING'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			pstmt.setString(2, agencyType);
@@ -429,7 +431,8 @@ public class AgencyMgr {
 					+ "and agency_code = ? "
 					+ "and agency_name = ? "
 					+ "and addr1 = ? "
-					+ "and member_id is null";
+					+ "and member_id is null "
+					+ "and approve_status = 'PENDING'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			pstmt.setString(2, "BRANCH");
@@ -477,7 +480,8 @@ public class AgencyMgr {
 			sql = "select * from agency "
 					+ "where agency_no = ? "
 					+ "and agency_type = ? "
-					+ "and member_id is null";
+					+ "and member_id is null "
+					+ "and approve_status = 'PENDING'";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setInt(1, agencyNo);
 			pstmt.setString(2, "PUBLIC");
@@ -568,8 +572,12 @@ public class AgencyMgr {
 		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
 		try {
 			con = pool.getConnection();
-			/* 신청/승인/반려 이력이 있으면 member_id가 있으므로 선택 목록에서 제외한다. */
-			sql = "select * from agency where agency_type = ? and member_id is null order by 3";
+			/* 승인 대기 중인 미연결 사전 등록 기관만 선택 목록에 표시한다. */
+			sql = "select * from agency"
+					+ " where agency_type = ?"
+					+ " and member_id is null"
+					+ " and approve_status = 'PENDING'"
+					+ " order by 3";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "PUBLIC");
 			rs = pstmt.executeQuery();
@@ -611,8 +619,12 @@ public class AgencyMgr {
 		Vector<AgencyBean> vlist = new Vector<AgencyBean>();
 		try {
 			con = pool.getConnection();
-			/* 신청/승인/반려 이력이 있으면 member_id가 있으므로 선택 목록에서 제외한다. */
-			sql = "select * from agency where agency_type = ? and member_id is null order by 3";
+			/* 승인 대기 중인 미연결 사전 등록 기관만 선택 목록에 표시한다. */
+			sql = "select * from agency"
+					+ " where agency_type = ?"
+					+ " and member_id is null"
+					+ " and approve_status = 'PENDING'"
+					+ " order by 3";
 			pstmt = con.prepareStatement(sql);
 			pstmt.setString(1, "BRANCH");
 			rs = pstmt.executeQuery();
