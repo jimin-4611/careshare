@@ -10,6 +10,18 @@
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.AnswerMgr" %>
 <%@ page import="careshare.community.AnswerBean" %>
+<%!
+  static String agencyTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&#39;");
+  }
+
+  static String agencyTextHtmlWithBreaks(String value) {
+    return agencyTextHtml(value).replace("\r\n", "<br>")
+        .replace("\r", "<br>").replace("\n", "<br>");
+  }
+%>
 <%
 /* 화면 11 · 기관 상세   담당 : 쉐어 ①
    기능 : SCH-03, NTF-01, CMU-14, STA-01, RNT-01 진입 / 테이블 : agency, product, item, answer, board, rental
@@ -161,7 +173,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
       <div class="ph">기관 사진</div>
       <div class="tx">
        <h1>
-			<%=agency.getAgencyName()%>
+			<%=agencyTextHtml(agency.getAgencyName())%>
 			<%
 			if ("APPROVED".equals(agency.getApproveStatus())) {
 			%>
@@ -179,16 +191,16 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			%>
 		</h1>
        <div class="sub2">
-			<%=agency.getAddr1()%>
+			<%=agencyTextHtml(agency.getAddr1())%>
 			<%
 			if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
 			%>
-				<%=agency.getAddr2()%>
+				<%=agencyTextHtml(agency.getAddr2())%>
 			<%
 			}
 			%>
 			<br>
-			<%=agency.getPhone()%> · <%=agency.getOpenTime()%>
+			<%=agencyTextHtml(agency.getPhone())%> · <%=agencyTextHtml(agency.getOpenTime())%>
 		</div>
         <div class="mt">
           <div><b class="star"><%=agencyReviewCount > 0 ? String.format("%.1f", agencyAvgSatisfaction) : "-"%></b>평균 평점</div>
@@ -213,7 +225,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
     <div class="blk">
       <h2><%= pageTxt.text("share.agencydetail.intro.title") %></h2>
       <p style="font-size:14px;line-height:1.8;color:#44544f;margin:0">
-        <%=agency.getIntro() %>
+        <%=agencyTextHtmlWithBreaks(agency.getIntro()) %>
       </p>
     </div>
 
@@ -249,16 +261,16 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 
 	<div class="im">물품 사진</div>
 
-	<h4><%=product.getItemName()%></h4>
+	<h4><%=agencyTextHtml(product.getItemName())%></h4>
 
 	<div class="ct">
-		<%=product.getMaker()%>
+		<%=agencyTextHtml(product.getMaker())%>
 
 		<%
 		if (product.getModelName() != null
 				&& !product.getModelName().equals("")) {
 		%>
-			· <%=product.getModelName()%>
+			· <%=agencyTextHtml(product.getModelName())%>
 		<%
 		}
 		%>
@@ -382,8 +394,8 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			<div class="q">
 				<i>Q</i>
 				<span>
-					<strong><%=qna.getTitle()%></strong><br>
-					<%=qna.getContent()%>
+					<strong><%=agencyTextHtml(qna.getTitle())%></strong><br>
+					<%=agencyTextHtmlWithBreaks(qna.getContent())%>
 				</span>
 			</div>
 			
@@ -406,7 +418,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			
 					<div class="a2">
 						<i>A</i>
-						<span><%=answer.getContent()%></span>
+						<span><%=agencyTextHtmlWithBreaks(answer.getContent())%></span>
 					</div>
 			
 			<%
@@ -415,7 +427,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			%>
 			
 			<div class="tm">
-				<%=qna.getRegDate()%>
+				<%=agencyTextHtml(qna.getRegDate())%>
 			</div>
 		</div>
 	
@@ -462,7 +474,7 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 		<div class="qa">
 
 			<div style="margin-bottom:6px;">
-				<strong><%=review.getTitle()%></strong>
+				<strong><%=agencyTextHtml(review.getTitle())%></strong>
 			</div>
 
 			<div style="color:#c99a1f;font-weight:700;margin-bottom:6px;">
@@ -482,11 +494,11 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 			</div>
 
 			<div style="font-size:14px;line-height:1.7;">
-				<%=review.getContent()%>
+				<%=agencyTextHtmlWithBreaks(review.getContent())%>
 			</div>
 
 			<div class="tm">
-				<%=review.getRegDate()%>
+				<%=agencyTextHtml(review.getRegDate())%>
 			</div>
 
 		</div>
@@ -509,21 +521,21 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
       <dl class="dl" style="grid-template-columns:62px 1fr;font-size:13px">
        <dt>주소</dt>
 			<dd>
-				<%=agency.getAddr1()%>
+				<%=agencyTextHtml(agency.getAddr1())%>
 				<%
 				if (agency.getAddr2() != null && !agency.getAddr2().equals("")) {
 				%>
-					<%=agency.getAddr2()%>
+					<%=agencyTextHtml(agency.getAddr2())%>
 				<%
 				}
 				%>
 			</dd>
 			
 			<dt>전화</dt>
-			<dd><%=agency.getPhone()%></dd>
+			<dd><%=agencyTextHtml(agency.getPhone())%></dd>
 			
 			<dt>운영</dt>
-			<dd><%=agency.getOpenTime()%></dd>
+			<dd><%=agencyTextHtml(agency.getOpenTime())%></dd>
       </dl>
     </div>
     <div class="act">
