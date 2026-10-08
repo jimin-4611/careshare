@@ -93,7 +93,14 @@
                 response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=REQUESTED");
                 return;
             }
-            if (rental != null && "REQUESTED".equals(rental.getStatus())) {
+           
+            ItemBean selectedItem = new ItemMgr().getItem(itemNo);
+
+            if (rental != null && "REQUESTED".equals(rental.getStatus())
+                    && selectedItem != null
+                    && selectedItem.getProductNo() == rental.getProductNo()
+                    && "AVAILABLE".equals(selectedItem.getStatus())) {
+
                 rmgr.approveRental(rentalNo, itemNo);
 
                 RentalBean updated = rmgr.getRental(rentalNo);
@@ -308,6 +315,27 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.receiveRental(rentalNo, itemNo);
 
 	    } catch (NumberFormatException e) {
@@ -323,7 +351,6 @@
 		
 		/* 대여 번호와 실물 번호 확인 */
 	    if (rentalNoStr == null || rentalNoStr.equals("") || itemNoStr == null || itemNoStr.equals("")) {
-
 	        response.sendRedirect(request.getContextPath() + "/share/rentalManage.jsp?st=RENTED");
 	        return;
 	    }
@@ -333,6 +360,27 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.returnRental(rentalNo, itemNo);
 
 	    } catch (NumberFormatException e) {
@@ -372,6 +420,27 @@
 	        int itemNo = Integer.parseInt(itemNoStr);
 
 	        RentalMgr rmgr = new RentalMgr();
+	        
+	        RentalBean rental = rmgr.getRental(rentalNo);
+			String agencyMemberId = (String) session.getAttribute("idKey");
+			AgencyBean loginAgency =
+			    new AgencyMgr().getAgencyByMemberId(agencyMemberId);
+			
+			if (rental == null || loginAgency == null) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+			
+			ProductBean product =
+			    new ProductMgr().getProduct(rental.getProductNo());
+			
+			if (product == null ||
+			    product.getAgencyNo() != loginAgency.getAgencyNo() ||
+			    rental.getItemNo() != itemNo) {
+			    response.sendError(403, "처리 권한이 없습니다.");
+			    return;
+			}
+	        
 	        rmgr.checkRental(rentalNo, itemNo, checkResult, checkMemo, cleanDate);
 
 	    } catch (NumberFormatException e) {

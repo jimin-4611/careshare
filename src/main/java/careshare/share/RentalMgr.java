@@ -204,11 +204,12 @@ public class RentalMgr {
 	    try {
 	        con = pool.getConnection();
 	        con.setAutoCommit(false);
-
-	        /* 대여 가능한 실물을 예약 상태로 변경 */
-	        sql = "update item set status = 'RESERVED' where item_no = ? and status = 'AVAILABLE'";
-	        pstmt1 = con.prepareStatement(sql);
-	        pstmt1.setInt(1, itemNo);
+			sql = "update item set status = 'RESERVED' "
+			    + "where item_no = ? and status = 'AVAILABLE' "
+			    + "and product_no = (select product_no from rental where rental_no = ? and status = 'REQUESTED')";
+			pstmt1 = con.prepareStatement(sql);
+			pstmt1.setInt(1, itemNo);
+			pstmt1.setInt(2, rentalNo);
 
 	        int itemResult = pstmt1.executeUpdate();
 	        
