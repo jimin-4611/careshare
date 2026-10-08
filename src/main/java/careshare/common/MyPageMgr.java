@@ -242,9 +242,10 @@ public class MyPageMgr {
 			    + " (select count(*) from care_request where (member_id = ? or caregiver_id = ?)"
 			    + "     and status = 'DONE'),"
 			    + " (select count(*) from care_request where (member_id = ? or caregiver_id = ?)"
-			    + "     and status = 'CANCELED' and matched_date is not null)";
+			    + "     and status = 'CANCELED' and matched_date is not null"
+			    + "     and (canceled_by = ? or canceled_by is null))";     // MatchMgr.updateMatchGrade 와 같은 기준 : 내가 취소한 건 (옛 건은 양쪽)
 			pstmt = con.prepareStatement(sql);
-			for (int i = 1; i <= 6; i++) pstmt.setString(i, memberId);
+			for (int i = 1; i <= 7; i++) pstmt.setString(i, memberId);
 			rs = pstmt.executeQuery();
 			if (rs.next()) {
 				for (int i = 0; i < 4; i++) cnt[i] = rs.getInt(i + 1);
