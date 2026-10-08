@@ -25,6 +25,11 @@ public class ChatbotConfig {
 		}
 	}
 
+	/** 시험할 때 설정값을 바꾼다 (설정 파일은 건드리지 않는다) */
+	public void set(String key, String value) {
+		p.setProperty(key, value);
+	}
+
 	public String str(String key, String def) {
 		String v = p.getProperty(key);
 		return (v == null || v.trim().isEmpty()) ? def : v.trim();

@@ -21,7 +21,9 @@ public class GuideStore {
 	/** 찾은 조각과 점수 */
 	public static class Hit {
 		public GuideChunk chunk;
-		public int score;
+		public int score;           // 키워드 점수
+		public double sim = -1;     // 의미 검색(임베딩) 유사도 0~1, 쓰지 않았으면 -1
+		public double fused = -1;   // 둘을 합친 점수
 	}
 
 	private File dir;
@@ -75,6 +77,7 @@ public class GuideStore {
 
 				if (line.startsWith("keywords:"))      { cur.keywords = splitList(line.substring(9)); inSteps = false; }
 				else if (line.startsWith("roles:"))    { cur.roles    = splitList(line.substring(6)); inSteps = false; }
+				else if (line.startsWith("examples:")) { cur.examples = splitBar(line.substring(9)); inSteps = false; }
 				else if (line.startsWith("answer:"))   { ans.append(line.substring(7).trim()); inSteps = false; }
 				else if (line.startsWith("steps:"))    { inSteps = true; }
 				else if (inSteps && line.startsWith("- ")) {
@@ -101,6 +104,16 @@ public class GuideStore {
 		if (!c.keywords.isEmpty() && !c.answer.isEmpty()) out.add(c);
 	}
 
+	/** 질문 예시는 쉼표가 들어갈 수 있어서 | 로 나눈다 */
+	private List<String> splitBar(String s) {
+		List<String> r = new ArrayList<String>();
+		for (String t : s.split(java.util.regex.Pattern.quote("|"))) {
+			t = t.trim();
+			if (!t.isEmpty()) r.add(t);
+		}
+		return r;
+	}
+
 	private List<String> splitList(String s) {
 		List<String> r = new ArrayList<String>();
 		for (String t : s.split(",")) {
@@ -110,19 +123,37 @@ public class GuideStore {
 		return r;
 	}
 
+	/** 읽어 둔 조각 전체 (안내서가 바뀌었으면 다시 읽은 뒤) */
+	public synchronized List<GuideChunk> all() {
+		reloadIfChanged();
+		return new ArrayList<GuideChunk>(chunks);
+	}
+
+	/** 안내서가 바뀌었는지 알아보는 표. 값이 달라지면 안내서가 바뀐 것이다 */
+	public synchronized long stamp() {
+		reloadIfChanged();
+		return stamp;
+	}
+
+	/** 질문에 이 조각의 키워드가 얼마나 들어 있는지 (긴 말일수록 높다) */
+	public int keywordScore(String question, GuideChunk c) {
+		String q = normalize(question);
+		int score = 0;
+		for (String k : c.keywords) {
+			String kk = normalize(k);
+			if (kk.length() >= 2 && q.contains(kk)) score += kk.length();
+		}
+		return score;
+	}
+
 	/** 질문과 맞는 조각을 점수 높은 순으로 돌려준다. minScore 보다 낮은 것은 뺀다. */
 	public List<Hit> search(String question, String role, int topK, int minScore) {
 		reloadIfChanged();
-		String q = normalize(question);
 		List<Hit> hits = new ArrayList<Hit>();
 
 		for (GuideChunk c : chunks) {
 			if (role != null && !c.matchesRole(role)) continue;     // 로그인 전(role == null)에는 모두 보여 준다
-			int score = 0;
-			for (String k : c.keywords) {
-				String kk = normalize(k);
-				if (kk.length() >= 2 && q.contains(kk)) score += kk.length();
-			}
+			int score = keywordScore(question, c);
 			if (score >= minScore) {
 				Hit h = new Hit();
 				h.chunk = c;
@@ -142,6 +173,7 @@ public class GuideStore {
 		for (GuideChunk c : chunks) {
 			sb.append(c.title).append(' ').append(c.answer).append(' ');
 			for (String k : c.keywords) sb.append(k).append(' ');
+			for (String x : c.examples) sb.append(x).append(' ');
 			for (GuideChunk.Step st : c.steps) sb.append(st.text).append(' ');
 		}
 		return sb.toString();

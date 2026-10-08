@@ -16,6 +16,7 @@ public class GuideChunk {
 	public String title;
 	public List<String> keywords = new ArrayList<String>();
 	public List<String> roles = new ArrayList<String>();
+	public List<String> examples = new ArrayList<String>();   // 이 안내를 찾는 사람이 할 법한 질문 예시 (의미 검색에서 질문끼리 비교한다)
 	public String answer = "";
 	public List<Step> steps = new ArrayList<Step>();
 	public String source;        // 어느 파일에서 읽었는지

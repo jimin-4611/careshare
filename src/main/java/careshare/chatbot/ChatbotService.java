@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * 질문 하나에 답을 만든다. 서블릿과 시험 프로그램이 함께 쓴다.
  *
- *   ① 안내서에서 맞는 조각을 찾는다 → 없으면 모델을 부르지 않고 "모르겠습니다"
+ *   ① 안내서에서 맞는 조각을 찾는다 (Retriever : 키워드 / 의미 검색 / 혼합) → 없으면 모델을 부르지 않고 "모르겠습니다"
  *   ② 가장 맞는 조각 하나의 문장 중 질문에 필요한 문장 번호를 모델이 고른다 (answer.mode=extract, 기본)
  *      화면에는 안내서의 문장 그대로 나가므로 오타·지어내기·엉뚱한 거절이 생길 수 없다.
  *      (answer.mode=generate 이면 모델이 문장을 새로 쓰고 AnswerGuard 가 검사한다)
@@ -21,17 +21,32 @@ public class ChatbotService {
 		public String source;       // none(맞는 안내 없음) / extract(모델이 고른 문장) / model(모델이 쓴 답) / guide(안내서 설명 전체)
 		public String reason;       // guide 로 대신한 이유
 		public long ms;             // 모델을 기다린 시간
+		public long searchMs;       // 안내를 찾는 데 걸린 시간 (의미 검색이면 질문을 벡터로 바꾸는 시간 포함)
+		public double sim = -1;     // 의미 유사도 (쓰지 않았으면 -1)
 	}
 
 	private ChatbotConfig cfg;
 	private GuideStore store;
 	private OllamaClient ollama;
 	private AnswerGuard guard = new AnswerGuard();
+	private Retriever retriever;
 
 	public ChatbotService(ChatbotConfig cfg, GuideStore store, OllamaClient ollama) {
 		this.cfg = cfg;
 		this.store = store;
 		this.ollama = ollama;
+		this.retriever = new Retriever(cfg, store, ollama);
+	}
+
+	/**
+	 * 서버가 켜질 때 미리 해 둔다 — 안내를 의미 벡터로 만들고, 임베딩 모델과 답변 모델을 메모리에 올린다.
+	 * 안 해 두면 맨 처음 질문이 30~40초 걸린다. 실패해도(Ollama 가 꺼져 있어도) 첫 질문 때 다시 시도하므로 조용히 넘어간다.
+	 */
+	public void warmUp() {
+		long t0 = System.currentTimeMillis();
+		try { retriever.search("워밍업", null); } catch (Exception e) { }
+		try { ollama.chat("한 단어로 답한다.", "안녕", 5); } catch (Exception e) { }
+		System.out.println("[chatbot] 준비 끝 (" + (System.currentTimeMillis() - t0) / 1000 + "초)");
 	}
 
 	public static final String NO_ANSWER =
@@ -40,12 +55,15 @@ public class ChatbotService {
 
 	public Result ask(String q, String role) {
 		Result r = new Result();
-		List<GuideStore.Hit> hits = store.search(q, role, 1, cfg.num("search.min_score", 2));
-		if (hits.isEmpty()) { r.answer = NO_ANSWER; r.source = "none"; return r; }
+		long ts = System.currentTimeMillis();
+		GuideStore.Hit hit = retriever.search(q, role);
+		r.searchMs = System.currentTimeMillis() - ts;
+		if (hit == null) { r.answer = NO_ANSWER; r.source = "none"; return r; }
 
-		GuideChunk top = hits.get(0).chunk;
+		GuideChunk top = hit.chunk;
 		r.chunk = top;
-		r.score = hits.get(0).score;
+		r.score = hit.score;
+		r.sim = hit.sim;
 
 		long t0 = System.currentTimeMillis();
 		if ("generate".equals(cfg.str("answer.mode", "extract"))) generate(q, role, top, r);

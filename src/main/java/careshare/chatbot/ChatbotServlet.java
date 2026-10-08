@@ -23,7 +23,7 @@ import jakarta.servlet.http.HttpSession;
  *   · 안내서에서 맞는 조각을 못 찾으면 모델을 부르지 않고 "모르겠습니다"로 답한다 (지어내기 방지).
  *   · Ollama 가 꺼져 있거나 느리면 안내서의 설명을 그대로 답한다.
  */
-@WebServlet("/chatbot/ask")
+@WebServlet(urlPatterns = "/chatbot/ask", loadOnStartup = 1)
 public class ChatbotServlet extends HttpServlet {
 
 	private static final long serialVersionUID = 1L;
@@ -40,6 +40,11 @@ public class ChatbotServlet extends HttpServlet {
 		store  = new GuideStore(new File(base, "guide"));
 		ollama = new OllamaClient(cfg);
 		service = new ChatbotService(cfg, store, ollama);
+
+		/* 서버가 켜지는 것을 막지 않도록 다른 줄기에서 미리 준비한다 */
+		Thread warm = new Thread(new Runnable() { public void run() { service.warmUp(); } }, "chatbot-warmup");
+		warm.setDaemon(true);
+		warm.start();
 	}
 
 	@Override

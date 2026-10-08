@@ -24,6 +24,8 @@ public class OllamaClient {
 	private String keepAlive;
 	private int timeoutSec;
 	private double temperature;
+	private String embedModel;
+	private int embedTimeoutSec;
 	private int numGpu;          // -1 이면 Ollama 가 알아서 정한다, 0 이면 CPU 로만
 
 	public OllamaClient(ChatbotConfig cfg) {
@@ -35,6 +37,8 @@ public class OllamaClient {
 		timeoutSec  = cfg.num("ollama.timeout.sec", 60);
 		temperature = cfg.dbl("ollama.temperature", 0.2);
 		numGpu      = cfg.num("ollama.num_gpu", -1);
+		embedModel  = cfg.str("embed.model", "bge-m3");
+		embedTimeoutSec = cfg.num("embed.timeout.sec", 180);
 	}
 
 	/** 시스템 지시와 사용자 질문을 보내고 모델의 답을 문자열로 돌려준다. 실패하면 예외를 던진다. */
@@ -69,6 +73,56 @@ public class OllamaClient {
 		String content = readContent(res.body());
 		if (content == null) throw new Exception("Ollama 응답에서 답을 찾지 못했습니다");
 		return content.trim();
+	}
+
+
+	/**
+	 * 글을 의미 벡터로 바꾼다 (/api/embed). 글 하나당 벡터 하나(float 배열)를 같은 순서로 돌려준다.
+	 * 벡터 길이를 1 로 맞춰(정규화) 두므로 두 벡터의 내적이 곧 코사인 유사도다.
+	 */
+	public float[][] embed(java.util.List<String> texts) throws Exception {
+		StringBuilder in = new StringBuilder("[");
+		for (int i = 0; i < texts.size(); i++) { if (i > 0) in.append(','); in.append(q(texts.get(i))); }
+		in.append(']');
+		String body = "{\"model\":" + q(embedModel) + ",\"input\":" + in
+			+ ",\"keep_alive\":" + q(keepAlive)
+			+ (numGpu >= 0 ? ",\"options\":{\"num_gpu\":" + numGpu + "}" : "") + "}";
+
+		HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/api/embed"))
+			.timeout(Duration.ofSeconds(embedTimeoutSec))
+			.header("Content-Type", "application/json; charset=UTF-8")
+			.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+			.build();
+		HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+		if (res.statusCode() != 200) throw new Exception("임베딩 응답 " + res.statusCode() + " : " + res.body());
+		return readEmbeddings(res.body(), texts.size());
+	}
+
+	/** {"embeddings":[[..],[..]]} 를 읽는다 */
+	static float[][] readEmbeddings(String json, int expect) throws Exception {
+		int k = json.indexOf("\"embeddings\"");
+		if (k < 0) throw new Exception("응답에 embeddings 가 없습니다");
+		int i = json.indexOf('[', k);          // 바깥 [
+		java.util.List<float[]> rows = new java.util.ArrayList<float[]>();
+		i++;
+		while (i < json.length()) {
+			char c = json.charAt(i);
+			if (c == '[') {
+				int j = json.indexOf(']', i);
+				String[] nums = json.substring(i + 1, j).split(",");
+				float[] v = new float[nums.length];
+				double norm = 0;
+				for (int n = 0; n < nums.length; n++) { v[n] = Float.parseFloat(nums[n].trim()); norm += (double) v[n] * v[n]; }
+				norm = Math.sqrt(norm);
+				if (norm > 0) for (int n = 0; n < v.length; n++) v[n] /= norm;
+				rows.add(v);
+				i = j + 1;
+			} else if (c == ']') {
+				break;
+			} else i++;
+		}
+		if (rows.size() != expect) throw new Exception("임베딩 개수가 다릅니다 : " + rows.size() + " / " + expect);
+		return rows.toArray(new float[0][]);
 	}
 
 	/** {"message":{"role":"assistant","content":"..."}} 에서 content 값을 꺼낸다 */
