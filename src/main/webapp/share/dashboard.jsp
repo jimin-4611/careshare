@@ -43,6 +43,12 @@ BoardMgr bmgr = new BoardMgr();
 int agencyNo = pmgr.getAgencyNo(loginId);
 AgencyBean agency = amgr.getAgency(agencyNo);
 
+/* 기관 정보가 없는 경우 메인 페이지로 이동 */
+if (agencyNo <= 0 || agency == null) {
+    response.sendRedirect(request.getContextPath() + "/index.jsp");
+    return;
+}
+
 int requestedCount = rmgr.countRequestedRental(agencyNo);
 int todayReturnCount = rmgr.countTodayReturn(agencyNo);
 rmgr.updateOverdueRental(agencyNo);
