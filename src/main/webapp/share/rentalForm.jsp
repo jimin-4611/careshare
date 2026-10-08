@@ -84,6 +84,20 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
   session.removeAttribute("rentalFormData");
   session.removeAttribute("rentalError");
 
+  /* [2026-10-08 수정] 대여 신청서 회원 정보 자동 입력 */
+  String loginMemberId = (String) session.getAttribute("idKey");
+  MemberBean currentMember = loginMemberId == null ? null : new MemberMgr().getMember(loginMemberId);
+  String memberName = currentMember != null && currentMember.getName() != null
+      ? currentMember.getName() : "";
+  String memberPhone = currentMember != null && currentMember.getPhone() != null
+      ? currentMember.getPhone() : "";
+  String memberZipcode = currentMember != null && currentMember.getZipcode() != null
+      ? currentMember.getZipcode() : "";
+  String memberAddr1 = currentMember != null && currentMember.getAddr1() != null
+      ? currentMember.getAddr1() : "";
+  String memberAddr2 = currentMember != null && currentMember.getAddr2() != null
+      ? currentMember.getAddr2() : "";
+
   Map<String, String> escapedRentalFormData = new HashMap<String, String>();
   String[] rentalFieldNames = {
       "product_no", "period", "start_date", "due_date", "get_type",
@@ -94,12 +108,24 @@ location.replace('<%=request.getContextPath()%>/share/search.jsp');
   for (String rentalFieldName : rentalFieldNames) {
       String rentalFieldValue = savedRentalFormData.get(rentalFieldName);
       if (rentalFieldValue == null) {
-          rentalFieldValue = "";
+          if ("user_name".equals(rentalFieldName) || "recv_name".equals(rentalFieldName)) {
+              rentalFieldValue = memberName;
+          } else if ("user_phone".equals(rentalFieldName) || "recv_phone".equals(rentalFieldName)) {
+              rentalFieldValue = memberPhone;
+          } else if ("recv_addr".equals(rentalFieldName)) {
+              rentalFieldValue = memberAddr1;
+          } else if ("recv_addr2".equals(rentalFieldName)) {
+              rentalFieldValue = memberAddr2;
+          } else {
+              rentalFieldValue = "";
+          }
       }
-      escapedRentalFormData.put(rentalFieldName,
-          rentalFieldValue.replace("&", "&amp;").replace("<", "&lt;")
-              .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;"));
+      escapedRentalFormData.put(rentalFieldName, rentalTextHtml(rentalFieldValue));
   }
+
+  String restoredRecvZipcode = savedRentalFormData.containsKey("recv_zipcode")
+      ? savedRentalFormData.get("recv_zipcode") : memberZipcode;
+  restoredRecvZipcode = rentalTextHtml(restoredRecvZipcode == null ? "" : restoredRecvZipcode);
 
   String restoredGetType = "DELIVERY".equals(savedRentalFormData.get("get_type"))
       ? "DELIVERY" : "VISIT";
@@ -240,6 +266,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 
 <div class="field" style="margin-top:14px">
   <label>신청자와의 관계<span class="req">*</span></label>
+  <%-- 회원 정보에 관계 필드가 없어 자동 선택하지 않고 기존 선택·필수 정책을 유지한다. --%>
   <%-- [2026-10-08 수정] 관계 선택 필수 표시 및 서버 허용값 검증 --%>
   <select name="user_relation"<%= "VISIT".equals(restoredGetType) ? " required" : "" %>>
     <option value=""<%= "".equals(savedRentalFormData.get("user_relation")) ? " selected" : "" %>>선택해 주세요</option>
@@ -306,7 +333,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
         <input type="text"
                id="recv_zipcode"
                placeholder="우편번호"
-               readonly
+               value="<%=restoredRecvZipcode%>"
                style="width:140px;">
 
         <button type="button"
@@ -320,8 +347,7 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
            name="recv_addr"
            id="recv_addr"
            value="<%=escapedRentalFormData.get("recv_addr")%>"
-           placeholder="주소"
-           readonly>
+           placeholder="주소">
 
     <input type="text"
            name="recv_addr2"
