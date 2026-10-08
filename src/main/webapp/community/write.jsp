@@ -7,6 +7,19 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.community.*" %>
 <%@ page import="careshare.common.PageText" %>
+
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+}
+%>
+
 <%
 /* 화면 20 · 게시글 작성   담당 : 쉐어 ②
    기능 : CMU-04, CMU-13, CMU-16 / 테이블 : board, board_tag, upload_file
@@ -268,7 +281,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   </div>
 
 <form method="post" enctype="multipart/form-data" action="<%=request.getContextPath()%>/community/boardProc.jsp">
-  <% if (isEdit) { %><input type="hidden" name="board_no" value="<%=boardNo%>"><% } %>
+  <% if (isEdit) { %><input type="hidden" name="board_no" value="<%=escapeHtml(boardNo)%>"><% } %>
 
 	<% if (isReview) { %>
 		    <!-- 후기 작성 -->
@@ -292,8 +305,8 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
         		<div class="seg">
             		<% for (BoardCategoryBean cbean : categoryList) { %>
                 			<label>
-	                    		<input type="radio" name="category" value="<%=cbean.getCategory()%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
-	                    		<span><%=cbean.getCatName()%></span>
+	                    		<input type="radio" name="category" value="<%=escapeHtml(cbean.getCategory())%>" <%=cbean.getCategory().equals(cat) ? "checked" : ""%>>
+	                    		<span><%=escapeHtml(cbean.getCatName())%></span>
                 			</label>
             		<% } %>
         		</div>
@@ -314,7 +327,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2><%= isReview ? "후기 제목" : "제목" %><span class="req">*</span></h2>
     <div class="field">
-      <input type="text" name="title" maxlength="100" id="ti" value="<%=boardTitle%>"
+      <input type="text" name="title" maxlength="100" id="ti" value="<%=escapeHtml(boardTitle)%>"
              placeholder="<%= isReview ? "예 : 직접 사용해 보니 이동할 때 편리했어요" : "예 : 치매 초기 아버지, 처음 한 달에 알아 두면 좋은 것들" %>" required>
       <div class="cnt2"><span id="tc">0</span> / 100</div>
     </div>
@@ -328,9 +341,9 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
       		TagBean tag = sitTags.get(i);
       %>
       		<label>
-      			<input type="checkbox" name="tag" value="<%=tag.getTagCode()%>"  
+      			<input type="checkbox" name="tag" value="<%=escapeHtml(tag.getTagCode())%>"  
       				<%=selectedTags.contains(tag.getTagCode()) ? "checked" : ""%>>
-      			<span><%=tag.getTagName()%></span>
+      			<span><%=escapeHtml(tag.getTagName())%></span>
       		</label>
       <%} %>
     </div>
@@ -339,7 +352,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
   <div class="form-sec">
     <h2><%= isReview ? "후기 내용" : "내용" %><span class="req">*</span></h2>
     <div class="field">
-      <textarea name="content" id="ct" placeholder="<%= isReview ? "복지용구를 사용하면서 좋았던 점이나 아쉬웠던 점을 적어 주세요." : "어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요."%>" required><%=boardContent%></textarea>
+      <textarea name="content" id="ct" placeholder="<%= isReview ? "복지용구를 사용하면서 좋았던 점이나 아쉬웠던 점을 적어 주세요." : "어떤 일이 있었는지, 어떻게 하셨는지 적어 주세요."%>" required><%=escapeHtml(boardContent)%></textarea>
       <div class="cnt2"><span id="cc">0</span>자</div>
     </div>
   </div>
@@ -353,7 +366,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 	    			<%for(UploadFileBean fileBean : boardFiles){ %>
 	    				<div class="existing-file">
 	    					<img src="<%=request.getContextPath()%>/community/boardImage.jsp?file_no=<%=fileBean.getFileNo()%>"
-		    					alt="<%=fileBean.getOriginName()%>">
+		    					alt="<%=escapeHtml(fileBean.getOriginName())%>">
 		    				<input type="checkbox" name="delete_file" value="<%=fileBean.getFileNo()%>">
 		    				<button type="button" class="file-delete" onclick="removeBoardImage(this)">x</button>
     					</div>

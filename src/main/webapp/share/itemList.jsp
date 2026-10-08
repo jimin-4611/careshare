@@ -2,6 +2,19 @@
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.share.*" %>
 <%@ page import="careshare.common.*" %>
+
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+}
+%>
+
 <%
 /* ════════════════════════════════════════════════════════════════
    화면 15 · 기관 물품 관리      담당 : 쉐어 ②
@@ -20,7 +33,12 @@ if (session.getAttribute("idKey") == null || !"AGENCY".equals(session.getAttribu
 
 /* 대상 유형 검색 조건 */
 String targetType = request.getParameter("target_type");
-if (targetType == null) targetType = "";
+
+/* 허용된 대상 유형만 사용 */
+if (!"SENIOR".equals(targetType) && !"DISABLED".equals(targetType) && !"INFANT".equals(targetType)) {
+    targetType = "";
+}
+
 int nowPage = 1;
 try { nowPage = Integer.parseInt(request.getParameter("nowPage")); } catch (Exception e2) {}
 
@@ -267,13 +285,13 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 		        <td>
 		            <div class="pname">
 		                <span>
-		                    <b><%=pbean.getItemName()%></b>
-		                    <small><%=pbean.getMaker()%></small>
+		                    <b><%=escapeHtml(pbean.getItemName())%></b>
+		                    <small><%=escapeHtml(pbean.getMaker())%></small>
 		                </span>
 		            </div>
 		        </td>
-		        <td><%=pbean.getCategory()%></td>
-		        <td><%=pbean.getModelName()%> · <%=pbean.getSpec()%></td>
+		        <td><%=escapeHtml(pbean.getCategory())%></td>
+		        <td><%=escapeHtml(pbean.getModelName())%> · <%=escapeHtml(pbean.getSpec())%></td>
 		        <td>
 		            <b><%=String.format("%,d", pbean.getRentFee())%>원</b>
 		        </td>
@@ -334,7 +352,7 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 	  <div class="sec">
 	    <div class="sec-head">
 	      <div id="item-section">
-	        <h2><%=pageTxt.text("share.itemlist.item.title")%> — <%=selProductName%></h2>
+	        <h2><%=pageTxt.text("share.itemlist.item.title")%> — <%=escapeHtml(selProductName)%></h2>
 	        <p><%=pageTxt.text("share.itemlist.item.desc")%></p>
 	      </div>
 	      	<!-- 실물 등록 후 현재 제품 목록 페이지로 돌아오기 위한 정보 전달 -->
@@ -396,12 +414,12 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 						}
 				%>
 					<tr>
-						<td><b><%=item.getMgmtNo()%></b></td>
+						<td><b><%=escapeHtml(item.getMgmtNo())%></b></td>
 						<td><span class="badge b-mint"><%=grade%></span></td>
-						<td><span class="badge"><%=status%></span></td>
-						<td><%=item.getLastCleanDate()%></td>
-						<td><%=rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-"%></td>
-						<td><%=rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-" %></td>
+						<td><span class="badge"><%=escapeHtml(status)%></span></td>
+						<td><%=escapeHtml(item.getLastCleanDate())%></td>
+						<td><%=escapeHtml(rentalInfo != null && rentalInfo[0] != null ? rentalInfo[0] : "-")%></td>
+						<td><%=escapeHtml(rentalInfo != null && rentalInfo[1] != null ? rentalInfo[1] : "-")%></td>
 						<td>
 							<div class="act">
 							<%if("RENTED".equals(item.getStatus()) && rentalInfo != null && rentalInfo[2] != null){ %>

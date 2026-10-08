@@ -1,6 +1,20 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="careshare.common.*" %>
+
+<%!
+private String escapeHtml(String value) {
+    if (value == null) return "";
+
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
+}
+%>
+
 <%
 /* 화면 21 · 알림 목록   담당 : 쉐어 ②
    기능 : NTF-03, NTF-04 / 테이블 : alarm, return_alert
@@ -12,6 +26,16 @@ request.setAttribute("title", "알림");
 if (session.getAttribute("idKey") == null) { response.sendRedirect(request.getContextPath()+"/member/login.jsp"); return; }
 String type = request.getParameter("type");
 String readYn = request.getParameter("read");
+
+/* 허용된 알림 유형만 사용 */
+if (type != null && !"CARE".equals(type) && !"SHARE".equals(type) && !"COMM".equals(type)) {
+    type = null;
+}
+
+/* 읽음 여부는 N만 필터로 허용 */
+if (readYn != null && !"N".equals(readYn)) {
+    readYn = null;
+}
 
 String loginId = (String) session.getAttribute("idKey");
 
@@ -126,7 +150,7 @@ main{width:840px;margin:0 auto;padding:30px 0 80px}
 			href="<%=request.getContextPath()%>/alarm/alarmProc.jsp?act=read&alarm_no=<%=alarm.getAlarmNo()%>">
 			<span class="ic <%=kindClass%>"><%=kindText%></span> 
 			<span class="t">
-				<b><%=alarm.getContent()%></b>
+				<b><%=escapeHtml(alarm.getContent())%></b>
 			</span> 
 			<span class="tm"><%=alarm.getRegDate()%></span> 
 			
