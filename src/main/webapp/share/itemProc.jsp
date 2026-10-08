@@ -14,6 +14,10 @@
 <%@ page import="careshare.share.AgencyBean" %>
 <%@ page import="careshare.share.AgencyMgr" %>
 <%@ page import="careshare.share.RentalMgr" %>
+<%@ page import="javax.imageio.ImageIO" %>
+<%@ page import="javax.imageio.ImageReader" %>
+<%@ page import="javax.imageio.stream.ImageInputStream" %>
+<%@ page import="java.util.Iterator" %>
 
 <%
 /* 로그인 및 기관 회원 확인 */
@@ -155,6 +159,57 @@ if (photoSaved != null) {
 
     if (uploadedFile.renameTo(renamedFile)) {
         photoSaved = renamedName;
+    }
+}
+
+/* 실물 사진 업로드 시 JPG, JPEG, PNG 형식만 허용 */
+if (photoSaved != null) {
+    File uploadedFile = new File(itemDir, photoSaved);
+
+    String extension = "";
+    int dotIndex = photoOrigin != null ? photoOrigin.lastIndexOf('.') : -1;
+
+    if (dotIndex >= 0) {
+        extension = photoOrigin.substring(dotIndex + 1)
+                .toLowerCase(java.util.Locale.ROOT);
+    }
+
+    boolean validImage = false;
+
+    /* 확장자 및 실제 이미지 형식 검사 */
+    if ("jpg".equals(extension) || "jpeg".equals(extension) || "png".equals(extension)) {
+        try (ImageInputStream imageStream = ImageIO.createImageInputStream(uploadedFile)) {
+            if (imageStream != null) {
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(imageStream);
+
+                if (readers.hasNext()) {
+                    ImageReader reader = readers.next();
+
+                    try {
+                        String format = reader.getFormatName();
+
+                        validImage = ("jpg".equals(extension) || "jpeg".equals(extension))
+                                ? "JPEG".equalsIgnoreCase(format)
+                                : "PNG".equalsIgnoreCase(format);
+                    } finally {
+                        reader.dispose();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            validImage = false;
+        }
+    }
+
+    /* 허용되지 않은 파일 삭제 및 경고 메시지 표시 */
+    if (!validImage) {
+        uploadedFile.delete();
+
+        out.println("<script>");
+        out.println("alert('JPG, JPEG, PNG 형식의 이미지만 업로드할 수 있습니다.');");
+        out.println("history.back();");
+        out.println("</script>");
+        return;
     }
 }
 

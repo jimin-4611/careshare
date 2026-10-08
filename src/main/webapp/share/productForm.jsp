@@ -124,6 +124,13 @@ document.addEventListener("DOMContentLoaded", function() {
     targetType.addEventListener("change", updateBenefit);
     updateBenefit();
 });
+
+/* 이전 화면 복귀 시 선택된 첨부파일 초기화 */
+window.addEventListener("pageshow", function () {
+    document.querySelectorAll('input[type="file"]').forEach(function (input) {
+        input.value = "";
+    });
+});
 </script>
 
 <style>
