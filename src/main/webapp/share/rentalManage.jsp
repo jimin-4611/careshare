@@ -19,18 +19,6 @@ private String escapeHtml(String value) {
 
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
-/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 */
-private static String rentalManageTextHtml(String value) {
-    if (value == null) return "";
-    return value.replace("&", "&amp;").replace("<", "&lt;")
-        .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
-}
-
-/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 속성 이스케이프 */
-private static String rentalManageAttr(String value) {
-    return rentalManageTextHtml(value).replace("\r", "&#13;").replace("\n", "&#10;");
-}
-
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
 
     if (keyword == null || keyword.trim().isEmpty()) {
