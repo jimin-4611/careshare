@@ -28,10 +28,13 @@ if (cgvId == null || !cgvId.matches("[A-Za-z0-9_]+")) {
 }
 String back = ctx + "/care/requestSend.jsp?id=" + cgvId + "&err=";
 
-int requestNo = 0, postNo = 0;
+int requestNo = 0, postNo = 0, editLink = 0;
 try { requestNo = Integer.parseInt(request.getParameter("request_no")); } catch (Exception e) {}
 try { postNo    = Integer.parseInt(request.getParameter("post_no")); } catch (Exception e) {}
-if (requestNo == 0) {
+try { editLink  = Integer.parseInt(request.getParameter("link_no")); } catch (Exception e) {}
+boolean edit = "edit".equals(request.getParameter("mode"));      // 이미 보낸 돌봄 요청의 금액·메시지 고치기
+if (edit) back = ctx + "/care/requestSend.jsp?id=" + cgvId + "&link_no=" + editLink + "&mode=edit&err=";
+if (!edit && requestNo == 0) {
 	response.sendRedirect(back + "req");
 	return;
 }
@@ -47,6 +50,24 @@ String offerMsg = request.getParameter("offer_msg");
 offerMsg = (offerMsg == null) ? "" : offerMsg.trim();
 if (offerMsg.length() > 500) {
 	response.sendRedirect(back + "msg");
+	return;
+}
+
+if (edit) {
+	MatchMgr emgr = new MatchMgr();
+	if (editLink == 0 || !emgr.checkRequestEdit(editLink, memberId)) {      // 내가 보낸, 아직 수락되지 않은 돌봄 요청만
+		response.sendRedirect(ctx + (editLink > 0 ? "/care/chat.jsp?link_no=" + editLink : "/care/chatList.jsp"));
+		return;
+	}
+	String before = MatchMgr.offerVersion(emgr.getLink(editLink));
+	emgr.updateRequestSend(editLink, memberId, offerPay, offerMsg);
+	// Mgr 는 실패해도 예외를 밖으로 던지지 않으므로 제안 시각(버전)이 바뀌었는지 읽어서 본다
+	CareLinkBean after = emgr.getLink(editLink);
+	if (after == null || before.equals(MatchMgr.offerVersion(after))) {
+		response.sendRedirect(back + "save");
+		return;
+	}
+	response.sendRedirect(ctx + "/care/chat.jsp?link_no=" + editLink + "&msg=requestEdited");
 	return;
 }
 

@@ -114,6 +114,7 @@ else if (offerChk == 3) offerWhy = "care.chat.why.limit";
 else if (offerChk == 4) offerWhy = "care.chat.why.status";
 else if (offerChk == 5) offerWhy = "care.chat.why.full";
 boolean canEditOffer = offered && !iAmReceiver && caregiverSent && isCaregiver;     // 보낸 돌보미만 고칠 수 있다
+boolean canEditRequest = offered && !iAmReceiver && !caregiverSent && !isCaregiver; // 돌봄 요청은 보낸 보호자만 고칠 수 있다
 
 // 신고 (CMU-15) — 매칭 상세와 같은 규칙이다. 신고 대상은 이 연결의 돌보미라서 요청서를 쓴 보호자 쪽만 할 수 있다
 boolean canReport = !isCaregiver;
@@ -206,6 +207,7 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
    else if ("ended".equals(flash))       flashTx = "대화를 종료했습니다. 수락 전이라 신뢰 등급에는 영향이 없습니다.";
    else if ("offered".equals(flash))     flashTx = "제안을 보냈습니다. 보호자가 수락하면 매칭이 확정됩니다.";
    else if ("offerEdited".equals(flash)) flashTx = "제안을 수정했습니다. 보호자에게 바뀐 내용이 보입니다.";
+   else if ("requestEdited".equals(flash)) flashTx = "돌봄 요청을 수정했습니다. 돌보미에게 바뀐 내용이 보입니다.";
    else if ("requested".equals(flash))   flashTx = "돌봄 요청을 보냈습니다. 돌보미가 수락하면 매칭이 확정됩니다.";
    else if ("accept".equals(ferr))       { flashTx = "수락하지 못했습니다. 받은 쪽만, 제안 중인 건만 수락할 수 있습니다."; flashBad = true; }
    else if ("cgv".equals(ferr))          { flashTx = "매칭을 확정할 돌보미가 지금 쉬는 중이거나 승인·이용 상태가 정상이 아니라 수락할 수 없습니다. 돌보미가 활동 중이 된 뒤에 다시 수락해 주세요."; flashBad = true; }
@@ -227,8 +229,15 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
   <div class="room-main">
     <div class="rm-head">
       <a class="btn btn-ghost btn-sm back" href="<%=listUrl%>">‹ 대화방 목록</a>
+<%  if (!isCaregiver) { /* 보호자가 보는 상대는 돌보미라 프로필로 갈 수 있다 (돌보미가 보는 보호자는 프로필이 없다) */ %>
+      <a href="<%=ctx%>/care/caregiverProfile.jsp?id=<%=h(link.getCaregiverId())%>" title="돌보미 프로필 보기" style="display:contents;color:inherit;text-decoration:none">
+        <span class="av"><%=h(partnerInitial)%></span>
+        <b><%=h(partnerLabel)%></b>
+      </a>
+<%  } else { %>
       <span class="av"><%=h(partnerInitial)%></span>
       <b><%=h(partnerLabel)%></b>
+<%  } %>
       <span class="st">
         <span class="badge <%= ended ? "b-gray" : "ACCEPTED".equals(link.getStatus()) ? "b-mint" : "b-yellow" %>"><%=statusLabel%></span>
 <%    if (canReport) {
@@ -307,6 +316,9 @@ main{width:900px;margin:0 auto;padding:26px 0 60px}
 <%      if (canEditOffer) { %>
         <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/offer.jsp?link_no=<%=linkNo%>&mode=edit">제안 수정</a>
 <%      } %>
+<%      if (canEditRequest) { %>
+        <a class="btn btn-ghost btn-sm" href="<%=ctx%>/care/requestSend.jsp?id=<%=h(link.getCaregiverId())%>&link_no=<%=linkNo%>&mode=edit">요청 수정</a>
+<%      } %>
         <button type="button" class="btn btn-ghost btn-sm" onclick="askYn('withdraw')"><%= caregiverSent ? "제안 철회" : "요청 철회" %></button>
       </div>
 <%    } %>
@@ -381,6 +393,7 @@ var PARTNER = '<%=js(partnerLabel)%>';
 var ENDED = <%=ended%>;
 var DISCLOSED = <%=disclosed%>;
 var KIND = '<%=js(kindWord)%>';
+var RECV = <%=iAmReceiver%>;              // 이 연결에서 제안·요청을 받은 쪽인지
 var STATE = '<%=js(link.getStatus() + "|" + link.getRequestStatus() + "|" + ver)%>';
 var lastMsgNo = <%= msgs.size() > 0 ? msgs.get(msgs.size() - 1).getMsgNo() : 0 %>;
 var lastDate = '<%=lastDate%>';
@@ -606,6 +619,28 @@ if (form && !ENDED) {
   });
 }
 
+/* 상태 문자열 "연결상태|요청서상태|제안버전" 을 나눈다 (제안버전 안에도 | 가 있어 앞의 두 개만 자른다) */
+function parseState(s) {
+  var i1 = s.indexOf('|'), i2 = s.indexOf('|', i1 + 1);
+  return { st: s.substring(0, i1), rq: s.substring(i1 + 1, i2), ver: s.substring(i2 + 1) };
+}
+
+/* 제안이 고쳐져서 새로고침된 경우 : 안내줄을 한 번 보여 준다 */
+(function() {
+  var key = 'chatEdited' + LINK, on = false;
+  try { on = sessionStorage.getItem(key) === '1'; sessionStorage.removeItem(key); } catch (e) {}
+  if (!on) return;
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'width:900px;margin:20px auto 0';
+  var note = document.createElement('div');
+  note.className = 'notice-line';
+  note.style.marginBottom = '0';
+  note.textContent = '그 사이 ' + KIND + '이 수정되었습니다. 바뀐 내용을 확인한 뒤 수락해 주세요.';
+  wrap.appendChild(note);
+  var main = document.querySelector('main');
+  if (main && main.parentNode) main.parentNode.insertBefore(wrap, main);
+})();
+
 /* 1.5초마다 새 메시지 · 상대가 읽은 표시 · 상태 변화(제안 수정·수락·종료 등)를 확인한다 (MAT-16) */
 setInterval(function() {
   fetch(BASE + '/care/chatPoll.jsp?link_no=' + LINK + '&last_no=' + lastMsgNo, { credentials: 'same-origin' })
@@ -631,7 +666,16 @@ setInterval(function() {
         if (rd && !stay[row.getAttribute('data-no')]) rd.parentNode.removeChild(rd);
       });
       /* 상태가 달라졌으면 버튼과 안내를 바꾸려고 화면을 새로 고친다 */
-      if (data.state && data.state !== STATE) location.reload();
+      if (data.state && data.state !== STATE) {
+        /* 연결·요청서 상태는 그대로인데 제안 버전만 달라졌으면 보낸 쪽이 제안을 고친 것이다.
+           받는 쪽이면 (수락 팝업이 열려 있었더라도) 새로고침 뒤에 안내줄을 한 번 보여 준다 */
+        var a = parseState(STATE), b = parseState(data.state);
+        if (RECV && a.st === b.st && a.rq === b.rq && a.ver !== b.ver && b.st === 'OFFERED') {
+          try { sessionStorage.setItem('chatEdited' + LINK, '1'); } catch (e) {}
+        }
+        closeYn();
+        location.reload();
+      }
       else if (data.ended && !ENDED) location.reload();
     })
     .catch(function() {});
