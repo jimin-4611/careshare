@@ -114,6 +114,9 @@ if (editLink != null) {
 	dPay   = q.getPay() > 0 ? String.valueOf(q.getPay()) : "";
 	dMsg   = "";
 }
+/* 하루 돌봄은 그날 하루뿐이다. 종료일은 시작일과 같게 고정하고 고칠 수 없다 (offerProc.jsp 도 같게 맞춘다) */
+boolean oneDay = "ONEDAY".equals(q.getCareType());
+if (oneDay) dEnd = dStart;
 String ctx = request.getContextPath();
 %>
 <% PageText pageTxt = new PageText("care/offer", "ADMIN".equals(session.getAttribute("typeKey"))); %>
@@ -186,7 +189,7 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
     <p class="sh"><%= pageTxt.text("care.offer.term.desc") %></p>
     <div class="row">
       <div class="field"><label>시작일</label><input type="date" name="offer_start" value="<%=dStart%>" min="<%=today%>"></div>
-      <div class="field"><label>종료일</label><input type="date" name="offer_end" value="<%=dEnd%>" min="<%=today%>"></div>
+      <div class="field"><label>종료일<%= oneDay ? " (하루 돌봄은 시작일과 같습니다)" : "" %></label><input type="date" name="offer_end" id="offerEnd" value="<%=dEnd%>" min="<%=today%>"<%= oneDay ? " readonly style=\"background:#f0f4f3;pointer-events:none\" tabindex=\"-1\"" : "" %>></div>
     </div>
   </div>
 
@@ -220,7 +223,17 @@ main{width:840px;margin:0 auto;padding:30px 0 120px}
 (function(){
   var f = document.getElementById('offerForm');
   if (!f) return;
+<% if (oneDay) { %>
+  /* 하루 돌봄 : 시작일을 바꾸면 종료일이 따라가고, 종료일은 직접 고칠 수 없다 */
+  function syncEnd(){ f.offer_end.value = f.offer_start.value; }
+  f.offer_start.addEventListener('change', syncEnd);
+  f.offer_start.addEventListener('input', syncEnd);
+  syncEnd();
+<% } %>
   f.addEventListener('submit', function(e){
+<% if (oneDay) { %>
+    f.offer_end.value = f.offer_start.value;
+<% } %>
     function fail(msg){ e.preventDefault(); alert(msg); }
     if (!f.offer_start.value) return fail('시작일을 적어 주세요.');
     if (!f.offer_end.value) return fail('종료일을 적어 주세요.');

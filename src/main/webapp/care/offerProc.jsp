@@ -60,6 +60,9 @@ String back = ctx + "/care/offer.jsp?"
 // 가능한 기간 — 시작일은 오늘 이후, 종료일은 필수이고 시작일보다 빠르면 안 된다
 String offerStart = request.getParameter("offer_start");
 String offerEnd   = request.getParameter("offer_end");
+// 하루 돌봄 요청서에는 종료일을 시작일과 같게 고정한다 (화면에서 고치지 못하게 막아도 요청을 고쳐 보낼 수 있다)
+careshare.care.CareRequestBean reqForDay = new careshare.care.RequestMgr().getRequest(requestNo);
+if (reqForDay != null && "ONEDAY".equals(reqForDay.getCareType())) offerEnd = offerStart;
 try {
 	LocalDate sd = LocalDate.parse(offerStart);
 	LocalDate ed = LocalDate.parse(offerEnd);

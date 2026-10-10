@@ -1420,6 +1420,78 @@ public class MatchMgr {
 		}
 	}
 
+	/**
+	 * 보낸 돌봄 요청을 고칠 수 있는지 — 제안됨(OFFERED) 상태이고, 내가 그 요청을 보낸 보호자(요청서를 쓴 사람)이고, 요청서가 모집 중일 때
+	 * (돌보미가 보낸 제안은 checkOfferEdit 가 다룬다)
+	 */
+	public boolean checkRequestEdit(int linkNo, String guardianId) {
+		CareLinkBean l = getLink(linkNo);
+		if (l == null || guardianId == null || !"OFFERED".equals(l.getStatus())) return false;
+		CareRequestBean q = getRequest(l.getRequestNo());
+		return q != null && "RECRUIT".equals(q.getStatus()) && guardianId.equals(q.getMemberId())
+		    && guardianId.equals(getOfferer(linkNo));
+	}
+
+	/**
+	 * 보낸 돌봄 요청을 고친다. 수락하기 전까지는 금액·메시지를 바꿀 수 있다. 기간은 보낼 때 정한 그대로다.
+	 * 고치면 제안 시각이 새로 정해져 "버전" 이 바뀌므로, 옛 요청을 보고 있던 돌보미의 수락은 거부된다.
+	 * 대화방에 "[돌봄 요청] 수정됨" 안내 메시지를 남기고 돌보미에게 알린다 (updateOffer 의 보호자 쪽이다).
+	 */
+	public void updateRequestSend(int linkNo, String guardianId, int offerPay, String offerMsg) {
+		Connection con = null;
+		PreparedStatement pstmt = null;
+		ResultSet rs = null;
+		String sql = null;
+
+		if (!checkRequestEdit(linkNo, guardianId)) return;
+		try {
+			con = pool.getConnection();
+			con.setAutoCommit(false);
+
+			sql = "update care_link set offer_pay = ?, offer_msg = ?, offer_date = now()"
+			    + " where link_no = ? and status = 'OFFERED'";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, offerPay);
+			pstmt.setString(2, offerMsg);
+			pstmt.setInt(3, linkNo);
+			if (pstmt.executeUpdate() == 0) { con.rollback(); return; }
+			pstmt.close();
+
+			sql = "select offer_start, offer_end, caregiver_id from care_link where link_no = ?";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			rs = pstmt.executeQuery();
+			if (!rs.next()) { con.rollback(); return; }
+			String offerStart = rs.getString(1);
+			String offerEnd = rs.getString(2);
+			String caregiverId = rs.getString(3);
+			rs.close();
+			pstmt.close();
+
+			String summary = MARK_REQUEST + "수정됨 · "
+			    + (offerStart == null ? "" : offerStart + (offerEnd == null ? " 부터" : " ~ " + offerEnd) + " · ")
+			    + (offerPay > 0 ? "시간당 " + String.format("%,d", offerPay) + "원" : "금액 협의")
+			    + ((offerMsg != null && !"".equals(offerMsg)) ? "\n" + offerMsg : "");
+			if (summary.length() > 1000) summary = summary.substring(0, 1000);
+			sql = "insert into chat_message (link_no, sender_id, content, read_yn, reg_date) values (?, ?, ?, 'N', now())";
+			pstmt = con.prepareStatement(sql);
+			pstmt.setInt(1, linkNo);
+			pstmt.setString(2, guardianId);
+			pstmt.setString(3, summary);
+			pstmt.executeUpdate();
+			pstmt.close();
+
+			insertAlarm(con, caregiverId, "MATCH", "받은 돌봄 요청이 수정되었습니다. 바뀐 내용을 확인해 주세요.", "/care/chat.jsp?link_no=" + linkNo);
+			con.commit();
+		} catch (Exception e) {
+			if (con != null) { try { con.rollback(); } catch (Exception ex) {} }
+			e.printStackTrace();
+		} finally {
+			if (con != null) { try { con.setAutoCommit(true); } catch (Exception ex) {} }
+			pool.freeConnection(con, pstmt, rs);
+		}
+	}
+
 	/** 계약 종료일이 지났는데 아직 완료를 확인하지 않은 확정 매칭 수 (보호자 쪽) */
 	public int countContractEnded(String guardianId) {
 		Connection con = null;
