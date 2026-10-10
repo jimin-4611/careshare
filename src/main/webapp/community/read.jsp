@@ -36,9 +36,7 @@
 	}
 %>
 <%
-/* 화면 19 · 게시글 상세
-   답변 조회·등록·채택, 댓글 조회, 도움됐어요 조회·등록까지 연결했다 
-   댓글 등록·삭제는 담당자 협의 뒤 연결한다. */
+/* 화면 19 · 댓글 UI. 질문의 부모 댓글은 answer, 그 답글과 일반 게시판 댓글은 comment를 재사용한다. */
 request.setAttribute("menu", "community");
 request.setAttribute("title", "게시글 상세");
 int boardNo = 0;
@@ -74,7 +72,7 @@ String categoryName = catMap.get(board.getCategory());
 if (categoryName == null) categoryName = "";
 
 String statusName = "일반";
-if ("OPEN".equals(board.getStatus())) statusName = "답변 기다리는 중";
+if ("OPEN".equals(board.getStatus())) statusName = "댓글 기다리는 중";
 else if ("SOLVED".equals(board.getStatus())) statusName = "해결됨";
 else if ("PINNED".equals(board.getStatus())) statusName = "공지";
 else if ("HIDDEN".equals(board.getStatus())) statusName = "비공개";
@@ -97,6 +95,32 @@ if ("QNA".equals(board.getCategory())) {
 }
 
 Vector<CommentBean> boardCommentList = mgr.getCommentList("BOARD", boardNo);
+
+/* 질문 게시판은 기존 answer와 기존 BOARD 댓글을 화면에서만 하나의 댓글 목록으로 합친다.
+   신규 질문 댓글은 answer로 저장하므로 채택 대상은 AnswerBean 항목으로 한정한다. */
+Vector<Object> questionCommentList = new Vector<Object>();
+if ("QNA".equals(board.getCategory())) {
+	for (int i = 0; i < answerList.size(); i++) questionCommentList.add(answerList.get(i));
+	for (int i = 0; i < boardCommentList.size(); i++) questionCommentList.add(boardCommentList.get(i));
+	Collections.sort(questionCommentList, new Comparator<Object>() {
+		public int compare(Object left, Object right) {
+			boolean leftPicked = left instanceof AnswerBean && "Y".equals(((AnswerBean)left).getPickYn());
+			boolean rightPicked = right instanceof AnswerBean && "Y".equals(((AnswerBean)right).getPickYn());
+			if (leftPicked != rightPicked) return leftPicked ? -1 : 1;
+			String leftDate = left instanceof AnswerBean
+					? ((AnswerBean)left).getRegDate() : ((CommentBean)left).getRegDate();
+			String rightDate = right instanceof AnswerBean
+					? ((AnswerBean)right).getRegDate() : ((CommentBean)right).getRegDate();
+			int dateCompare = leftDate.compareTo(rightDate);
+			if (dateCompare != 0) return dateCompare;
+			int leftNo = left instanceof AnswerBean
+					? ((AnswerBean)left).getAnswerNo() : ((CommentBean)left).getCommentNo();
+			int rightNo = right instanceof AnswerBean
+					? ((AnswerBean)right).getAnswerNo() : ((CommentBean)right).getCommentNo();
+			return leftNo - rightNo;
+		}
+	});
+}
 
 // 게시글 첨부 이미지 목록 조회와 출력 여부 확인 (10월 2일 추가)
 Vector<UploadFileBean> boardFileList = mgr.getBoardFiles(boardNo);
@@ -121,6 +145,11 @@ boolean canWriteComment = session.getAttribute("idKey") != null
 				|| "CAREGIVER".equals(session.getAttribute("typeKey"))
 				|| "AGENCY".equals(session.getAttribute("typeKey"))
 				|| "ADMIN".equals(session.getAttribute("typeKey")));
+boolean canWriteQuestionComment = session.getAttribute("idKey") != null
+		&& ("USER".equals(session.getAttribute("typeKey"))
+				|| "CAREGIVER".equals(session.getAttribute("typeKey"))
+				|| "AGENCY".equals(session.getAttribute("typeKey")))
+		&& !"HIDDEN".equals(board.getStatus());
 String commentLoginUrl = request.getContextPath() + "/member/login.jsp?url="
 		+ java.net.URLEncoder.encode("/community/read.jsp?board_no=" + boardNo,
 				java.nio.charset.StandardCharsets.UTF_8);
@@ -142,25 +171,44 @@ PageText pageTxt = new PageText(
 
 <style>
   .read-role-blue{background:#eef6fb;color:#4d7da5}
-  .answer-comment-toggle{
-    display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:0;
-    border:0;background:transparent;box-shadow:none;appearance:none;
-    color:var(--sub);font-size:13px;font-weight:700;line-height:1.4;cursor:pointer;
-  }
-  .answer-comment-toggle:hover{color:var(--mint-dark)}
-  .answer-comment-toggle svg{width:16px;height:16px;flex:0 0 auto}
-  .answer-comment-toggle .answer-comment-arrow{width:13px;height:13px}
-  .answer-actions{align-items:center;gap:12px}
-  .answer-action-form{display:flex;align-items:center;gap:6px}
-  .answer-action-link{
-    display:inline-flex;align-items:center;gap:6px;padding:0;border:0;
-    background:transparent;box-shadow:none;appearance:none;color:var(--sub);
-    font-size:13px;font-weight:700;line-height:1.4;cursor:pointer;
-  }
-  .answer-action-link:hover,.answer-action-link.is-active{color:var(--mint-dark)}
-  .answer-action-link svg{width:16px;height:16px;flex:0 0 auto}
-  .answer-action-divider{width:1px;height:16px;background:var(--line);flex:0 0 auto}
-  .answer-action-note{font-size:12px;color:var(--sub)}
+  /* 화면 19 전용: 공통 CSS의 색상과 둥글기를 재사용한다. */
+  #readComments [hidden]{display:none!important}
+  #readComments .card-head{margin-bottom:12px}
+  .comment-list{margin-top:8px}
+  .comment-item{padding:12px 0;border-bottom:1px solid var(--line)}
+  .comment-item:last-child{border-bottom:0}
+  .comment-item.is-picked{padding:12px;background:var(--mint-soft);border-radius:var(--r-sm)}
+  .comment-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .comment-author{font-size:14px;color:var(--text)}
+  .comment-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+  .comment-action-btn,.answer-action-link{
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    min-height:32px;padding:4px 6px;border:0;border-radius:var(--r-sm);
+    background:transparent;box-shadow:none;color:var(--sub);font-size:12px;font-weight:700;cursor:pointer}
+  .comment-action-btn:hover,.answer-action-link:hover,
+  .comment-action-btn.is-pick,.answer-action-link.is-active{color:var(--mint-dark)}
+  .comment-action-btn:focus-visible,.answer-action-link:focus-visible,
+  #readComments .btn:focus-visible,#replyDialog .btn:focus-visible,
+  #readComments textarea:focus-visible,#replyDialog textarea:focus-visible{
+    outline:2px solid var(--mint-dark);outline-offset:2px}
+  .answer-action-link svg,.comment-action-btn svg{width:16px;height:16px;flex:none}
+  span.answer-action-link{cursor:default}
+  .comment-body{margin-top:5px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+  .comment-footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px;color:var(--sub);font-size:12px}
+  .comment-replies{margin:6px 0 0 18px;padding-left:12px;border-left:2px solid var(--line)}
+  .comment-reply{padding:8px 0;border-bottom:1px solid var(--line)}
+  .comment-reply:last-child{border-bottom:0}
+  .comment-compose{margin:0 0 8px}
+  .comment-compose .field{margin-bottom:6px}
+  .comment-compose textarea{display:block;padding:9px 12px;border-radius:var(--r-sm)}
+  .comment-compose .submit-bar{justify-content:flex-end;margin-top:6px}
+  .comment-compose .submit-bar .btn{flex:none;height:34px;box-shadow:none;border-radius:var(--r-sm)}
+  .answer-action-form{display:flex;align-items:center;margin:0}
+  #replyDialog{width:440px;max-height:80vh;overflow:auto;color:var(--text)}
+  #replyDialog:not([open]){display:none}
+  #replyDialog .card-head{margin-bottom:10px}
+  #replyDialog .card-head button{margin-left:auto}
+  #replyContext{margin:0 0 12px;color:var(--sub);font-size:13px;overflow-wrap:anywhere}
 </style>
 
 <section class="page-head">
@@ -234,255 +282,155 @@ PageText pageTxt = new PageText(
     </form>
   </article>
 
-  <section class="card">
+  <%
+  boolean questionBoard = "QNA".equals(board.getCategory());
+  Vector<Object> displayComments = new Vector<Object>();
+  if (questionBoard) displayComments.addAll(questionCommentList);
+  else displayComments.addAll(boardCommentList);
+  int ordinaryCommentCount = 0;
+  %>
+  <section class="card" id="readComments" data-board-no="<%=boardNo%>">
     <div class="card-head">
-<h2><%= pageTxt.text("community.read.comment.title") %></h2>
-      <span><%=boardCommentList.size()%>개</span>
+      <h2><%=pageTxt.text("community.read.comment.title")%></h2>
+      <span><%=displayComments.size()%>개</span>
     </div>
-    <% for (int i = 0; i < boardCommentList.size(); i++) {
-         CommentBean comment = boardCommentList.get(i);
-         MemberBean commentMember = commentMemberMap.get(comment.getMemberId());
-         if (!commentMemberMap.containsKey(comment.getMemberId())) {
-             commentMember = memberMgr.getMember(comment.getMemberId());
-             commentMemberMap.put(comment.getMemberId(), commentMember);
-         }
-         String commentWriterName = writerName(answerMgr, commentMember);
-         String commentWriterRoleName = writerRoleName(commentMember == null ? null : commentMember.getMemberType());
-         String commentWriterRoleClass = writerRoleClass(commentMember == null ? null : commentMember.getMemberType()); %>
-      <div class="field">
-        <p><b><%=h(commentWriterName)%></b>
-        <% if (commentWriterRoleName.length() > 0) { %>
-          <span class="badge <%=commentWriterRoleClass%>"><%=h(commentWriterRoleName)%></span>
-        <% } %>
-        <span class="badge b-mint"><%=h(comment.getRegDate())%></span>
-        <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
-          <button type="submit" form="deleteComment_<%=comment.getCommentNo()%>"
-                  class="badge b-gray btn-ghost" style="cursor:pointer;"
-                  onclick="return confirm('댓글을 삭제하시겠습니까?');">삭제</button>
-        <% } %>
-        </p>
-        <div style="white-space:pre-wrap;"><%=h(comment.getContent())%></div>
-        <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
-          <%-- 본인 게시글 댓글에만 삭제 버튼 표시 --%>
-          <form id="deleteComment_<%=comment.getCommentNo()%>" method="post"
-                action="<%=request.getContextPath()%>/community/commentProc.jsp" hidden>
-            <input type="hidden" name="act" value="delete">
-            <input type="hidden" name="comment_no" value="<%=comment.getCommentNo()%>">
-            <input type="hidden" name="board_no" value="<%=boardNo%>">
-          </form>
-        <% } %>
-      </div>
-    <% } %>
-    <%-- 게시글 댓글 등록 폼--%>
-    <% if (canWriteComment) { %>
-      <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
-        <input type="hidden" name="target_kind" value="BOARD">
-        <input type="hidden" name="target_no" value="<%=boardNo%>">
+    <% if (questionBoard ? canWriteQuestionComment : canWriteComment) { %>
+      <form class="comment-compose" method="post"
+            action="<%=request.getContextPath()%>/community/<%=questionBoard ? "answerProc.jsp" : "commentProc.jsp"%>">
         <input type="hidden" name="board_no" value="<%=boardNo%>">
+        <% if (!questionBoard) { %>
+          <input type="hidden" name="target_kind" value="BOARD">
+          <input type="hidden" name="target_no" value="<%=boardNo%>">
+        <% } %>
         <div class="field">
           <label for="boardCommentContent">댓글</label>
-          <textarea id="boardCommentContent" name="content" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
+          <textarea id="boardCommentContent" name="content" rows="2" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">댓글 등록</button>
+        <div class="submit-bar"><button type="submit" class="btn btn-primary btn-sm">댓글 등록</button></div>
       </form>
-    <% } else if (session.getAttribute("idKey") == null) { %>
-      <%-- 비로그인 댓글 작성 안내와 로그인 연결  --%>
-    <div class="notice-line"><%= pageTxt.text("community.read.comment.login.before") %> <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a><%= pageTxt.text("community.read.comment.login.after") %></div>
+    <% } else if (memberId == null) { %>
+      <div class="notice-line"><%=pageTxt.text("community.read.comment.login.before")%>
+        <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a><%=pageTxt.text("community.read.comment.login.after")%></div>
     <% } %>
-  </section>
 
-  <% if ("QNA".equals(board.getCategory())) { %>
-    <section class="card">
-      <div class="card-head">
-		<h2><%= pageTxt.text("community.read.answer.title") %></h2>
-        <span><%=answerList.size()%>개</span>
-      </div>
-
-      <% for (int i = 0; i < answerList.size(); i++) {
-           AnswerBean answer = answerList.get(i);
-           String answerWriterName = "ADMIN".equals(answer.getWriterType()) ? "관리자" : answer.getWriterName();
-           String writerTypeName = writerRoleName(answer.getWriterType());
-           String writerTypeClass = writerRoleClass(answer.getWriterType());
-      %>
-        <div class="field">
-          <p>
-            <b><%=h(answerWriterName)%></b>
-            <% if (writerTypeName.length() > 0) { %>
-              <span class="badge <%=writerTypeClass%>"><%=h(writerTypeName)%></span>
+    <div class="comment-list" id="readCommentList">
+    <% for (Object entry : displayComments) {
+         AnswerBean answer = entry instanceof AnswerBean ? (AnswerBean)entry : null;
+         CommentBean comment = entry instanceof CommentBean ? (CommentBean)entry : null;
+         String entryMemberId = answer != null ? answer.getMemberId() : comment.getMemberId();
+         String entryContent = answer != null ? answer.getContent() : comment.getContent();
+         String entryDate = answer != null ? answer.getRegDate() : comment.getRegDate();
+         String entryId = answer != null ? "answer-" + answer.getAnswerNo() : "comment-" + comment.getCommentNo();
+         if (!commentMemberMap.containsKey(entryMemberId)) {
+             commentMemberMap.put(entryMemberId, memberMgr.getMember(entryMemberId));
+         }
+         MemberBean entryMember = commentMemberMap.get(entryMemberId);
+         String entryWriter = writerName(answerMgr, entryMember);
+         String entryRole = writerRoleName(entryMember == null ? null : entryMember.getMemberType());
+         String entryRoleClass = writerRoleClass(entryMember == null ? null : entryMember.getMemberType());
+         boolean entryOwner = memberId != null && memberId.equals(entryMemberId);
+         boolean entryPicked = questionBoard && answer != null && "Y".equals(answer.getPickYn());
+         if (!entryPicked) ordinaryCommentCount++;
+         Vector<CommentBean> replies = answer != null
+             ? mgr.getCommentList("ANSWER", answer.getAnswerNo()) : new Vector<CommentBean>();
+    %>
+      <article class="comment-item<%=entryPicked ? " is-picked" : ""%>" id="<%=entryId%>"
+               data-ordinary="<%=!entryPicked%>" data-reply-count="<%=replies.size()%>"
+               <%=!entryPicked && ordinaryCommentCount > 5 ? "hidden" : ""%>>
+        <div class="comment-meta">
+          <b class="comment-author"><%=h(entryWriter)%></b>
+          <% if (entryPicked) { %><span class="badge b-mint">채택</span><% } %>
+          <% if (entryRole.length() > 0) { %><span class="badge <%=entryRoleClass%>"><%=h(entryRole)%></span><% } %>
+          <div class="comment-actions">
+            <% if (answer != null && canPick && !entryOwner && !entryPicked) { %>
+              <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
+                <input type="hidden" name="act" value="pick">
+                <input type="hidden" name="board_no" value="<%=boardNo%>">
+                <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
+                <button type="submit" class="comment-action-btn is-pick">채택하기</button>
+              </form>
             <% } %>
-            <span class="badge b-mint"><%=h(answer.getRegDate())%></span>
-			<% if ("Y".equals(answer.getPickYn())) { %>
-			  <span class="badge b-yellow">채택된 답변</span>
-			<% } %>
-          </p>
-          <div style="white-space:pre-wrap;"><%=h(answer.getContent())%></div>
-		  <% int answerHelpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
-		     boolean answerHelpful = helpfulMemberId != null
-					 && mgr.isHelpful("ANSWER", answer.getAnswerNo(), helpfulMemberId);
-		     boolean answerPicked = "Y".equals(answer.getPickYn());
-		     boolean answerOwner = helpfulMemberId != null
-					 && helpfulMemberId.equals(answer.getMemberId());
-		     boolean canPickThisAnswer = canPick && !answerOwner; %>
-					 
-		  <%-- 답변 도움됐어요와 채택 버튼 한 줄 정렬  --%>
-		  <div class="submit-bar answer-actions">
-		    <% if (answerOwner) { %>
-		      <span class="answer-action-note">도움됐어요 <%=answerHelpfulCount%></span>
-		    <% } else { %>
-		      <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
-		        <input type="hidden" name="target_kind" value="ANSWER">
-		        <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
-		        <input type="hidden" name="board_no" value="<%=boardNo%>">
-		        <% if (helpfulMemberId == null) { %>
-		          <button type="submit" class="answer-action-link">
-		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
-		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-		          </svg>
-		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		          </button>
-		          <span class="answer-action-note">로그인 후 이용</span>
-		        <% } else if (answerHelpful) { %>
-		          <span class="answer-action-link is-active" aria-label="도움됐어요를 눌렀습니다">
-		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
-		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-		          </svg>
-		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		          </span>
-		        <% } else { %>
-		          <button type="submit" class="answer-action-link">
-		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		            <path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z"
-		                  fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-		          </svg>
-		          <span>도움됐어요 <%=answerHelpfulCount%></span>
-		          </button>
-		        <% } %>
-		      </form>
-		    <% } %>
-
-		    <% if (canPickThisAnswer || answerPicked) { %>
-		      <span class="answer-action-divider" aria-hidden="true"></span>
-		    <% } %>
-
-		    <% if (canPickThisAnswer) { %>
-		      <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-		        <input type="hidden" name="act" value="pick">
-		        <input type="hidden" name="board_no" value="<%=boardNo%>">
-		        <input type="hidden" name="answer_no" value="<%=answer.getAnswerNo()%>">
-		        <button type="submit" class="answer-action-link">
-		          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		            <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
-		            <path d="m5.2 8 1.8 1.8 3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-		          </svg>
-		          <span>답변 채택</span>
-		        </button>
-		      </form>
-		    <% } else if (answerPicked) { %>
-		      <span class="answer-action-link is-active" aria-label="채택됨">
-		        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		          <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
-		          <path d="m5.2 8 1.8 1.8 3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-		        </svg>
-		        <span>채택됨</span>
-		      </span>
-		    <% } %>
-		  </div>
-
-		  <% Vector<CommentBean> answerCommentList = mgr.getCommentList("ANSWER", answer.getAnswerNo());
-		     boolean hasAnswerComments = answerCommentList.size() > 0; %>
-		  <% if (hasAnswerComments) { %>
-		    <button type="button" class="answer-comment-toggle" aria-expanded="false"
-		            data-comment-area="answerCommentArea_<%=answer.getAnswerNo()%>"
-		            data-comment-count="<%=answerCommentList.size()%>" aria-label="댓글 보기">
-		      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		        <path d="M4.5 4.5h7A2.5 2.5 0 0 1 14 7v3a2.5 2.5 0 0 1-2.5 2.5H8l-3.5 2v-2.2A2.5 2.5 0 0 1 2 10V7a2.5 2.5 0 0 1 2.5-2.5Z"
-		              fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-		      </svg>
-		      <span class="answer-comment-label">댓글 <%=answerCommentList.size()%>개</span>
-		      <svg class="answer-comment-arrow answer-comment-arrow-down" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-		        <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-		      </svg>
-		      <svg class="answer-comment-arrow answer-comment-arrow-up" viewBox="0 0 16 16" aria-hidden="true" focusable="false" hidden>
-		        <path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-		      </svg>
-		    </button>
-		  <% } %>
-
-		  <div id="answerCommentArea_<%=answer.getAnswerNo()%>"<% if (hasAnswerComments) { %> hidden<% } %>>
-		  <% for (int j = 0; j < answerCommentList.size(); j++) {
-		       CommentBean comment = answerCommentList.get(j);
-		       MemberBean commentMember = commentMemberMap.get(comment.getMemberId());
-		       if (!commentMemberMap.containsKey(comment.getMemberId())) {
-		           commentMember = memberMgr.getMember(comment.getMemberId());
-		           commentMemberMap.put(comment.getMemberId(), commentMember);
-		       }
-		       String commentWriterName = writerName(answerMgr, commentMember);
-	       String commentWriterRoleName = writerRoleName(commentMember == null ? null : commentMember.getMemberType());
-	       String commentWriterRoleClass = writerRoleClass(commentMember == null ? null : commentMember.getMemberType()); %>
-		    <div class="field" style="margin-left:32px;">
-		      <p><b><%=h(commentWriterName)%></b>
-		      <% if (commentWriterRoleName.length() > 0) { %>
-	        <span class="badge <%=commentWriterRoleClass%>"><%=h(commentWriterRoleName)%></span>
-		      <% } %>
-		      <span class="badge b-mint"><%=h(comment.getRegDate())%></span>
-		      <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
-		        <button type="submit" form="deleteComment_<%=comment.getCommentNo()%>"
-		                class="badge b-gray btn-ghost" style="cursor:pointer;"
-		                onclick="return confirm('댓글을 삭제하시겠습니까?');">삭제</button>
-		      <% } %>
-		      </p>
-		      <div style="white-space:pre-wrap;"><%=h(comment.getContent())%></div>
-		      <% if (helpfulMemberId != null && comment.getMemberId().equals(helpfulMemberId)) { %>
-		        <%-- 본인 답변 댓글에만 삭제 버튼 표시--%>
-		        <form id="deleteComment_<%=comment.getCommentNo()%>" method="post"
-		              action="<%=request.getContextPath()%>/community/commentProc.jsp" hidden>
-		          <input type="hidden" name="act" value="delete">
-		          <input type="hidden" name="comment_no" value="<%=comment.getCommentNo()%>">
-		          <input type="hidden" name="board_no" value="<%=boardNo%>">
-		        </form>
-		      <% } %>
-		    </div>
-		  <% } %>
-		  <%-- 답변 댓글 등록 폼 --%>
-		  <% if (canWriteComment) { %>
-		    <form method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
-		      <input type="hidden" name="target_kind" value="ANSWER">
-		      <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
-		      <input type="hidden" name="board_no" value="<%=boardNo%>">
-		      <div class="field">
-		        <label for="answerCommentContent_<%=answer.getAnswerNo()%>">댓글</label>
-		        <textarea id="answerCommentContent_<%=answer.getAnswerNo()%>" name="content" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
-		      </div>
-		      <button type="submit" class="btn btn-primary btn-sm">댓글 등록</button>
-		    </form>
-		  <% } else if (session.getAttribute("idKey") == null) { %>
-		    <%-- 비로그인 답변 댓글 작성 안내와 로그인 연결 --%>
-		    <div class="notice-line">댓글을 작성하려면 <a class="btn btn-ghost btn-sm" href="<%=h(commentLoginUrl)%>">로그인</a>해 주세요.</div>
-		  <% } %>
-		  </div>
-        </div>
-      <% } %>
-
-      <% if (session.getAttribute("idKey") != null
-             && ("USER".equals(session.getAttribute("typeKey"))
-                 || "CAREGIVER".equals(session.getAttribute("typeKey"))
-                 || "AGENCY".equals(session.getAttribute("typeKey")))
-             && !"HIDDEN".equals(board.getStatus())) { %>
-        <form method="post" action="<%=request.getContextPath()%>/community/answerProc.jsp">
-          <input type="hidden" name="board_no" value="<%=boardNo%>">
-          <div class="field">
-            <label for="answerContent">답변</label>
-            <textarea id="answerContent" name="content" placeholder="답변을 적어 주세요." required></textarea>
+            <% if (comment != null && entryOwner) { %>
+              <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp"
+                    onsubmit="return confirm('댓글을 삭제하시겠습니까?');">
+                <input type="hidden" name="act" value="delete">
+                <input type="hidden" name="comment_no" value="<%=comment.getCommentNo()%>">
+                <input type="hidden" name="board_no" value="<%=boardNo%>">
+                <button type="submit" class="comment-action-btn">삭제</button>
+              </form>
+            <% } %>
           </div>
-          <button type="submit" class="btn btn-primary btn-sm">답변 등록</button>
-        </form>
-      <% } else if (session.getAttribute("idKey") == null && !"HIDDEN".equals(board.getStatus())) { %>
-		<div class="notice-line">답변을 작성하려면 로그인해 주세요.</div>
-      <% } %>
-    </section>
-  <% } %>
+        </div>
+        <div class="comment-body"><%=h(entryContent)%></div>
+        <div class="comment-footer">
+          <span><%=h(entryDate)%></span>
+          <% if (answer != null) {
+               int helpfulCount = mgr.getHelpfulCount("ANSWER", answer.getAnswerNo());
+               boolean entryHelpful = memberId != null && mgr.isHelpful("ANSWER", answer.getAnswerNo(), memberId);
+               if (entryOwner || entryHelpful) { %>
+            <span class="answer-action-link<%=entryHelpful ? " is-active" : ""%>" <%=entryHelpful ? "aria-label=\"도움됐어요를 눌렀습니다\"" : ""%>>
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>도움됐어요 <%=helpfulCount%></span>
+            </span>
+            <% } else { %>
+            <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+              <input type="hidden" name="target_kind" value="ANSWER">
+              <input type="hidden" name="target_no" value="<%=answer.getAnswerNo()%>">
+              <input type="hidden" name="board_no" value="<%=boardNo%>">
+              <button type="submit" class="answer-action-link"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>도움됐어요 <%=helpfulCount%></span></button>
+            </form>
+            <% } %>
+            <% if (canWriteComment) { %>
+              <button type="button" class="answer-action-link" data-reply-target="<%=answer.getAnswerNo()%>"
+                      aria-haspopup="dialog" aria-controls="replyDialog"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 2v-2a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>답글 달기</span></button>
+            <% } else if (memberId == null) { %>
+              <a class="answer-action-link" href="<%=h(commentLoginUrl)%>"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 3h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 2v-2a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>답글 달기</span></a>
+            <% } %>
+          <% } %>
+        </div>
+        <% if (!replies.isEmpty()) { %>
+          <div class="comment-replies" id="replies-<%=answer.getAnswerNo()%>">
+          <% for (int j = 0; j < replies.size(); j++) {
+               CommentBean reply = replies.get(j);
+               if (!commentMemberMap.containsKey(reply.getMemberId())) {
+                   commentMemberMap.put(reply.getMemberId(), memberMgr.getMember(reply.getMemberId()));
+               }
+               MemberBean replyMember = commentMemberMap.get(reply.getMemberId());
+               String replyRole = writerRoleName(replyMember == null ? null : replyMember.getMemberType());
+          %>
+            <div class="comment-reply" <%=j > 0 ? "data-extra-reply hidden" : ""%>>
+              <div class="comment-meta">
+                <b class="comment-author"><%=h(writerName(answerMgr, replyMember))%></b>
+                <% if (replyRole.length() > 0) { %>
+                  <span class="badge <%=writerRoleClass(replyMember.getMemberType())%>"><%=h(replyRole)%></span>
+                <% } %>
+                <% if (memberId != null && memberId.equals(reply.getMemberId())) { %>
+                  <form class="comment-actions" method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp"
+                        onsubmit="return confirm('댓글을 삭제하시겠습니까?');">
+                    <input type="hidden" name="act" value="delete">
+                    <input type="hidden" name="comment_no" value="<%=reply.getCommentNo()%>">
+                    <input type="hidden" name="board_no" value="<%=boardNo%>">
+                    <button type="submit" class="comment-action-btn">삭제</button>
+                  </form>
+                <% } %>
+              </div>
+              <div class="comment-body"><%=h(reply.getContent())%></div>
+              <div class="comment-footer"><span><%=h(reply.getRegDate())%></span></div>
+            </div>
+          <% } %>
+          </div>
+          <% if (replies.size() > 1) { %>
+            <button type="button" class="answer-action-link" data-replies-toggle
+                    aria-controls="replies-<%=answer.getAnswerNo()%>" aria-expanded="false"
+                    data-remaining="<%=replies.size() - 1%>">답글 <%=replies.size() - 1%>개 더보기</button>
+          <% } %>
+        <% } %>
+      </article>
+    <% } %>
+    </div>
+    <button type="button" class="answer-action-link" id="moreComments" aria-controls="readCommentList"
+            <%=ordinaryCommentCount <= 5 ? "hidden" : ""%>>댓글 더보기</button>
+    <span id="commentDisplayStatus" class="hint" role="status" aria-live="polite"></span>
+  </section>
 
   </div>
 
@@ -522,35 +470,150 @@ PageText pageTxt = new PageText(
   </aside>
 </main>
 
+
+<% if (questionBoard && canWriteComment) { %>
+<dialog id="replyDialog" class="card" aria-labelledby="replyTitle" aria-describedby="replyContext">
+  <div class="card-head">
+    <h2 id="replyTitle">답글 작성</h2>
+    <button type="button" class="comment-action-btn" data-close-reply aria-label="닫기">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <p id="replyContext"></p>
+  <form id="replyForm" class="comment-compose" method="post" action="<%=request.getContextPath()%>/community/commentProc.jsp">
+    <input type="hidden" name="target_kind" value="ANSWER">
+    <input type="hidden" name="target_no" id="replyTarget">
+    <input type="hidden" name="board_no" value="<%=boardNo%>">
+    <div class="field">
+      <label for="replyContent">답글</label>
+      <textarea id="replyContent" name="content" rows="4" maxlength="500" placeholder="답글을 적어 주세요." required></textarea>
+    </div>
+    <div class="submit-bar">
+      <button type="button" class="btn btn-ghost btn-sm" data-close-reply>취소</button>
+      <button type="submit" class="btn btn-primary btn-sm">등록</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+
 <script>
-  document.addEventListener("DOMContentLoaded", function() {
-    var toggleButtons = document.querySelectorAll("button[data-comment-area]");
-
-    for (var i = 0; i < toggleButtons.length; i++) {
-      toggleButtons[i].addEventListener("click", function() {
-        var commentArea = document.getElementById(this.getAttribute("data-comment-area"));
-        if (commentArea == null) return;
-
-        if (commentArea.hidden) {
-          commentArea.hidden = false;
-          this.querySelector(".answer-comment-label").textContent = "댓글 "
-              + this.getAttribute("data-comment-count") + "개";
-          this.querySelector(".answer-comment-arrow-down").hidden = true;
-          this.querySelector(".answer-comment-arrow-up").hidden = false;
-          this.setAttribute("aria-expanded", "true");
-          this.setAttribute("aria-label", "댓글 닫기");
-        } else {
-          commentArea.hidden = true;
-          this.querySelector(".answer-comment-label").textContent = "댓글 "
-              + this.getAttribute("data-comment-count") + "개";
-          this.querySelector(".answer-comment-arrow-down").hidden = false;
-          this.querySelector(".answer-comment-arrow-up").hidden = true;
-          this.setAttribute("aria-expanded", "false");
-          this.setAttribute("aria-label", "댓글 보기");
-        }
-      });
+(function() {
+  var section = document.getElementById("readComments");
+  var ordinary = Array.from(section.querySelectorAll('[data-ordinary="true"]'));
+  var more = document.getElementById("moreComments");
+  var status = document.getElementById("commentDisplayStatus");
+  var visibleCount = Math.min(5, ordinary.length);
+  function showComments(count) {
+    visibleCount = Math.min(count, ordinary.length);
+    ordinary.forEach(function(item, index) { item.hidden = index >= visibleCount; });
+    more.hidden = visibleCount >= ordinary.length;
+  }
+  more.addEventListener("click", function() {
+    var firstNew = ordinary[visibleCount];
+    showComments(visibleCount + 5);
+    status.textContent = "일반 댓글 " + ordinary.length + "개 중 " + visibleCount + "개 표시";
+    if (firstNew) {
+      firstNew.tabIndex = -1;
+      firstNew.focus({preventScroll: true});
     }
   });
+  function expandReplies(button, expanded) {
+    var area = document.getElementById(button.getAttribute("aria-controls"));
+    area.querySelectorAll("[data-extra-reply]").forEach(function(reply) { reply.hidden = !expanded; });
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expanded ? "답글 접기" : "답글 " + button.dataset.remaining + "개 더보기";
+  }
+  section.querySelectorAll("[data-replies-toggle]").forEach(function(button) {
+    button.addEventListener("click", function() {
+      expandReplies(button, button.getAttribute("aria-expanded") !== "true");
+    });
+  });
+
+  var dialog = document.getElementById("replyDialog");
+  var replyForm = document.getElementById("replyForm");
+  var replyContent = document.getElementById("replyContent");
+  var replyTrigger = null;
+  var storageKey = "read-reply-" + section.dataset.boardNo;
+  if (dialog) {
+    section.querySelectorAll("[data-reply-target]").forEach(function(button) {
+      button.addEventListener("click", function() {
+        replyTrigger = button;
+        replyForm.reset();
+        var parent = button.closest(".comment-item");
+        document.getElementById("replyTarget").value = button.dataset.replyTarget;
+        document.getElementById("replyContext").textContent =
+          parent.querySelector(".comment-author").textContent + " · " +
+          parent.querySelector(".comment-body").textContent.trim().slice(0, 100);
+        dialog.showModal();
+        replyContent.focus();
+      });
+    });
+    dialog.querySelectorAll("[data-close-reply]").forEach(function(button) {
+      button.addEventListener("click", function() { dialog.close(); });
+    });
+    // ESC는 dialog의 기본 cancel 동작을 사용한다. 닫을 때 초안과 검증 메시지를 지운다.
+    dialog.addEventListener("close", function() {
+      replyForm.reset();
+      replyContent.setCustomValidity("");
+      if (replyTrigger) replyTrigger.focus();
+    });
+    replyForm.addEventListener("submit", function() {
+      if (!replyContent.value.trim()) return;
+      var parent = replyTrigger.closest(".comment-item");
+      // 기존 POST/redirect로 목록을 다시 읽은 뒤, 등록한 부모 위치를 복원한다.
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify({
+          parent: parent.id, count: Number(parent.dataset.replyCount), visible: visibleCount
+        }));
+      } catch (e) { /* 저장소가 차단되어도 기존 폼 등록은 계속한다. */ }
+    });
+  }
+
+  document.querySelectorAll("#readComments form, #replyForm").forEach(function(form) {
+    var input = form.querySelector("textarea");
+    if (input) {
+      input.addEventListener("input", function() { input.setCustomValidity(""); });
+    }
+    form.addEventListener("submit", function(event) {
+      if (event.defaultPrevented) return;
+      if (input && !input.value.trim()) {
+        event.preventDefault();
+        input.setCustomValidity("내용을 입력해 주세요.");
+        input.reportValidity();
+        return;
+      }
+      if (form.dataset.submitting === "true") {
+        event.preventDefault();
+        return;
+      }
+      form.dataset.submitting = "true";
+      form.querySelectorAll('button[type="submit"]').forEach(function(button) { button.disabled = true; });
+    });
+  });
+  window.addEventListener("pageshow", function() {
+    document.querySelectorAll('form[data-submitting="true"]').forEach(function(form) {
+      delete form.dataset.submitting;
+      form.querySelectorAll('button[type="submit"]').forEach(function(button) { button.disabled = false; });
+    });
+  });
+
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(storageKey));
+    sessionStorage.removeItem(storageKey);
+    if (saved && /^answer-\d+$/.test(saved.parent)) {
+      var parent = document.getElementById(saved.parent);
+      if (parent) {
+        var index = ordinary.indexOf(parent);
+        showComments(Math.max(5, Number(saved.visible) || 5, Math.ceil((index + 1) / 5) * 5));
+        if (Number(parent.dataset.replyCount) > saved.count) {
+          var toggle = parent.querySelector("[data-replies-toggle]");
+          if (toggle) expandReplies(toggle, true);
+        }
+        parent.scrollIntoView({block: "center"});
+      }
+    }
+  } catch (e) { /* 복원 정보가 없으면 기본 5개/답글 1개 표시를 유지한다. */ }
+})();
 </script>
 
 <%@ include file="/inc/bottom.jsp" %>

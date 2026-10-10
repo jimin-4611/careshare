@@ -95,7 +95,7 @@ new AnswerMgr().insertAnswer(answer);
 AlarmBean alarm = new AlarmBean();
 alarm.setMemberId(board.getMemberId());
 alarm.setAlarmKind("BOARD");
-alarm.setContent("작성하신 질문에 새 답변이 등록되었습니다.");
+alarm.setContent("작성하신 질문에 새 댓글이 등록되었습니다.");
 alarm.setLinkUrl("/community/read.jsp?board_no=" + boardNo);
 new AlarmMgr().insertAlarm(alarm);
 
