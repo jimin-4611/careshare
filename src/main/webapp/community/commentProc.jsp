@@ -4,6 +4,8 @@
 <%@ page import="careshare.community.BoardBean" %>
 <%@ page import="careshare.community.BoardMgr" %>
 <%@ page import="careshare.community.CommentBean" %>
+<%@ page import="careshare.common.AlarmBean" %>
+<%@ page import="careshare.common.AlarmMgr" %>
 <%@ page import="java.net.URLEncoder" %>
 <%
 // 게시글·답변 댓글 등록·삭제 처리 (10월 2일 추가)
@@ -78,6 +80,38 @@ String content = request.getParameter("content");
 if (content == null || "".equals(content.trim()) || content.trim().length() > 500) {
 	response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
 	return;
+}
+
+/* 질문 게시판의 신규 입력은 화면 경로와 무관하게 answer로 저장한다.
+   기존 comment 테이블의 질문 댓글은 그대로 보존하고, 이 분기에서는 새 행만 만든다. */
+if ("BOARD".equals(targetKind)) {
+	BoardBean question = boardMgr.getBoard(boardNo, commentMemberId);
+	if (question != null && "QNA".equals(question.getCategory())) {
+		if (!"USER".equals(commentType) && !"CAREGIVER".equals(commentType)
+				&& !"AGENCY".equals(commentType)) {
+			response.sendRedirect(request.getContextPath() + "/community/list.jsp");
+			return;
+		}
+		if ("HIDDEN".equals(question.getStatus())) {
+			response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
+			return;
+		}
+		AnswerBean answer = new AnswerBean();
+		answer.setBoardNo(boardNo);
+		answer.setMemberId(commentMemberId);
+		answer.setContent(content.trim());
+		new AnswerMgr().insertAnswer(answer);
+
+		AlarmBean alarm = new AlarmBean();
+		alarm.setMemberId(question.getMemberId());
+		alarm.setAlarmKind("BOARD");
+		alarm.setContent("작성하신 질문에 새 댓글이 등록되었습니다.");
+		alarm.setLinkUrl("/community/read.jsp?board_no=" + boardNo);
+		new AlarmMgr().insertAlarm(alarm);
+
+		response.sendRedirect(request.getContextPath() + "/community/read.jsp?board_no=" + boardNo);
+		return;
+	}
 }
 
 CommentBean comment = new CommentBean();
