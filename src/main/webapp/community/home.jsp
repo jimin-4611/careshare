@@ -129,7 +129,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
           <a href="<%=request.getContextPath()%>/mypage/index.jsp?tab=profile" style="color:var(--mint-dark)">돌봄 프로필 정하기</a></p>
 <% } %>
         <div class="plist">
-<%   request.setAttribute("rows", mine); request.setAttribute("num", "answer"); %>
+<%   request.setAttribute("rows", mine); request.setAttribute("num", "comment"); %>
 <%@ include file="/WEB-INF/jspf/boardRows.jspf" %>
         </div>
       </div>
@@ -151,7 +151,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px}
           <a href="<%=request.getContextPath()%>/community/list.jsp?cat=QNA&sort=noans">더 보기</a>
         </div>
         <div class="plist">
-<%   request.setAttribute("rows", noAns); request.setAttribute("num", "answer"); %>
+<%   request.setAttribute("rows", noAns); request.setAttribute("num", "comment"); %>
 <%@ include file="/WEB-INF/jspf/boardRows.jspf" %>
         </div>
       </div>

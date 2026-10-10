@@ -9,7 +9,7 @@
 
   쓰는 법 (include 바로 앞에서 두 값을 넘긴다)
     request.setAttribute("rows", 목록);           Vector<BoardBean> — BoardMgr 목록 메서드로 읽은 것
-    request.setAttribute("num",  "helpful");      오른쪽 숫자 : helpful = 도움됨 / answer = 답변
+    request.setAttribute("num",  "helpful");      오른쪽 숫자 : helpful = 도움됨 / answer = 답변 / comment = 댓글
 
   ★ 안쪽을 { } 로 감싼 이유
     <%@ include %> 는 이 파일을 그 자리에 그대로 붙여 넣는다. 한 화면에서 세 번 붙이면
@@ -28,6 +28,7 @@
 {
 	Vector<BoardBean> rowList = (Vector<BoardBean>) request.getAttribute("rows");
 	boolean byHelpful = "helpful".equals(request.getAttribute("num"));
+	boolean byComment = "comment".equals(request.getAttribute("num"));
 
 	/* 분류 이름표. 붙이는 쪽에서 request.setAttribute("catMap", mgr.getCategoryMap()) 로 넘긴다.
 	   안 넘어오면 코드를 그대로 보여 준다 (화면이 깨지지는 않는다). */
@@ -51,9 +52,9 @@
               <span class="tg"><% String[] tn = bb.getTagNames().split(",");
                   for (int k = 0; k < tn.length && k < 3; k++) { %><span><%= h(tn[k]) %></span><% } %></span>
 <%			} %>
-              <small><%= h(catName) %> · <%= h(bb.getWriterName()) %> · <%= day %> · 댓글 <%= bb.getCommentCount() %></small>
+              <small><%= h(catName) %> · <%= h(bb.getWriterName()) %> · <%= day %><%= byComment ? "" : " · 댓글 " + bb.getCommentCount() %></small>
             </span>
-            <span class="n2"><b><%= byHelpful ? bb.getHelpfulCount() : bb.getAnswerCount() %></b><small><%= byHelpful ? "도움됨" : "답변" %></small></span>
+            <span class="n2"><b><%= byComment ? bb.getCommentCount() : byHelpful ? bb.getHelpfulCount() : bb.getAnswerCount() %></b><small><%= byComment ? "댓글" : byHelpful ? "도움됨" : "답변" %></small></span>
           </a>
 <%
 		}
