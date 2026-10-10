@@ -9,6 +9,12 @@
  * 테이블 : return_alert
  */
 
+// [2026-10-08 수정] GET 요청을 통한 반납 알림 신청·취소 차단
+if (!"POST".equalsIgnoreCase(request.getMethod())) {
+	response.sendRedirect(request.getContextPath() + "/share/search.jsp");
+	return;
+}
+
 String memberId = (String) session.getAttribute("idKey");
 String memberType = (String) session.getAttribute("typeKey");
 

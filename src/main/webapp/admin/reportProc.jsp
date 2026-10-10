@@ -16,6 +16,9 @@ if (session.getAttribute("idKey") == null
 int reportNo = 0;
 try { reportNo = Integer.parseInt(request.getParameter("report_no")); } catch (Exception e2) {}
 String act = request.getParameter("act");
+int reportWaitPage = 1;
+try { reportWaitPage = Integer.parseInt(request.getParameter("reportWaitPage")); } catch (Exception e3) {}
+if (reportWaitPage < 1) reportWaitPage = 1;
 
 /* hide = 숨기기 · warn = 경고 · pass = 문제없음.
    매칭 상대에 hide 가 들어와도 AdminMgr 가 막는다. */
@@ -24,6 +27,7 @@ if (reportNo > 0 && ("hide".equals(act) || "warn".equals(act) || "pass".equals(a
 	new AdminMgr().processReport(reportNo, act);
 }
 
-// 처리 후 신고 처리 탭으로 이동 (10월2일21시수정)
-response.sendRedirect(request.getContextPath() + "/admin/index.jsp?tab=report");
+// 처리 후 신고 대기 탭의 현재 페이지로 이동
+response.sendRedirect(request.getContextPath()
+		+ "/admin/index.jsp?tab=report&reportTab=wait&reportWaitPage=" + reportWaitPage);
 %>

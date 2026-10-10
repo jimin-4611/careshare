@@ -19,6 +19,18 @@ private String escapeHtml(String value) {
 
 <!-- 신청자명 또는 물품명 검색 메서드 -->
 <%!
+/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 */
+private static String rentalManageTextHtml(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;").replace("<", "&lt;")
+        .replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+}
+
+/* [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 속성 이스케이프 */
+private static String rentalManageAttr(String value) {
+    return rentalManageTextHtml(value).replace("\r", "&#13;").replace("\n", "&#10;");
+}
+
 private boolean matchesKeyword(RentalBean rbean, ProductBean pbean, String keyword) {
 
     if (keyword == null || keyword.trim().isEmpty()) {
@@ -855,7 +867,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 					</button>
 	      		</td>
 	      		<td>
-	      			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+	       			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	      			<span class="sm"><%=rbean.getPeriodDays()%>일</span>
 	      		</td>
 	      		<td><span>-</span></td>
@@ -913,7 +925,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 		  			<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 		  		</td>
 		  		<td>
-		  			<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+		  			<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	        		<span class="sm"><%=rbean.getPeriodDays()%>일</span>
 		  		</td>
 		  		<td>
@@ -980,7 +992,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       				<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
       			</td>
       			<td>
-      				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+       				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
       			<td>
@@ -1071,7 +1083,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
       			</td>
       			<td><%=escapeHtml(rbean.getUserName())%></td>
       			<td>
-      				<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+       				<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
       				<span class="sm"><%=rbean.getPeriodDays()%>일</span>
       			</td>
       			<td>
@@ -1125,7 +1137,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 	            		<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 	            	</td>
 	            	<td>
-	            		<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%>
+ 	            		<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
 	            		<span class="sm late">반납 예정일 경과</span>
 	            	</td>
 	            	<td>
@@ -1192,8 +1204,8 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 						<span class="sm"><%=escapeHtml(rbean.getUserPhone())%></span>
 					</td>
 					<td>
-						<%=rbean.getStartDate()%> ~ <%=rbean.getDueDate()%> 
-						<span class="sm"> 반납 <%=rbean.getReturnDate() != null ? rbean.getReturnDate() : "-"%></span>
+ 						<%=rentalManageTextHtml(rbean.getStartDate())%> ~ <%=rentalManageTextHtml(rbean.getDueDate())%>
+ 						<span class="sm"> 반납 <%=rbean.getReturnDate() != null ? rentalManageTextHtml(rbean.getReturnDate()) : "-"%></span>
 					</td>
 					<td>
 						<%if ("DELIVERY".equals(rbean.getGetType())) {%> 
@@ -1217,7 +1229,7 @@ table.list .act2{display:flex;gap:6px;white-space:nowrap}
 						<%if (ibean != null) {%> 
 							<span><%=escapeHtml(ibean.getMgmtNo())%>(<%=escapeHtml(ibean.getGrade())%>)</span>
 						<%}%>
-						<span class="sm">점검 결과: <%=checkText%></span> 
+ 						<span class="sm">점검 결과: <%=rentalManageTextHtml(checkText)%></span>
 						<%if (rbean.getCheckMemo() != null && !rbean.getCheckMemo().trim().isEmpty()) {%> 
 							<span class="sm"> <%=escapeHtml(rbean.getCheckMemo())%></span> 
 						<%}%>
@@ -1251,11 +1263,13 @@ if (totalPage > 0) {
 
     String encodedKeyword =
             java.net.URLEncoder.encode(keyword, "UTF-8");
+    String encodedStatus =
+            java.net.URLEncoder.encode(st, "UTF-8");
 %>
 
 <div class="pager">
     <% if (nowPage > 1) { %>
-        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage - 1%>&keyword=<%=encodedKeyword%>">
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=nowPage - 1%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             이전
         </a>
     <% } %>
@@ -1264,12 +1278,12 @@ if (totalPage > 0) {
              pageNo++) {
     %>
         <a class="<%=pageNo == nowPage ? "on" : ""%>"
-           href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=pageNo%>&keyword=<%=encodedKeyword%>">
+           href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=pageNo%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             <%=pageNo%>
         </a>
     <% } %>
     <% if (nowPage < totalPage) { %>
-        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=st%>&nowPage=<%=nowPage + 1%>&keyword=<%=encodedKeyword%>">
+        <a href="<%=request.getContextPath()%>/share/rentalManage.jsp?st=<%=rentalManageTextHtml(encodedStatus)%>&nowPage=<%=nowPage + 1%>&keyword=<%=rentalManageTextHtml(encodedKeyword)%>">
             다음
         </a>
     <% } %>
