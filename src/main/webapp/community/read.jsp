@@ -264,20 +264,17 @@ PageText pageTxt = new PageText(
            } %>
       </div>
     <% } %>
-    <%-- 게시글 도움됐어요 등록 연결 --%>
-    <form method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
+    <%-- 게시글 도움됐어요 등록 연결: 댓글 답변 버튼과 같은 표시 구조를 사용한다. --%>
+    <form class="answer-action-form" method="post" action="<%=request.getContextPath()%>/community/helpfulProc.jsp">
       <input type="hidden" name="target_kind" value="BOARD">
       <input type="hidden" name="target_no" value="<%=boardNo%>">
       <input type="hidden" name="board_no" value="<%=boardNo%>">
-      <span class="badge b-gray">도움됐어요 <%=boardHelpfulCount%></span>
-      <% if (helpfulMemberId == null) { %>
-        <button type="submit" class="btn btn-ghost btn-sm">로그인 후 이용</button>
-      <% } else if (board.getMemberId().equals(helpfulMemberId)) { %>
-        <%-- 작성자 본인에게는 게시글 도움됐어요 버튼 미표시  --%>
-      <% } else if (boardHelpful) { %>
-        <span class="badge b-yellow">도움됐어요를 눌렀습니다</span>
+      <% if (board.getMemberId().equals(helpfulMemberId) || boardHelpful) { %>
+        <span class="answer-action-link<%=boardHelpful ? " is-active" : ""%>" <%=boardHelpful ? "aria-label=\"도움됐어요를 눌렀습니다\"" : ""%>>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>도움됐어요 <%=boardHelpfulCount%></span>
+        </span>
       <% } else { %>
-        <button type="submit" class="btn btn-ghost btn-sm">도움됐어요</button>
+        <button type="submit" class="answer-action-link"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 7.5v5.7h-2a1 1 0 0 1-1-1v-3.7a1 1 0 0 1 1-1h2Zm0 5.7h4.2a1.8 1.8 0 0 0 1.75-1.38l.72-3A1.8 1.8 0 0 0 11.42 7H9.5l.45-2.1A1.55 1.55 0 0 0 8.43 3L6.5 7.5v5.7Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>도움됐어요 <%=boardHelpfulCount%></span></button>
       <% } %>
     </form>
   </article>
