@@ -534,7 +534,9 @@ public class BoardMgr {
 		b.setWriterName("WITHDRAWN".equals(rs.getString("member_status"))
 		                ? "탈퇴한 회원" : maskName(rs.getString("name")));
 		b.setAnswerCount(rs.getInt("answer_cnt"));
-		b.setCommentCount(rs.getInt("comment_cnt"));
+		/* 화면에서는 답변과 댓글을 "댓글" 하나로 보여 준다(10월 12일 수정). 질문 글의 부모 댓글은 answer 표에 있으므로
+		   댓글 수 = 답변 수 + 글에 단 댓글 수로 센다. 답변 수(answerCount)는 채택·미해결 판단에 그대로 쓴다. */
+		b.setCommentCount(rs.getInt("answer_cnt") + rs.getInt("comment_cnt"));
 		b.setHelpfulCount(rs.getInt("helpful_cnt"));
 		b.setTagNames(rs.getString("tag_names"));
 		return b;

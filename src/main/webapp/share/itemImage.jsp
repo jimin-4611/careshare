@@ -55,6 +55,11 @@
 	try {
 	    fis = new FileInputStream(file);
 
+	    /* same as community/boardImage.jsp : clear the text buffer before getOutputStream()
+	       (prevents IllegalStateException in the server log) */
+	    out.clear();
+	    out = pageContext.pushBody();
+
 	    OutputStream os = response.getOutputStream();
 
 	    byte[] buffer = new byte[8192];

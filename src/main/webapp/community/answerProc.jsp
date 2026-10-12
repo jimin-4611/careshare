@@ -60,7 +60,7 @@ if ("pick".equals(act)) {
 		AlarmBean alarm = new AlarmBean();
 		alarm.setMemberId(pickedAnswer.getMemberId());
 		alarm.setAlarmKind("BOARD");
-		alarm.setContent("작성하신 답변이 채택되었습니다.");
+		alarm.setContent("작성하신 댓글이 채택되었습니다.");
 		alarm.setLinkUrl("/community/read.jsp?board_no=" + boardNo);
 		new AlarmMgr().insertAlarm(alarm);
 	}

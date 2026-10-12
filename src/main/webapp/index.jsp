@@ -516,7 +516,7 @@ body.as-caregiver nav a.for-caregiver,
         <a class="question" style="display:block;color:inherit;text-decoration:none"
            href="<%=request.getContextPath()%>/community/read.jsp?board_no=<%= qb.getBoardNo() %>">
           <b><%= h(qb.getTitle()) %></b>
-          <span><%= qb.getGu() == null ? "" : h(qb.getGu()) + " · " %>답변 <%= qb.getAnswerCount() %>개</span>
+          <span><%= qb.getGu() == null ? "" : h(qb.getGu()) + " · " %>댓글 <%= qb.getCommentCount() %>개</span>
         </a>
 <% } %>
       </div>

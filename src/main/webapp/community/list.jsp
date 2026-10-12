@@ -214,7 +214,7 @@ table.list .ti .cat2{font-size:12px;color:#9ba7a4;display:block;margin-top:4px}
       <a class="<%= "new".equals(sort)?"on":"" %>"     href="?sort=new<%=cond%>">최신 순</a>
       <a class="<%= "helpful".equals(sort)?"on":"" %>" href="?sort=helpful<%=cond%>">도움됨 순</a>
       <a class="<%= "hit".equals(sort)?"on":"" %>"     href="?sort=hit<%=cond%>">조회 순</a>
-      <a class="<%= "noans".equals(sort)?"on":"" %>"   href="?sort=noans<%=cond%>">답변 없는 글</a>
+      <a class="<%= "noans".equals(sort)?"on":"" %>"   href="?sort=noans<%=cond%>">해결 안 된 질문</a>
     </div>
     <form class="srch" method="get">
       <input type="hidden" name="sort" value="<%=sort%>">
@@ -257,7 +257,7 @@ for (BoardBean b : list) {
   int replyCnt = qna ? b.getAnswerCount() : b.getCommentCount();
   String day = (b.getRegDate() == null || b.getRegDate().length() < 10) ? "" : b.getRegDate().substring(5, 10);
   String state = "";
-  if (qna) state = (b.getPickAnswerNo() > 0 || "SOLVED".equals(b.getStatus())) ? " · 해결됨" : (b.getAnswerCount() == 0 ? " · 답변 기다리는 중" : "");
+  if (qna) state = (b.getPickAnswerNo() > 0 || "SOLVED".equals(b.getStatus())) ? " · 해결됨" : (b.getAnswerCount() == 0 ? " · 댓글 기다리는 중" : "");
 %>
       <tr<%= "PINNED".equals(b.getStatus()) ? " class=\"nt\"" : "" %>>
         <td class="c"><%= "PINNED".equals(b.getStatus()) ? "공지" : String.valueOf(b.getBoardNo()) %></td>

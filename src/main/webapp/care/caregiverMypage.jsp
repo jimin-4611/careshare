@@ -164,7 +164,7 @@ main{width:1200px;margin:0 auto;padding:30px 0 80px;display:flex;gap:24px;align-
       <div class="s"><span>받은 후기</span><b><%=me.getReviewCount()%></b></div>
       <div class="s"><span>매칭 완료</span><b><%=me.getMatchDoneCount()%></b></div>
       <div class="s"><span>응답률</span><b><%=me.getResponseRate()%>%</b></div>
-      <div class="s"><span>커뮤니티 답변 채택</span><b><%=me.getAnswerPickCount()%></b></div>
+      <div class="s"><span>커뮤니티 댓글 채택</span><b><%=me.getAnswerPickCount()%></b></div>
       <div class="s"><span>쌓인 상황 경험</span><b><%=expKinds%>종</b></div>
     </div>
   </div>

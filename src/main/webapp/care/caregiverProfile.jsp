@@ -188,7 +188,7 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
           <div><b><%= c.getReviewCount() %></b>후기</div>
           <div><b><%= c.getMatchDoneCount() %></b>매칭 완료</div>
           <div><b><%= c.getResponseRate() %>%</b>응답률</div>
-          <div><b><%= c.getAnswerPickCount() %></b>답변 채택</div>
+          <div><b><%= c.getAnswerPickCount() %></b>댓글 채택</div>
         </div>
       </div>
     </div>

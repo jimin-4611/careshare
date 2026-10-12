@@ -200,7 +200,7 @@ main{width:1000px;margin:0 auto;padding:30px 0 80px}
         <span class="t">
           <b><%= h(b.getTitle()) %></b>
           <small><%= h(cName) %> · <%= h(b.getWriterName()) %> · <%= b.getRegDate().substring(0, 10) %>
-            · 답변 <%= b.getAnswerCount() %> · 댓글 <%= b.getCommentCount() %></small>
+            · 댓글 <%= b.getCommentCount() %></small>
         </span>
         <span class="n"><b><%= b.getHelpfulCount() %></b>도움됨</span>
       </a>

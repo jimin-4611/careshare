@@ -598,16 +598,16 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
     <%-- ═══ 내 활동 (MYP-05) ═══ --%>
     <div class="stat">
       <div><b><%= act[0] %></b><small>쓴 글</small></div>
-      <div><b><%= act[1] %></b><small>쓴 답변</small></div>
-      <div><b><%= act[2] %></b><small>쓴 댓글</small></div>
+      <div><b><%= act[1] %></b><small>질문에 단 댓글</small></div>
+      <div><b><%= act[2] %></b><small>쓴 댓글·답글</small></div>
       <div><b><%= act[3] %></b><small>받은 도움됐어요</small></div>
-      <div><b><%= act[4] %></b><small>채택된 답변</small></div>
+      <div><b><%= act[4] %></b><small>채택된 댓글</small></div>
     </div>
     <%-- 쓴 글 · 답변 · 댓글을 골라 본다 (MYP-05, 10월 6일 추가). .tabs 는 공통 CSS --%>
     <div class="tabs">
       <a class="<%= "post".equals(sub) ? "on" : "" %>"    href="?tab=post">쓴 글<span class="n"><%= act[0] %></span></a>
-      <a class="<%= "answer".equals(sub) ? "on" : "" %>"  href="?tab=post&sub=answer">쓴 답변<span class="n"><%= act[1] %></span></a>
-      <a class="<%= "comment".equals(sub) ? "on" : "" %>" href="?tab=post&sub=comment">쓴 댓글<span class="n"><%= act[2] %></span></a>
+      <a class="<%= "answer".equals(sub) ? "on" : "" %>"  href="?tab=post&sub=answer">질문에 단 댓글<span class="n"><%= act[1] %></span></a>
+      <a class="<%= "comment".equals(sub) ? "on" : "" %>" href="?tab=post&sub=comment">쓴 댓글·답글<span class="n"><%= act[2] %></span></a>
     </div>
 <% if (!"post".equals(sub)) {
      boolean isAns = "answer".equals(sub);
@@ -623,8 +623,8 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
          if (body.length() > 80) body = body.substring(0, 80) + "…";
          String badgeCls, badgeTxt;
          if (isAns) { boolean picked = "Y".equals(r.getPickYn());
-                      badgeCls = picked ? "b-mint" : "b-gray";  badgeTxt = picked ? "채택됨" : "답변"; }
-         else       { badgeCls = "b-gray"; badgeTxt = "ANSWER".equals(r.getTargetKind()) ? "답변에 댓글" : "글에 댓글"; }
+                      badgeCls = picked ? "b-mint" : "b-gray";  badgeTxt = picked ? "채택됨" : "질문 댓글"; }
+         else       { badgeCls = "b-gray"; badgeTxt = "ANSWER".equals(r.getTargetKind()) ? "답글" : "글에 댓글"; }
 %>
     <div class="mrow">
       <span class="badge <%= badgeCls %>"><%= badgeTxt %></span>
@@ -659,7 +659,7 @@ PageText pageTxt = new PageText("mypage", "ADMIN".equals(session.getAttribute("t
       <span class="badge <%= hidden ? "b-danger" : "b-mint" %>"><%= hidden ? "가려짐" : cName %></span>
       <span class="t"><b><%= h(b.getTitle()) %></b>
         <small><%= b.getRegDate().substring(0, 10) %> &nbsp;|&nbsp; 조회 <%= b.getHit() %>
-          &nbsp;|&nbsp; 답변 <%= b.getAnswerCount() %> &nbsp;|&nbsp; 댓글 <%= b.getCommentCount() %>
+          &nbsp;|&nbsp; 댓글 <%= b.getCommentCount() %>
           &nbsp;|&nbsp; 도움됨 <%= b.getHelpfulCount() %></small></span>
       <span class="a">
         <a class="btn btn-ghost btn-sm" href="<%=request.getContextPath()%>/community/write.jsp?board_no=<%= b.getBoardNo() %>">고치기</a>
