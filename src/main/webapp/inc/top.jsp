@@ -21,11 +21,20 @@
      화면들의 import 와 겹치지 않게 하기 위해서다. */
   int unread = login ? new careshare.common.AlarmMgr().getUnreadCount(idKey) : 0;
 
-  /* 다른 곳에서 같은 아이디로 로그인해서 이 브라우저의 로그인이 끊겼는지 (10월 6일 추가, 중복 로그인 막기).
-     브라우저가 보낸 세션 번호가 끊어 낸 번호면 아래에서 한 번 안내한다. 변수 이름은 화면과 겹치지 않게 top 으로 시작한다 */
-  boolean topKicked = !login && request.getRequestedSessionId() != null
-                   && !request.isRequestedSessionIdValid()
-                   && careshare.common.LoginSessionListener.wasKicked(request.getRequestedSessionId());
+  /* 다른 곳에서 같은 아이디로 로그인해서 이 브라우저의 로그인이 끊겼는지 (10월 6일 추가, 10월 12일 수정).
+     KickedSessionFilter 가 끊긴 세션을 알아보고 요청 속성과 csKicked 쿠키로 표시해 둔다.
+     (전에는 여기서 세션 번호를 직접 봤는데, 채팅 말풍선의 5초 확인이 먼저 새 세션을 만들어 안내가 뜨지 않았다)
+     이 파일은 각 화면에 그대로 붙어 들어가므로 변수 이름은 화면과 겹치지 않게 top 으로 시작한다 */
+  boolean topKicked = false;
+  if (!login) {
+      if (Boolean.TRUE.equals(request.getAttribute("csKicked"))) topKicked = true;
+      jakarta.servlet.http.Cookie[] topCks = request.getCookies();
+      if (topCks != null) {
+          for (jakarta.servlet.http.Cookie topCk : topCks) {
+              if ("csKicked".equals(topCk.getName())) topKicked = true;
+          }
+      }
+  }
 
   /* 신고 버튼이 갈 곳 — 글 · 기관 · 매칭 상세 화면에서는 그 대상의 신고 폼으로,
      그 밖의 화면에서는 신고 안내(report.jsp)로 간다. 변수 이름은 각 화면과 겹치지 않게 rpt 로 시작한다. */
@@ -102,11 +111,48 @@
     </div>
   </div>
 </header>
-<% if (topKicked) { %>
+<%-- 중복 로그인 안내 (10월 12일 수정) — 다른 곳에서 같은 아이디로 로그인하면 가운데 알림창을 띄우고 메인으로 보낸다.
+     · 이 화면을 열 때 이미 끊겨 있었으면 바로 띄운다.
+     · 로그인한 화면에서는 3초마다 member/sessionCheck.jsp 로 확인한다 (그 파일은 세션을 만들지 않는다).
+     · 채팅 대화창(iframe) 안에서는 띄우지 않는다. 바깥 화면이 같은 일을 한다. --%>
+<div class="kick-dim" id="kickDim" hidden>
+  <div class="kick-box" role="alertdialog" aria-modal="true" aria-labelledby="kickTitle">
+    <h3 id="kickTitle">다른 곳에서 로그인이 감지되었습니다</h3>
+    <p>같은 아이디로 다른 곳에서 로그인해<br>이곳은 로그아웃되었습니다.</p>
+    <button type="button" class="btn btn-primary" id="kickOk">확인</button>
+  </div>
+</div>
+<style>
+.kick-dim{position:fixed;inset:0;z-index:9999;background:rgba(20,35,32,.45);display:flex;align-items:center;justify-content:center}
+.kick-dim[hidden]{display:none}
+.kick-box{background:#fff;border-radius:18px;padding:30px 32px 26px;width:360px;max-width:calc(100% - 32px);text-align:center;box-shadow:0 12px 36px rgba(0,0,0,.18)}
+.kick-box h3{margin:0 0 10px;font-size:18px}
+.kick-box p{margin:0 0 22px;font-size:14px;color:#5b6b68;line-height:1.7}
+.kick-box .btn{min-width:120px}
+</style>
 <script>
-/* toast 는 bottom.jsp 에 있어서 화면을 다 읽은 뒤에 부른다 */
-window.addEventListener('DOMContentLoaded', function(){
-  toast('다른 곳에서 같은 아이디로 로그인해 이곳은 로그아웃되었습니다', true);
-});
-</script>
+(function(){
+  if (window.self !== window.top) return;
+  var CTX = '<%=request.getContextPath()%>';
+  var dim = document.getElementById('kickDim');
+  function hasKickCookie(){ return ('; ' + document.cookie).indexOf('; csKicked=1') >= 0; }
+  function showKick(){
+    if (!dim.hidden) return;
+    document.cookie = 'csKicked=; Max-Age=0; path=' + (CTX || '/');      // 한 번만 안내한다
+    dim.hidden = false;
+    document.getElementById('kickOk').focus();
+  }
+  document.getElementById('kickOk').addEventListener('click', function(){ location.href = CTX + '/index.jsp'; });
+<% if (topKicked) { %>
+  showKick();
+<% } else if (login) { %>
+  setInterval(function(){
+    if (document.hidden || !dim.hidden) return;
+    fetch(CTX + '/member/sessionCheck.jsp', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if ((d && d.kicked) || hasKickCookie()) showKick(); })
+      .catch(function(){});
+  }, 3000);
 <% } %>
+})();
+</script>
