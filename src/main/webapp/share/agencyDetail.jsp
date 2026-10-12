@@ -127,9 +127,6 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 .detail-col{flex:1;min-width:0}
 .side-col{width:320px;flex:none;position:sticky;top:98px}
 .a-top{display:flex;gap:22px;align-items:flex-start;margin-bottom:24px}
-.a-top .ph{width:132px;height:132px;border-radius:var(--r-md);flex:none;background:#dcf2ed;
-  color:#237f72;display:grid;place-items:center;font-size:15px;font-weight:700;text-align:center;
-  line-height:1.6;padding:10px}
 .a-top .tx{flex:1;min-width:0}
 .a-top h1{margin:0 0 7px;font-size:25px;letter-spacing:-.04em}
 .a-top .sub2{color:var(--sub);font-size:14px;margin-bottom:14px;line-height:1.7}
@@ -193,7 +190,6 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 	<% } %>
 
     <div class="a-top">
-      <div class="ph">기관 사진</div>
       <div class="tx">
        <h1>
 			<%=agencyTextHtml(agency.getAgencyName())%>
