@@ -284,6 +284,12 @@ PageText pageTxt = new PageText("share/itemlist", "ADMIN".equals(session.getAttr
 		        onclick="location.href='<%=request.getContextPath()%>/share/itemList.jsp?product_no=<%=pbean.getProductNo()%>&target_type=<%=targetType%>&nowPage=<%=nowPage%>#item-section'">
 		        <td>
 		            <div class="pname">
+		                <%-- 제품 대표 사진 썸네일 — 사진이 없으면 빈 칸으로 둔다 --%>
+		                <span class="thumb-sm" style="overflow:hidden">
+		                    <img src="<%=request.getContextPath()%>/share/productImage.jsp?product_no=<%=pbean.getProductNo()%>"
+		                         alt="" style="width:100%;height:100%;object-fit:cover"
+		                         onerror="this.remove();">
+		                </span>
 		                <span>
 		                    <b><%=escapeHtml(pbean.getItemName())%></b>
 		                    <small><%=escapeHtml(pbean.getMaker())%></small>

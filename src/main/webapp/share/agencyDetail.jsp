@@ -148,6 +148,9 @@ main{width:1200px;margin:0 auto;padding:32px 0 80px;display:flex;gap:24px;align-
 a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 .pcard .im{height:96px;border-radius:var(--r-sm);background:var(--bg);color:var(--sub);
   display:grid;place-items:center;font-size:12px;margin-bottom:11px}
+/* 제품 대표 사진 — 사진이 없으면 onerror 로 '물품 사진' 글자를 보여 준다 */
+.pcard .im{overflow:hidden}
+.pcard .im img{width:100%;height:100%;object-fit:cover;display:block}
 .pcard h4{margin:0 0 5px;font-size:15px}
 .pcard .ct{font-size:12px;color:var(--sub);margin-bottom:12px;min-height:18px}
 .pcard-info{border-top:1px solid var(--line);padding-top:11px;margin-top:auto;display:grid;gap:6px}
@@ -282,7 +285,11 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
 		
 	<div class="card pcard">
 
-	<div class="im">물품 사진</div>
+	<div class="im">
+		<img src="<%=request.getContextPath()%>/share/productImage.jsp?product_no=<%=product.getProductNo()%>"
+		     alt="물품 사진"
+		     onerror="this.parentNode.textContent='물품 사진';">
+	</div>
 
 	<h4><%=agencyTextHtml(product.getItemName())%></h4>
 
