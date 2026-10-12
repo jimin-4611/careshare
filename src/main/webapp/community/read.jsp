@@ -303,7 +303,6 @@ PageText pageTxt = new PageText(
           <input type="hidden" name="target_no" value="<%=boardNo%>">
         <% } %>
         <div class="field">
-          <label for="boardCommentContent">댓글</label>
           <textarea id="boardCommentContent" name="content" rows="2" maxlength="500" placeholder="댓글을 적어 주세요." required></textarea>
         </div>
         <div class="submit-bar"><button type="submit" class="btn btn-primary btn-sm">댓글 등록</button></div>
