@@ -566,7 +566,11 @@ a.pcard:hover{border-color:var(--mint);transform:translateY(-2px)}
   <div class="side-col">
     <div class="act">
       <h3>찾아오시는 길</h3>
-      <div class="map">지도 자리</div>
+     <div class="map">
+		        <img src="<%=request.getContextPath()%>/img/map/agn01map.png"
+		             alt="금정구 복지대여소 위치"
+		             style="width:100%; height:100%; object-fit:cover; border-radius:inherit;">
+		</div>
       <dl class="dl" style="grid-template-columns:62px 1fr;font-size:13px">
        <dt>주소</dt>
 			<dd>
