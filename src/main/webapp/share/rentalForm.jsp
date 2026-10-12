@@ -181,6 +181,9 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 .ordbox{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;box-shadow:0 5px 18px rgba(35,66,61,.035)}
 .ordbox .im{height:130px;border-radius:var(--r-sm);background:#f0f4f3;color:#a8b5b2;display:grid;
   place-items:center;font-size:12px;margin-bottom:14px}
+/* 제품 대표 사진 — 사진이 없으면 onerror 로 '물품 사진' 글자를 보여 준다 */
+.ordbox .im{overflow:hidden}
+.ordbox .im img{width:100%;height:100%;object-fit:cover;display:block}
 .ordbox h3{margin:0 0 5px;font-size:17px}
 .ordbox .ag{font-size:13px;color:var(--sub);margin-bottom:16px}
 .ordbox dl{display:grid;grid-template-columns:auto auto;gap:9px 0;font-size:14px;margin:0 0 14px}
@@ -382,7 +385,11 @@ main{width:900px;margin:0 auto;padding:30px 0 120px;display:flex;gap:22px;align-
 
   <div class="scol">
     <div class="ordbox">
-      <div class="im">물품 사진</div>
+      <div class="im">
+        <img src="<%=request.getContextPath()%>/share/productImage.jsp?product_no=<%=productNo%>"
+             alt="물품 사진"
+             onerror="this.parentNode.textContent='물품 사진';">
+      </div>
 		  <%-- [2026-10-08 수정] 저장형 XSS 방지를 위한 HTML 출력 이스케이프 --%>
 		  <h3><%=product != null ? rentalTextHtml(product.getItemName()) : "" %></h3>
       <div class="ag">
